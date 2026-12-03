@@ -4,7 +4,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecCondition=/usr/bin/systemctl is-active --quiet cpm.service
+ExecCondition=/usr/bin/systemctl is-active --quiet netguard-compose@cpm.service
 ExecStart=/usr/bin/python3 /opt/infra/deployment/reconcile-netguard.py
 NoNewPrivileges=true
 ProtectSystem=strict

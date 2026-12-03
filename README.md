@@ -104,3 +104,9 @@ init forwards SIGTERM to the Python server during host shutdown.
 배포 호스트에는 TomoriLab/netguard 패키지 워크플로 실행 47161727907의 아키텍처별 Debian 패키지 `0.2.0-4`가 필요하다. 다운로드한 ZIP의 SHA-256을 해당 GitHub Actions 아티팩트의 digest와 대조한 뒤 설치한다.
 
 `config/templates/policy/*.nft.tmpl`의 `netguard input allow`와 `netguard output allow` 행은 구성 렌더링 시 NetGuard로 컴파일한다. 허용 규칙을 원래 체인의 같은 위치에 삽입한다. 체인 기본 정책, 상태 검사, NAT, 포워딩, 동적 주소 집합과 복합 조건은 기존 nftables 템플릿에서 관리한다. 예상하지 못한 컴파일러 출력은 파일을 쓰기 전에 렌더링을 중단한다. 적용은 기존 netguard 컨테이너의 단일 nft 트랜잭션을 사용한다.
+
+### CPM 서비스 관리
+
+운영 엣지에서는 패키지의 `netguard-compose@cpm.service`가 기존 Compose 프로젝트 `cpm`을 관리한다. 프로젝트 루트에 `compose.release.yaml`을 배포한다. `deployment/systemd/netguard-cpm.env.example`는 `/etc/netguard/instances/cpm.env`에, 인스턴스 드롭인 `60-cpm.conf`는 `/etc/systemd/system/netguard-compose@cpm.service.d/`에 설치한다. 네임스페이스 복구 서비스와 스크립트도 함께 배포한다.
+
+인스턴스 등록은 `sudo netguard service create compose cpm`을 사용한다. 드롭인 설치 후 `sudo systemctl daemon-reload`와 `sudo netguard service check compose cpm`을 실행한다. 기존 `cpm.service`의 부팅 등록과 실행을 해제한 뒤 `sudo netguard service enable compose cpm --now`로 전환한다. 이후 상태와 로그는 `sudo netguard service status compose cpm`, `sudo netguard service logs compose cpm`으로 확인한다. `netguard service restart compose cpm`은 전체 CPM 프로젝트를 중단한 뒤 다시 시작한다.

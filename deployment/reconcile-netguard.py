@@ -42,7 +42,7 @@ def reconcile():
         current = next(inspect_containers([identifier]), None)
         if not current or current[2:4] != (network, namespace):
             continue
-        if subprocess.run(["systemctl", "is-active", "--quiet", "cpm.service"]).returncode:
+        if subprocess.run(["systemctl", "is-active", "--quiet", "netguard-compose@cpm.service"]).returncode:
             return
         print(f"Reconnecting {service} to {guard[1]}", flush=True)
         subprocess.run(["docker", "restart", identifier], check=True)
