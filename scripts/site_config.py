@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import tempfile
 
+from netguard_rules import compile_template
+
 ROOT = Path(__file__).resolve().parent.parent
 KEYS = ('METRICS_SCRAPER_IP', 'METRICS_LISTEN_IP', 'PUBLIC_BIND_IP', 'HOST_TAILNET_IP', 'SSO_HOST', 'ANUBIS_PROTECTED_DOMAIN',
         'AUTHENTIK_UPSTREAM_IP', 'AUTHENTIK_UPSTREAM_PORT', 'AUTHENTIK_TLS_INSECURE')
@@ -65,6 +67,8 @@ def render(values, output):
             content = content.replace('@@' + key + '@@', value)
         if '@@' in content:
             raise ValueError('Unresolved template marker: ' + str(source.relative_to(ROOT)))
+        if source.name.endswith('.nft.tmpl'):
+            content = compile_template(content)
         rendered.append((source.relative_to(templates).with_suffix(''), content))
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True, mode=0o700)

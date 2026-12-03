@@ -22,6 +22,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Install pinned NetGuard policy compiler
+        run: cargo install --git https://github.com/TomoriLab/netguard --rev 14bfbb52f62cadc018d703b27a3fac1330f162f9 --locked netguard
       - name: Prepare and verify upstream patch series
         run: python3 scripts/app-source.py prepare
       - name: Validate Compose and deployment contracts
@@ -77,6 +79,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Install pinned NetGuard policy compiler
+        run: cargo install --git https://github.com/TomoriLab/netguard --rev 14bfbb52f62cadc018d703b27a3fac1330f162f9 --locked netguard
       - name: Build production image
         env:
           COMPONENT: ${{ matrix.component }}

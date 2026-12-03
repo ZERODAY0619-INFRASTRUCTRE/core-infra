@@ -16,7 +16,7 @@ table inet cpm {
     chain input {
         type filter hook input priority -150; policy drop;
         ct state invalid drop
-        iifname "lo" accept
+        netguard input allow loopback
         meta nfproto ipv6 drop
         ct state established,related accept
         iifname "tailscale0" drop
