@@ -1,14 +1,13 @@
 table inet cpm {
     chain input {
-        type filter hook input priority -150; policy drop;
+        type filter hook input priority -150; policy NETGUARD_DEFAULT;
         ct state invalid drop
         meta nfproto ipv6 drop
         ct state established,related accept
         iifname "lo" ip saddr 127.0.0.1 accept
         # Preserve the collector source address across the Tailscale relay.
         ip saddr @@METRICS_SCRAPER_IP@@ ip daddr 172.30.81.2 tcp dport 8925 counter accept
-        netguard input allow tcp 100.64.0.0/10 9090
-        netguard input allow tcp 172.30.81.3 2019
+        NETGUARD_ALLOW
         tcp dport { 80, 443 } accept
     }
     chain forward {
@@ -16,16 +15,14 @@ table inet cpm {
     }
     chain output {
         # Before Docker's OUTPUT DNS DNAT (-100): block 127.0.0.11 too.
-        type filter hook output priority -150; policy drop;
+        type filter hook output priority -150; policy NETGUARD_DEFAULT;
         ct state invalid drop
         meta nfproto ipv6 drop
         ct state established,related accept
         oifname "lo" ip daddr 127.0.0.1 accept
         # Docker embedded DNS for hostname backends and ACME.
-        netguard output allow udp 127.0.0.11 53
-        netguard output allow tcp 127.0.0.11 53
         # CV upstream on the PCPM bridge.
-        netguard output allow tcp 172.30.81.20 8080
+        NETGUARD_ALLOW
         # Preserve management and metadata isolation.
         ip daddr { 172.30.80.0/24, 172.30.81.0/24, 127.0.0.0/8, 169.254.0.0/16, @@PUBLIC_BIND_IP@@, @@HOST_TAILNET_IP@@ } drop
         # DNS-01 propagation checks query authoritative DNS servers directly.

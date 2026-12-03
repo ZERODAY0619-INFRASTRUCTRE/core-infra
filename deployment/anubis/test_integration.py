@@ -32,7 +32,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='cpm-anubis-test-') as tmp:
         work = Path(tmp)
         work.chmod(0o755)
-        run('python3', str(ROOT / 'scripts/render-config.py'), '--env-file', str(ROOT / '.env.example'), '--output', str(work / 'generated'))
+        run('python3', str(ROOT / 'scripts/render-config.py'), '--use-policy-templates', '--env-file', str(ROOT / '.env.example'), '--output', str(work / 'generated'))
         module = ROOT / 'apps/caddy-proxy-manager/src/lib/caddy-anubis.ts'
         gate = json.loads(run('docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'bun',
             '-v', f'{module}:/tmp/gate.ts:ro', 'cpm-icpm-deps:local', '-e',

@@ -31,19 +31,34 @@ def compile_allow(directive):
     return match[1].replace('/32 ', ' ')
 
 
-def compile_template(content):
-    lines = []
-    chain = None
-    for line in content.splitlines(keepends=True):
-        opening = re.fullmatch(r'    chain (\w+) \{\n', line)
-        if opening:
-            chain = opening[1]
-        elif line == '    }\n':
-            chain = None
-        elif line.lstrip().startswith('netguard '):
-            directive = line.strip().removeprefix('netguard ')
-            if chain not in ('input', 'output') or not directive.startswith(f'{chain} allow '):
-                raise ValueError('NetGuard directive outside matching filter chain')
-            line = '        ' + compile_allow(directive) + '\n'
-        lines.append(line)
-    return ''.join(lines)
+def compile_template(content, policy):
+    defaults = {}
+    rules = {'input': [], 'output': []}
+    for line in policy.splitlines():
+        directive = line.partition('#')[0].strip()
+        if not directive:
+            continue
+        parts = directive.split()
+        if len(parts) < 3 or parts[0] not in rules:
+            raise ValueError('Unsupported CPM policy directive')
+        chain = parts[0]
+        if parts[1] == 'default' and parts[2:] in (['drop'], ['accept']) and chain not in defaults:
+            defaults[chain] = parts[2]
+        elif parts[1] == 'allow':
+            rules[chain].append(compile_allow(' '.join(parts)))
+        else:
+            raise ValueError('Unsupported or duplicate CPM policy directive')
+    if defaults.keys() != rules.keys():
+        raise ValueError('Both filter chain defaults are required')
+    for chain in rules:
+        header = f'type filter hook {chain} priority -150; policy NETGUARD_DEFAULT;'
+        start = content.index(header)
+        end = content.index('    }\n', start)
+        body = content[start:end]
+        marker = '        NETGUARD_ALLOW\n'
+        if body.count(marker) != 1:
+            raise ValueError('Expected one allow block per filter chain')
+        body = body.replace('NETGUARD_DEFAULT', defaults[chain]).replace(
+            marker, ''.join(f'        {rule}\n' for rule in rules[chain]))
+        content = content[:start] + body + content[end:]
+    return content

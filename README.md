@@ -103,7 +103,9 @@ init forwards SIGTERM to the Python server during host shutdown.
 
 배포 호스트에는 TomoriLab/netguard 패키지 워크플로 실행 47161727907의 아키텍처별 Debian 패키지 `0.2.0-4`가 필요하다. 다운로드한 ZIP의 SHA-256을 해당 GitHub Actions 아티팩트의 digest와 대조한 뒤 설치한다.
 
-`config/templates/policy/*.nft.tmpl`의 `netguard input allow`와 `netguard output allow` 행은 구성 렌더링 시 NetGuard로 컴파일한다. 허용 규칙을 원래 체인의 같은 위치에 삽입한다. 체인 기본 정책, 상태 검사, NAT, 포워딩, 동적 주소 집합과 복합 조건은 기존 nftables 템플릿에서 관리한다. 예상하지 못한 컴파일러 출력은 파일을 쓰기 전에 렌더링을 중단한다. 적용은 기존 netguard 컨테이너의 단일 nft 트랜잭션을 사용한다.
+최초 설치 시 프로젝트 디렉터리에서 `sudo python3 scripts/init-netguard-policies.py`를 실행한다. 운영 정책은 `/etc/netguard/cpm-*.policy` 다섯 개이며 초기화 도구는 기존 파일을 보존한다. `sudo netguard list`로 등록 상태를 확인한다. 공개 바인딩 주소 변경 시 icpm-web 정책의 HTTPS 목적지도 함께 갱신한다.
+
+기동 전 렌더러는 이 파일의 입력·출력 기본값과 allow 행을 같은 네임스페이스의 nftables 체인에 삽입한다. 상태 검사, 인터페이스 조건, 복합 차단, NAT, 포워딩, 인증서 동적 집합은 기존 템플릿이 담당한다. 호스트에서 이 파일에 직접 `netguard apply`를 실행하면 적용 대상과 규칙 구성이 달라진다. 오프라인 예제 검증에는 `--use-policy-templates`를 사용한다.
 
 ### CPM 서비스 관리
 

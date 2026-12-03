@@ -54,7 +54,7 @@ def validate(values):
     if values['AUTHENTIK_TLS_INSECURE'] not in ('true', 'false'):
         raise ValueError('AUTHENTIK_TLS_INSECURE must be true or false')
 
-def render(values, output):
+def render(values, output, policy_dir=None):
     validate(values)
     replacements = dict(values)
     replacements['SSO_HOST_REGEX'] = values['SSO_HOST'].replace('.', '[.]')
@@ -67,8 +67,15 @@ def render(values, output):
             content = content.replace('@@' + key + '@@', value)
         if '@@' in content:
             raise ValueError('Unresolved template marker: ' + str(source.relative_to(ROOT)))
-        if source.name.endswith('.nft.tmpl'):
-            content = compile_template(content)
+        if source.name.endswith('.nft.tmpl') and 'NETGUARD_DEFAULT' in content:
+            name = 'cpm-' + source.name.removesuffix('.nft.tmpl') + '.policy'
+            if policy_dir is None:
+                policy = (ROOT / 'config/netguard' / (name + '.tmpl')).read_text()
+                for key, value in replacements.items():
+                    policy = policy.replace('@@' + key + '@@', value)
+            else:
+                policy = (Path(policy_dir) / name).read_text()
+            content = compile_template(content, policy)
         rendered.append((source.relative_to(templates).with_suffix(''), content))
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True, mode=0o700)

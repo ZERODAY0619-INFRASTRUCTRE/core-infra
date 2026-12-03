@@ -14,9 +14,9 @@ table inet cpm {
         iifname "tailscale0" fib daddr type local ip saddr 100.64.0.0/10 tcp dport 9091 dnat ip to 172.30.81.2:9090
     }
     chain input {
-        type filter hook input priority -150; policy drop;
+        type filter hook input priority -150; policy NETGUARD_DEFAULT;
         ct state invalid drop
-        netguard input allow loopback
+        NETGUARD_ALLOW
         meta nfproto ipv6 drop
         ct state established,related accept
         iifname "tailscale0" drop
@@ -38,8 +38,9 @@ table inet cpm {
         iifname "tailscale0" ct status dnat ip saddr 100.64.0.0/10 ip daddr { 172.30.80.2, 172.30.81.2 } tcp dport 9090 accept
     }
     chain output {
-        type filter hook output priority -150; policy accept;
+        type filter hook output priority -150; policy NETGUARD_DEFAULT;
         # Tailscale needs control-plane, DNS, DERP and peer transport.
+        NETGUARD_ALLOW
     }
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;

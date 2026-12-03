@@ -1,0 +1,6 @@
+input default drop
+input allow tcp 100.64.0.0/10 3000
+input allow tcp 172.30.80.2 3000
+output default drop
+output allow tcp @@PUBLIC_BIND_IP@@ 443
+output allow tcp 172.30.80.2 2019

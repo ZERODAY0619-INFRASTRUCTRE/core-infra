@@ -1,26 +1,24 @@
 table inet cpm {
     chain input {
-        type filter hook input priority -150; policy drop;
+        type filter hook input priority -150; policy NETGUARD_DEFAULT;
         ct state invalid drop
         meta nfproto ipv6 drop
         ct state established,related accept
         iifname "lo" ip saddr 127.0.0.1 accept
-        netguard input allow tcp 100.64.0.0/10 3000
         # Dedicated tailnet-only ICPM HTTPS frontend.
-        netguard input allow tcp 172.30.80.2 3000
+        NETGUARD_ALLOW
     }
     chain forward {
         type filter hook forward priority -150; policy drop;
     }
     chain output {
         # Before Docker's OUTPUT DNS DNAT (-100): block 127.0.0.11 too.
-        type filter hook output priority -150; policy drop;
+        type filter hook output priority -150; policy NETGUARD_DEFAULT;
         ct state invalid drop
         meta nfproto ipv6 drop
         ct state established,related accept
         oifname "lo" ip daddr 127.0.0.1 accept
         # Authentik discovery, token, userinfo and signing keys via the public SSO TLS frontend.
-        netguard output allow tcp @@PUBLIC_BIND_IP@@ 443
-        netguard output allow tcp 172.30.80.2 2019
+        NETGUARD_ALLOW
     }
 }
