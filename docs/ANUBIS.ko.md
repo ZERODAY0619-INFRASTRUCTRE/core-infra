@@ -55,10 +55,10 @@ python3 scripts/app-source.py prepare
 ```
 
 빌드 출력에 맞춰 루트 `.env`의 `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, `CPM_ANUBIS_IMAGE`를 설정한다.
-기존 `ANUBIS_PRIVATE_KEY_HEX`는 그대로 유지한다. 기존 배포에서 최초 반영 전 DB와 설정을 백업한다.
+기존 `ANUBIS_PRIVATE_KEY_HEX`는 그대로 유지한다. 기존 배포에서 최초 반영 전 DB와 설정을 백업한다. 다음 명령은 운영 CPM 전체를 재시작하므로 점검 시간에 실행한다.
 
 ```sh
-./scripts/compose.sh up -d --no-build --pull never --wait
+sudo netguard service restart compose cpm
 python3 deployment/validate.py --live
 ```
 

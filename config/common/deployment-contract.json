@@ -108,11 +108,6 @@
         "type": "bind",
         "target": "/etc/cpm/rules.nft",
         "read_only": true
-      },
-      {
-        "type": "bind",
-        "target": "/etc/cpm/policy",
-        "read_only": true
       }
     ]
   },
@@ -312,11 +307,6 @@
       {
         "type": "bind",
         "target": "/etc/cpm/rules.nft",
-        "read_only": true
-      },
-      {
-        "type": "bind",
-        "target": "/etc/cpm/policy",
         "read_only": true
       }
     ]
@@ -568,11 +558,6 @@
       {
         "type": "bind",
         "target": "/etc/cpm/rules.nft",
-        "read_only": true
-      },
-      {
-        "type": "bind",
-        "target": "/etc/cpm/policy",
         "read_only": true
       }
     ]
@@ -857,11 +842,6 @@
         "type": "bind",
         "target": "/etc/cpm/rules.nft",
         "read_only": true
-      },
-      {
-        "type": "bind",
-        "target": "/etc/cpm/policy",
-        "read_only": true
       }
     ]
   },
@@ -980,11 +960,6 @@
       {
         "type": "bind",
         "target": "/etc/cpm/rules.nft",
-        "read_only": true
-      },
-      {
-        "type": "bind",
-        "target": "/etc/cpm/policy",
         "read_only": true
       }
     ]

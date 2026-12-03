@@ -5,7 +5,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -193,13 +192,8 @@ def main():
     print("PASS: Compose ports, namespaces, privileges, health gates and required credentials")
     policy = ROOT / "deployment/generated/policy"
     for name in expected:
-        rules = (policy / (name.removesuffix("-net") + ".nft")).read_text()
-        rules = re.sub(r'include "/etc/cpm/policy/([^"/]+)"',
-                       lambda m: (policy / m[1]).read_text(), rules)
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".nft") as rendered:
-            rendered.write(rules)
-            rendered.flush()
-            run("nft", "--check", "--file", rendered.name)
+        rules = policy / (name.removesuffix("-net") + ".nft")
+        run("nft", "--check", "--file", str(rules))
         print(f"PASS: nft syntax {name}")
     if "--live" in sys.argv:
         validate_live_namespaces(services)

@@ -73,7 +73,6 @@ services:
     network_mode: service:tailscale-namespace
     volumes:
       - ./deployment/generated/policy/tailscale.nft:/etc/cpm/rules.nft:ro
-      - ./deployment/generated/policy:/etc/cpm/policy:ro
 
   tailscale:
     image: tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
@@ -117,7 +116,6 @@ services:
       tailscale: {condition: service_healthy}
     volumes:
       - ./deployment/generated/policy/icpm-caddy.nft:/etc/cpm/rules.nft:ro
-      - ./deployment/generated/policy:/etc/cpm/policy:ro
     networks:
       icpm: {ipv4_address: 172.30.80.2}
 
@@ -132,7 +130,6 @@ services:
       - "${SSO_HOST:?Set SSO_HOST}=${PUBLIC_BIND_IP:?Set PUBLIC_BIND_IP}"
     volumes:
       - ./deployment/generated/policy/icpm-web.nft:/etc/cpm/rules.nft:ro
-      - ./deployment/generated/policy:/etc/cpm/policy:ro
     networks:
       icpm: {ipv4_address: 172.30.80.3}
 
@@ -220,7 +217,6 @@ services:
       tailscale-net: {condition: service_healthy}
     volumes:
       - ./deployment/generated/policy/pcpm-caddy.nft:/etc/cpm/rules.nft:ro
-      - ./deployment/generated/policy:/etc/cpm/policy:ro
 
   pcpm-web-net:
     <<: *guard
@@ -233,7 +229,6 @@ services:
       - "${SSO_HOST:?Set SSO_HOST}=172.30.81.2"
     volumes:
       - ./deployment/generated/policy/pcpm-web.nft:/etc/cpm/rules.nft:ro
-      - ./deployment/generated/policy:/etc/cpm/policy:ro
     networks:
       pcpm: {ipv4_address: 172.30.81.3}
 

@@ -1,12 +1,12 @@
 # 기존 운영에서 새 구조로 이전
 
 이 문서는 기존 배포에서 패치 기반 저장소로 운영을 전환하는 절차다.
-전환 후에는 새 저장소의 `scripts/compose.sh`로 관리한다. 기존 소스·설정은 복구용으로 보존한다.
+현재 운영 엣지는 `netguard-compose@cpm.service`가 관리한다. 기존 소스·설정은 복구용으로 보존한다.
 서버별 전환 기록과 비밀값을 포함하는 백업은 Git에서 제외된 `deployment/backups/`에 보관한다.
 
 ## 변경과 검증 범위
 
-PCPM의 원본 f1257934를 기준으로 통합한 뒤 최신 정식 릴리스 v1.11.2 (7e579175)로 갱신했다. ICPM 기준 f6ff473a 이후 원본 커밋 7개가
+PCPM의 원본 f1257934를 기준으로 통합한 뒤 당시 정식 릴리스 v1.11.2 (7e579175)로 갱신했다. ICPM 기준 f6ff473a 이후 원본 커밋 7개가
 포함되어 ICPM 의존성/Caddy pin도 갱신된다. PCPM의 Authentik 포트/TLS 및 입력 검증 수정은
 공통 기능으로 적용한다. Anubis는 PCPM에서만 켜진다. 네트워크 namespace, 방화벽,
 공개 포트, 서비스 의존성, 볼륨 이름과 마운트 대상은 기존 계약을 유지한다.
@@ -32,14 +32,13 @@ PCPM의 원본 f1257934를 기준으로 통합한 뒤 최신 정식 릴리스 v1
 Compose의 `environment`는 `.env`의 접두사 변수를 각 서비스가 기대하는 원래 이름으로 전달한다.
 서버별 값과 비밀값은 `.env`에서만 바꾸고, 고정 내부 연결과 서비스 분리는 Compose로 관리한다.
 `python3 scripts/render-config.py`가 방화벽·Caddy·Anubis 템플릿에 같은 환경값을 적용한다.
-Compose 실행은 `./scripts/compose.sh`를 사용한다.
+운영 전환은 [NetGuard 인스턴스 설치 절차](../README.md)를 따른다.
 
 ## 전환 시점
 
 - 공통 web·Caddy 및 Anubis 실행기 이미지를 빌드하고 `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, `CPM_ANUBIS_IMAGE`에 빌드 태그를 설정한다.
 - 운영 DB·볼륨과 기존 환경설정 백업을 준비하고 기존 이미지 ID/태그를 기록한다.
-- 기존 Compose 프로젝트 이름 `cpm`과 볼륨이 맞는지 확인한다. 새 `.env`에
-  `COMPOSE_PROJECT_NAME=cpm`을 설정해야 기존 `cpm_*` 볼륨을 사용한다.
+- 기존 Compose 프로젝트 이름 `cpm`과 볼륨이 맞는지 확인한다. 운영 유닛은 `-p cpm`을 지정해 기존 `cpm_*` 볼륨을 사용한다.
 - 기존 서비스 관리 방식과 systemd 타이머를 함께 전환한다. 같은 서버에서 두 구성을 동시에 올리지 않는다.
 - 새 설치 경로에서 `python3 deployment/validate.py`로 실제 비밀값/방화벽 계약을 검사한다.
   이후 계획한 점검 시간에 서비스를 전환하고 네임스페이스 의존 서비스도 함께 재생성한다.
@@ -63,7 +62,7 @@ Compose 실행은 `./scripts/compose.sh`를 사용한다.
 ## 전환 후 운영 확인
 
 ```sh
-./scripts/compose.sh ps
+sudo netguard service status compose cpm
 python3 deployment/validate.py --live
 systemctl status cpm-tailnet-observer.timer
 ```

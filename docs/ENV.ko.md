@@ -10,9 +10,10 @@ umask 077
 cp -n .env.example .env
 chmod 600 .env
 # 편집기로 주소와 비밀값 입력 후:
-python3 scripts/render-config.py
+sudo python3 scripts/init-netguard-policies.py
+sudo python3 scripts/render-config.py
 ./scripts/validate.sh
-./scripts/compose.sh config --quiet
+sudo docker compose -p cpm --env-file .env -f compose.yaml -f compose.release.yaml config --quiet
 ```
 
 `ICPM_SESSION_SECRET`, `ICPM_ADMIN_PASSWORD`, `ICPM_OAUTH_CLIENT_*`는 내부 앱,
@@ -41,7 +42,7 @@ Docker 내부의 두 고정 네트워크와 포트는 배포 구조의 일부이
 
 Compose는 마운트 파일의 내용을 치환하지 않는다. `scripts/render-config.py`가
 `config/templates/`를 검증된 환경값으로 렌더링하여 `deployment/generated/`에 기록한다.
-생성물은 직접 편집하지 않는다. `scripts/compose.sh`는 생성 후 같은 `.env`로 Compose를 실행한다.
+생성물은 직접 편집하지 않는다. `scripts/compose.sh`는 기본 Compose 파일을 사용하는 미리보기용 래퍼다. 운영 기동은 `netguard-compose@cpm.service`가 담당한다.
 설정 변경 시 영향을 받는 컨테이너를 재생성해야 변경된 bind mount가 적용된다.
 관측기의 `deployment/runtime/` 디렉터리도 이전 문서에 따라 준비한다.
 
