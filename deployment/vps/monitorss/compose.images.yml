@@ -1,20 +1,20 @@
 services:
   monolith:
-    image: ghcr.io/synzen/monitorss-monolith@sha256:217d00f5d30706448000b35407f228f2ade7f6ef9e5e1f9df408866ca624e093
+    image: ghcr.io/synzen/monitorss-monolith@sha256:102b02ef157d548d42ad8dae8630678e4c13081f3300d9ea99dbea1172768cc0
   schedule-emitter-service:
-    image: ghcr.io/synzen/monitorss-monolith@sha256:217d00f5d30706448000b35407f228f2ade7f6ef9e5e1f9df408866ca624e093
+    image: ghcr.io/synzen/monitorss-monolith@sha256:102b02ef157d548d42ad8dae8630678e4c13081f3300d9ea99dbea1172768cc0
   bot-presence-service:
-    image: ghcr.io/synzen/monitorss-bot-presence@sha256:dd78af6509877e3d4e2efd23eb519a1300341d75a4559f5083fb5174e098729a
+    image: ghcr.io/synzen/monitorss-bot-presence@sha256:232732f776a512ebbe0d0c8e57220c37fdeb414c5eb1271bd3082eaa225aaaf8
   user-feeds-service:
-    image: ghcr.io/synzen/monitorss-user-feeds@sha256:57e1a1ac0ce942e7572455d61034ec1148f31a427c470b5911cedf11e797ce42
+    image: ghcr.io/synzen/monitorss-user-feeds@sha256:8a8731e454502e7328f85d9389f90c39deae7061f50222a91f50032606d0af89
   user-feeds-postgres-migration:
-    image: ghcr.io/synzen/monitorss-user-feeds@sha256:57e1a1ac0ce942e7572455d61034ec1148f31a427c470b5911cedf11e797ce42
+    image: ghcr.io/synzen/monitorss-user-feeds@sha256:8a8731e454502e7328f85d9389f90c39deae7061f50222a91f50032606d0af89
   feed-requests-service:
-    image: monitorss-feed-requests:7.5.0-os-patch-20261119
+    image: monitorss-feed-requests:7.5.1-os-patch-20261204
   feed-requests-postgres-migration:
-    image: monitorss-feed-requests:7.5.0-os-patch-20261119
+    image: monitorss-feed-requests:7.5.1-os-patch-20261204
   discord-rest-listener-service:
-    image: ghcr.io/synzen/monitorss-discord-rest-listener@sha256:5a959b5c8eeecfcbc828b9f72359a30e54db3320b8bc7b2c424e00a41c645ef0
+    image: ghcr.io/synzen/monitorss-discord-rest-listener@sha256:12b95d37acb062742842f5d6cd7c9c3302dcf791a25cb39b264018e5bb9cc2ed
   mongo:
     image: mongo:9.0.8
   rabbitmq-broker:

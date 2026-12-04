@@ -1,4 +1,4 @@
-FROM ghcr.io/goauthentik/server:2026.8.6
+FROM ghcr.io/goauthentik/server:2026.11.0
 USER root
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \

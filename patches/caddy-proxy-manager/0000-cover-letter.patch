@@ -1,6 +1,6 @@
-From 4672d1eaeb3fa983630bcb1f14a9dba49698f321 Mon Sep 17 00:00:00 2001
+From dcaefaf02b8ba2554a37bbb12702acfbacfa1161 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
-Date: Wed, 25 Nov 2026 18:54:12 +0000
+Date: Thu, 1 Jan 1970 00:00:00 +0000
 Subject: [PATCH 0/1] cpm: update deployment customizations
 
 Apply the numbered patches in series order to the pinned public
@@ -8,20 +8,20 @@ upstream commit. This series preserves the shared ICPM/PCPM behavior.
 Review each patch and run the deployment and application checks before
 publishing. No review, testing or DCO trailers are synthesized.
 
-Euiseo Cha (1):
-  feat: preserve TOMORI protection and status tooling on Ingressi 2.11.1
+CPM Patch Builder (1):
+  infra: preserve TOMORI deployment behavior on Ingressi 2.12.0
 
  .dockerignore                                 |   3 +
- .../caddy-compatibility-pins.yml              |  77 ++++++
+ .../caddy-compatibility-pins.yml              |  77 ++++
  .../dependabot-automerge.yml                  |   0
  .../docker-build-pr.yml                       |   0
  .../docker-build-trusted.yml                  |   0
  .../stale.yml                                 |   0
  .../test.yml                                  |   0
  .../workflows/caddy-compatibility-pins.yml    |   2 +
- .github/workflows/custom-ci.yml               |  24 ++
+ .github/workflows/custom-ci.yml               |  24 +
  .nvmrc                                        |   1 +
- CUSTOMIZATIONS.md                             |  33 +++
+ CUSTOMIZATIONS.md                             |  33 ++
  app/(dashboard)/DashboardLayoutClient.tsx     |   8 +-
  app/(dashboard)/_overview/TrafficSection.tsx  |   2 +-
  .../access-lists/AccessListEditor.tsx         |   2 +-
@@ -51,44 +51,46 @@ Euiseo Cha (1):
  app/api/forward-auth/callback/route.ts        |   5 +
  app/api/forward-auth/login/route.ts           |   8 +-
  app/api/forward-auth/session-login/route.ts   |   8 +-
- app/api/v1/anubis/route.ts                    |  86 ++++++
+ app/api/v1/anubis/route.ts                    |  86 ++++
  app/api/v1/openapi.json/route.ts              |   1 +
  app/error.tsx                                 |   8 +
- app/global-error.tsx                          |  47 +---
- app/globals.css                               |  62 +++++
+ app/global-error.tsx                          |  47 +-
+ app/globals.css                               |  62 +++
  app/maintenance/page.tsx                      |   4 +
  app/not-found.tsx                             |  23 +-
+ bun.lock                                      | 432 +-----------------
  docker/anubis/Dockerfile                      |   9 +
- docker/anubis/supervisor.ts                   |  79 ++++++
+ docker/anubis/supervisor.ts                   |  79 ++++
  docker/caddy/Dockerfile                       |   4 +-
- docker/caddy/build.sh                         |   9 +
+ docker/caddy/build.sh                         |   8 +
  docker/l4-port-manager/entrypoint.sh          |  18 +-
  docker/web/Dockerfile                         |   7 +-
  ee/docs/custom-roles.md                       |   2 +
  ee/monetization/ui/PortalClient.tsx           |   4 +-
- proxy.ts                                      |  34 ++-
+ package.json                                  |   4 +-
+ proxy.ts                                      |  34 +-
  public/fonts/README.md                        |   3 +
  public/fonts/barlow-condensed-bold.ttf        | Bin 0 -> 87120 bytes
- public/fonts/barlowcondensed-OFL.txt          |  93 +++++++
+ public/fonts/barlowcondensed-OFL.txt          |  93 ++++
  public/fonts/ibm-plex-mono.ttf                | Bin 0 -> 128812 bytes
- public/fonts/ibmplexmono-OFL.txt              |  93 +++++++
- scripts/db/verify-upgrade.ts                  |  24 ++
+ public/fonts/ibmplexmono-OFL.txt              |  93 ++++
+ scripts/db/verify-upgrade.ts                  |  24 +
  scripts/test-custom.sh                        |   9 +
  src/components/SystemBrand.tsx                |   5 +
- src/components/SystemHeader.tsx               |  17 ++
- src/components/anubis/AnubisSettings.tsx      | 105 ++++++++
- src/components/anubis/AnubisToggle.tsx        |  94 +++++++
+ src/components/SystemHeader.tsx               |  17 +
+ src/components/anubis/AnubisSettings.tsx      | 105 +++++
+ src/components/anubis/AnubisToggle.tsx        |  94 ++++
  .../ca-certificates/CaCertDialogs.tsx         |   4 +-
  .../l4-proxy-hosts/L4HostDialogs.tsx          |   2 +-
  src/components/proxy-hosts/GeoBlockFields.tsx |  12 +-
  src/components/proxy-hosts/HostDialogs.tsx    |   2 +-
- src/components/settings/SettingsForm.tsx      |  52 ++++
- src/components/ui/DataTable.tsx               | 251 ++++++++++++++++++
+ src/components/settings/SettingsForm.tsx      |  52 +++
+ src/components/ui/DataTable.tsx               | 251 ++++++++++
  src/components/ui/FilterBar.tsx               |   2 +-
  src/components/ui/PageHeader.tsx              |   2 +-
  src/components/ui/SearchField.tsx             |   4 +-
  src/components/ui/SegmentedControl.tsx        |  10 +-
- src/components/ui/button.tsx                  |  33 ++-
+ src/components/ui/button.tsx                  |  33 +-
  src/components/ui/calendar.tsx                |   6 +-
  src/components/ui/card.tsx                    |   2 +-
  src/components/ui/chart-internals.tsx         |  10 +-
@@ -104,53 +106,53 @@ Euiseo Cha (1):
  src/components/ui/tabs.tsx                    |   4 +-
  src/components/ui/textarea.tsx                |   2 +-
  src/components/ui/tooltip.tsx                 |   2 +-
- src/lib/analytics-geo.ts                      |  37 +++
- src/lib/anubis-options.ts                     |  22 ++
- src/lib/anubis-policy.ts                      |  34 +++
- src/lib/anubis-runtime.ts                     |  32 +++
+ src/lib/analytics-geo.ts                      |  37 ++
+ src/lib/anubis-options.ts                     |  22 +
+ src/lib/anubis-policy.ts                      |  34 ++
+ src/lib/anubis-runtime.ts                     |  32 ++
  src/lib/anubis-settings.ts                    |  10 +
  src/lib/auth-server.ts                        |   3 +
  src/lib/brand.ts                              |   4 +-
  src/lib/branding.ts                           |   2 +
- src/lib/caddy-anubis.ts                       | 113 ++++++++
- src/lib/caddy-authentik.ts                    |  15 ++
- src/lib/caddy-status.ts                       |  41 +++
- src/lib/caddy.ts                              |  67 +++--
+ src/lib/caddy-anubis.ts                       | 113 +++++
+ src/lib/caddy-authentik.ts                    |  15 +
+ src/lib/caddy-status.ts                       |  41 ++
+ src/lib/caddy.ts                              |  65 ++-
  src/lib/clickhouse/client.ts                  |   8 +
- src/lib/error-feedback-handler.ts             |  17 ++
- src/lib/error-feedback.ts                     |  30 +++
+ src/lib/error-feedback-handler.ts             |  17 +
+ src/lib/error-feedback.ts                     |  30 ++
  src/lib/log-parser.ts                         |   3 +-
  src/lib/models/access-lists.ts                |  10 +
  src/lib/models/proxy-hosts.ts                 |  13 +
- src/lib/services/oauth-role-sync.ts           |  70 +++++
- src/lib/status-pages.ts                       |  89 +++++++
+ src/lib/services/oauth-role-sync.ts           |  70 +++
+ src/lib/status-pages.ts                       |  89 ++++
  src/lib/status-response.ts                    |   6 +
  src/lib/waf-log-parser.ts                     |   3 +-
- tests/browser/responsive.ts                   |  74 ++++++
- tests/browser/status-pages.ts                 |  38 +++
+ tests/browser/responsive.ts                   |  74 +++
+ tests/browser/status-pages.ts                 |  38 ++
  tests/integration/audit-streaming.test.ts     |   8 +-
  tests/integration/compliance-reports.test.ts  |   2 +-
  .../integration/forward-auth-audience.test.ts |  25 +-
  tests/integration/white-label.test.ts         |  12 +-
- tests/runtime/analytics-geo.test.ts           |  18 ++
- tests/runtime/anubis-toggle.test.tsx          |  36 +++
- tests/runtime/authentik-upstream.ts           |  22 ++
- tests/runtime/error-feedback.test.ts          |  23 ++
+ tests/runtime/analytics-geo.test.ts           |  18 +
+ tests/runtime/anubis-toggle.test.tsx          |  36 ++
+ tests/runtime/authentik-upstream.ts           |  22 +
+ tests/runtime/error-feedback.test.ts          |  23 +
  tests/runtime/instance-profiles.ts            |   8 +
- tests/runtime/maintenance-proxy.test.ts       |  39 +++
- tests/runtime/oauth-role-sync.test.ts         | 130 +++++++++
- tests/runtime/overview-display.test.tsx       |  25 ++
+ tests/runtime/maintenance-proxy.test.ts       |  39 ++
+ tests/runtime/oauth-role-sync.test.ts         | 130 ++++++
+ tests/runtime/overview-display.test.tsx       |  25 +
  tests/runtime/status-pages.test.ts            |  26 ++
  tests/unit/ai-digest-render.test.ts           |   4 +-
  tests/unit/alerting-deliver.test.ts           |   2 +-
  tests/unit/alerting-format.test.ts            |  12 +-
- tests/unit/anubis-options.test.ts             |  20 ++
- tests/unit/anubis-policy.test.ts              |  89 +++++++
- tests/unit/api-routes/anubis.test.ts          | 111 ++++++++
+ tests/unit/anubis-options.test.ts             |  20 +
+ tests/unit/anubis-policy.test.ts              |  89 ++++
+ tests/unit/api-routes/anubis.test.ts          | 111 +++++
  .../api-routes/instance-sync-receive.test.ts  |   2 +-
  tests/unit/auth-mfa.test.ts                   |   2 +-
  .../unit/caddy-access-lists-document.test.ts  |   2 +-
- tests/unit/caddy-default-response.test.ts     |  35 ++-
+ tests/unit/caddy-default-response.test.ts     |  35 +-
  .../caddy-forward-auth-header-strip.test.ts   |   2 +-
  tests/unit/caddy-location-rules.test.ts       |   2 +-
  tests/unit/caddy-rate-limit.test.ts           |   5 +-
@@ -158,10 +160,10 @@ Euiseo Cha (1):
  tests/unit/overview-page-render.test.ts       |   2 +-
  tests/unit/permission-call-sites.test.ts      |   2 +
  tests/unit/proxy-hosts-render.test.ts         |   3 +-
- tests/unit/ui-charts.test.ts                  |  15 ++
+ tests/unit/ui-charts.test.ts                  |  15 +
  tests/unit/ui-components.test.ts              |   2 +-
  tests/unit/white-label-page-render.test.ts    |  10 +-
- 150 files changed, 2760 insertions(+), 270 deletions(-)
+ 152 files changed, 2771 insertions(+), 692 deletions(-)
  create mode 100644 .github/upstream-workflows/caddy-compatibility-pins.yml
  rename .github/{workflows => upstream-workflows}/dependabot-automerge.yml (100%)
  rename .github/{workflows => upstream-workflows}/docker-build-pr.yml (100%)
@@ -221,4 +223,4 @@ Euiseo Cha (1):
  create mode 100644 tests/unit/api-routes/anubis.test.ts
 
 
-base-commit: 67f88a8f422818aec28af4457b2a66a36a7b75d4
+base-commit: 5a95dc27dcf38edb1a72c222359d6581f4a3d720

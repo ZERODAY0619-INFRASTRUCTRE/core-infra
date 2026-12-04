@@ -1,26 +1,24 @@
-From 4672d1eaeb3fa983630bcb1f14a9dba49698f321 Mon Sep 17 00:00:00 2001
+From dcaefaf02b8ba2554a37bbb12702acfbacfa1161 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
-Date: Thu, 26 Nov 2026 03:53:31 +0900
-Subject: [PATCH 1/1] feat: preserve TOMORI protection and status tooling on
- Ingressi 2.11.1
+Date: Fri, 4 Dec 2026 08:26:47 +0900
+Subject: [PATCH 1/1] infra: preserve TOMORI deployment behavior on Ingressi
+ 2.12.0
 
-From: Euiseo Cha <escha@zeroday0619.dev>
+From: CPM Patch Builder <cpm-patch-builder@localhost>
 
-Retain Fluent controls, Anubis routing, Authentik HTTPS transport and Origin CA handling. Keep GeoIP fields without rewriting the timezone of existing ClickHouse partitions.
-
-Validation: 7,870 tests passed, 78 skipped. Both TypeScript checks passed.
+Retain the reviewed proxy, interface and Origin CA changes. Keep access lists fail closed and align the API reference dependencies with Swagger UI.
 ---
  .dockerignore                                 |   3 +
- .../caddy-compatibility-pins.yml              |  77 ++++++
+ .../caddy-compatibility-pins.yml              |  77 ++++
  .../dependabot-automerge.yml                  |   0
  .../docker-build-pr.yml                       |   0
  .../docker-build-trusted.yml                  |   0
  .../stale.yml                                 |   0
  .../test.yml                                  |   0
  .../workflows/caddy-compatibility-pins.yml    |   2 +
- .github/workflows/custom-ci.yml               |  24 ++
+ .github/workflows/custom-ci.yml               |  24 +
  .nvmrc                                        |   1 +
- CUSTOMIZATIONS.md                             |  33 +++
+ CUSTOMIZATIONS.md                             |  33 ++
  app/(dashboard)/DashboardLayoutClient.tsx     |   8 +-
  app/(dashboard)/_overview/TrafficSection.tsx  |   2 +-
  .../access-lists/AccessListEditor.tsx         |   2 +-
@@ -50,44 +48,46 @@ Validation: 7,870 tests passed, 78 skipped. Both TypeScript checks passed.
  app/api/forward-auth/callback/route.ts        |   5 +
  app/api/forward-auth/login/route.ts           |   8 +-
  app/api/forward-auth/session-login/route.ts   |   8 +-
- app/api/v1/anubis/route.ts                    |  86 ++++++
+ app/api/v1/anubis/route.ts                    |  86 ++++
  app/api/v1/openapi.json/route.ts              |   1 +
  app/error.tsx                                 |   8 +
- app/global-error.tsx                          |  47 +---
- app/globals.css                               |  62 +++++
+ app/global-error.tsx                          |  47 +-
+ app/globals.css                               |  62 +++
  app/maintenance/page.tsx                      |   4 +
  app/not-found.tsx                             |  23 +-
+ bun.lock                                      | 432 +-----------------
  docker/anubis/Dockerfile                      |   9 +
- docker/anubis/supervisor.ts                   |  79 ++++++
+ docker/anubis/supervisor.ts                   |  79 ++++
  docker/caddy/Dockerfile                       |   4 +-
- docker/caddy/build.sh                         |   9 +
+ docker/caddy/build.sh                         |   8 +
  docker/l4-port-manager/entrypoint.sh          |  18 +-
  docker/web/Dockerfile                         |   7 +-
  ee/docs/custom-roles.md                       |   2 +
  ee/monetization/ui/PortalClient.tsx           |   4 +-
- proxy.ts                                      |  34 ++-
+ package.json                                  |   4 +-
+ proxy.ts                                      |  34 +-
  public/fonts/README.md                        |   3 +
  public/fonts/barlow-condensed-bold.ttf        | Bin 0 -> 87120 bytes
- public/fonts/barlowcondensed-OFL.txt          |  93 +++++++
+ public/fonts/barlowcondensed-OFL.txt          |  93 ++++
  public/fonts/ibm-plex-mono.ttf                | Bin 0 -> 128812 bytes
- public/fonts/ibmplexmono-OFL.txt              |  93 +++++++
- scripts/db/verify-upgrade.ts                  |  24 ++
+ public/fonts/ibmplexmono-OFL.txt              |  93 ++++
+ scripts/db/verify-upgrade.ts                  |  24 +
  scripts/test-custom.sh                        |   9 +
  src/components/SystemBrand.tsx                |   5 +
- src/components/SystemHeader.tsx               |  17 ++
- src/components/anubis/AnubisSettings.tsx      | 105 ++++++++
- src/components/anubis/AnubisToggle.tsx        |  94 +++++++
+ src/components/SystemHeader.tsx               |  17 +
+ src/components/anubis/AnubisSettings.tsx      | 105 +++++
+ src/components/anubis/AnubisToggle.tsx        |  94 ++++
  .../ca-certificates/CaCertDialogs.tsx         |   4 +-
  .../l4-proxy-hosts/L4HostDialogs.tsx          |   2 +-
  src/components/proxy-hosts/GeoBlockFields.tsx |  12 +-
  src/components/proxy-hosts/HostDialogs.tsx    |   2 +-
- src/components/settings/SettingsForm.tsx      |  52 ++++
- src/components/ui/DataTable.tsx               | 251 ++++++++++++++++++
+ src/components/settings/SettingsForm.tsx      |  52 +++
+ src/components/ui/DataTable.tsx               | 251 ++++++++++
  src/components/ui/FilterBar.tsx               |   2 +-
  src/components/ui/PageHeader.tsx              |   2 +-
  src/components/ui/SearchField.tsx             |   4 +-
  src/components/ui/SegmentedControl.tsx        |  10 +-
- src/components/ui/button.tsx                  |  33 ++-
+ src/components/ui/button.tsx                  |  33 +-
  src/components/ui/calendar.tsx                |   6 +-
  src/components/ui/card.tsx                    |   2 +-
  src/components/ui/chart-internals.tsx         |  10 +-
@@ -103,53 +103,53 @@ Validation: 7,870 tests passed, 78 skipped. Both TypeScript checks passed.
  src/components/ui/tabs.tsx                    |   4 +-
  src/components/ui/textarea.tsx                |   2 +-
  src/components/ui/tooltip.tsx                 |   2 +-
- src/lib/analytics-geo.ts                      |  37 +++
- src/lib/anubis-options.ts                     |  22 ++
- src/lib/anubis-policy.ts                      |  34 +++
- src/lib/anubis-runtime.ts                     |  32 +++
+ src/lib/analytics-geo.ts                      |  37 ++
+ src/lib/anubis-options.ts                     |  22 +
+ src/lib/anubis-policy.ts                      |  34 ++
+ src/lib/anubis-runtime.ts                     |  32 ++
  src/lib/anubis-settings.ts                    |  10 +
  src/lib/auth-server.ts                        |   3 +
  src/lib/brand.ts                              |   4 +-
  src/lib/branding.ts                           |   2 +
- src/lib/caddy-anubis.ts                       | 113 ++++++++
- src/lib/caddy-authentik.ts                    |  15 ++
- src/lib/caddy-status.ts                       |  41 +++
- src/lib/caddy.ts                              |  67 +++--
+ src/lib/caddy-anubis.ts                       | 113 +++++
+ src/lib/caddy-authentik.ts                    |  15 +
+ src/lib/caddy-status.ts                       |  41 ++
+ src/lib/caddy.ts                              |  65 ++-
  src/lib/clickhouse/client.ts                  |   8 +
- src/lib/error-feedback-handler.ts             |  17 ++
- src/lib/error-feedback.ts                     |  30 +++
+ src/lib/error-feedback-handler.ts             |  17 +
+ src/lib/error-feedback.ts                     |  30 ++
  src/lib/log-parser.ts                         |   3 +-
  src/lib/models/access-lists.ts                |  10 +
  src/lib/models/proxy-hosts.ts                 |  13 +
- src/lib/services/oauth-role-sync.ts           |  70 +++++
- src/lib/status-pages.ts                       |  89 +++++++
+ src/lib/services/oauth-role-sync.ts           |  70 +++
+ src/lib/status-pages.ts                       |  89 ++++
  src/lib/status-response.ts                    |   6 +
  src/lib/waf-log-parser.ts                     |   3 +-
- tests/browser/responsive.ts                   |  74 ++++++
- tests/browser/status-pages.ts                 |  38 +++
+ tests/browser/responsive.ts                   |  74 +++
+ tests/browser/status-pages.ts                 |  38 ++
  tests/integration/audit-streaming.test.ts     |   8 +-
  tests/integration/compliance-reports.test.ts  |   2 +-
  .../integration/forward-auth-audience.test.ts |  25 +-
  tests/integration/white-label.test.ts         |  12 +-
- tests/runtime/analytics-geo.test.ts           |  18 ++
- tests/runtime/anubis-toggle.test.tsx          |  36 +++
- tests/runtime/authentik-upstream.ts           |  22 ++
- tests/runtime/error-feedback.test.ts          |  23 ++
+ tests/runtime/analytics-geo.test.ts           |  18 +
+ tests/runtime/anubis-toggle.test.tsx          |  36 ++
+ tests/runtime/authentik-upstream.ts           |  22 +
+ tests/runtime/error-feedback.test.ts          |  23 +
  tests/runtime/instance-profiles.ts            |   8 +
- tests/runtime/maintenance-proxy.test.ts       |  39 +++
- tests/runtime/oauth-role-sync.test.ts         | 130 +++++++++
- tests/runtime/overview-display.test.tsx       |  25 ++
+ tests/runtime/maintenance-proxy.test.ts       |  39 ++
+ tests/runtime/oauth-role-sync.test.ts         | 130 ++++++
+ tests/runtime/overview-display.test.tsx       |  25 +
  tests/runtime/status-pages.test.ts            |  26 ++
  tests/unit/ai-digest-render.test.ts           |   4 +-
  tests/unit/alerting-deliver.test.ts           |   2 +-
  tests/unit/alerting-format.test.ts            |  12 +-
- tests/unit/anubis-options.test.ts             |  20 ++
- tests/unit/anubis-policy.test.ts              |  89 +++++++
- tests/unit/api-routes/anubis.test.ts          | 111 ++++++++
+ tests/unit/anubis-options.test.ts             |  20 +
+ tests/unit/anubis-policy.test.ts              |  89 ++++
+ tests/unit/api-routes/anubis.test.ts          | 111 +++++
  .../api-routes/instance-sync-receive.test.ts  |   2 +-
  tests/unit/auth-mfa.test.ts                   |   2 +-
  .../unit/caddy-access-lists-document.test.ts  |   2 +-
- tests/unit/caddy-default-response.test.ts     |  35 ++-
+ tests/unit/caddy-default-response.test.ts     |  35 +-
  .../caddy-forward-auth-header-strip.test.ts   |   2 +-
  tests/unit/caddy-location-rules.test.ts       |   2 +-
  tests/unit/caddy-rate-limit.test.ts           |   5 +-
@@ -157,10 +157,10 @@ Validation: 7,870 tests passed, 78 skipped. Both TypeScript checks passed.
  tests/unit/overview-page-render.test.ts       |   2 +-
  tests/unit/permission-call-sites.test.ts      |   2 +
  tests/unit/proxy-hosts-render.test.ts         |   3 +-
- tests/unit/ui-charts.test.ts                  |  15 ++
+ tests/unit/ui-charts.test.ts                  |  15 +
  tests/unit/ui-components.test.ts              |   2 +-
  tests/unit/white-label-page-render.test.ts    |  10 +-
- 150 files changed, 2760 insertions(+), 270 deletions(-)
+ 152 files changed, 2771 insertions(+), 692 deletions(-)
  create mode 100644 .github/upstream-workflows/caddy-compatibility-pins.yml
  rename .github/{workflows => upstream-workflows}/dependabot-automerge.yml (100%)
  rename .github/{workflows => upstream-workflows}/docker-build-pr.yml (100%)
@@ -1166,7 +1166,7 @@ index 0000000000000000000000000000000000000000..3f9dabd1ab6337f92d545415b83f277d
 +  } catch (error) { return apiErrorResponse(error); }
 +}
 diff --git a/app/api/v1/openapi.json/route.ts b/app/api/v1/openapi.json/route.ts
-index 6ef8c0c565fa087dd4e77c754dd2091183b0f6c7..1882def10967693ed7aff10c0e00cd24a730aad3 100644
+index 843b31a1dbf9a54068010ae6be4753a38fda1aae..725a09238e1f85f6e3d45ac939fdb96256d73d4a 100644
 --- a/app/api/v1/openapi.json/route.ts
 +++ b/app/api/v1/openapi.json/route.ts
 @@ -1,3 +1,4 @@
@@ -1358,6 +1358,510 @@ index 51f610b3df360a88552f49d9951dd0a10e275671..636b990a6847e49234133cde9417997f
 +import { StatusPage } from "./StatusPage";
 +import { requestDetails } from "@/src/lib/status-response";
 +export default async function Page(){const h=await headers();return <StatusPage code="404" details={requestDetails(h,h.get("host")||"",h.get("x-cpm-request-path")||"/")}/>;}
+diff --git a/bun.lock b/bun.lock
+index 3ce600f03557023b819f9a9a3b0938412530a93b..a689ac9a363509d51b729a62295582e4075e3472 100644
+--- a/bun.lock
++++ b/bun.lock
+@@ -25,8 +25,8 @@
+         "@radix-ui/react-tabs": "^1.2.1",
+         "@radix-ui/react-tooltip": "^1.4.1",
+         "@simplewebauthn/browser": "14.0.0",
+-        "@swagger-api/apidom-core": "1.12.1",
+-        "@swagger-api/apidom-ns-openapi-3-1": "1.12.1",
++        "@swagger-api/apidom-core": "1.14.0",
++        "@swagger-api/apidom-ns-openapi-3-1": "1.14.0",
+         "@tailwindcss/postcss": "^4.3.5",
+         "@x402/core": "2.32.0",
+         "@x402/evm": "2.32.0",
+@@ -691,13 +691,13 @@
+ 
+     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
+ 
+-    "@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-h1wIHNZ+4eQ00aXgX5VsTFLyi/9JWywK2CNOfZ3xzEfi9Qh/sDNHB9i4pbaGdlE8oxZa8HwqPl7+6M0fLCXfbA=="],
++    "@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+ 
+-    "@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.12.1", "@swagger-api/apidom-error": "^1.12.1", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-aBTAjJ0YzxFccXe5kB3nnVuHxRyPYEaE8eLEs/kJFmbv8UdMji1AVnNSk61MfJ4nodyoMYLfp6AoPa9fWXFgiQ=="],
++    "@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+ 
+-    "@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-y44fOaleXZGIEX+MIUIksA704naPjhvpHEMfadWY/D9DW2JTdwv2edpyZEFjyK1jwchp/b3aQ+XG9MDvfwb8HQ=="],
++    "@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+ 
+-    "@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.12.1", "@swagger-api/apidom-error": "^1.12.1", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-EZmwpku1eMsc7Lvdz0sm/XHkRAmj7FpMwfVm1MfoXiljhPrEVHH6FTZmM3QXaprkOeDMkBTDGtIv/LgYOq/b+w=="],
++    "@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-lxBGROkikKtqe8WyXSczRSttwKp79jqNiJ2KK6OsuWxe+3ehic2dzvC+xKXgIiSkGjYRV3saSa2OcwvcqSWOuQ=="],
+ 
+     "@swagger-api/apidom-ns-a2a-1": ["@swagger-api/apidom-ns-a2a-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-Dz/z444nTMr2n4cGHhf7fuBdX6dI+rsS65651NLmD52oFENRkklMgWcfwZqBWp8u87oLsCf8ZS0vqiaU6myLfQ=="],
+ 
+@@ -709,21 +709,21 @@
+ 
+     "@swagger-api/apidom-ns-asyncapi-3": ["@swagger-api/apidom-ns-asyncapi-3@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-ns-asyncapi-2": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-oxRxbEaZ019N2hYQh7TQT5JyyWFaenwx0nCE8wGUCYVeXAnH5BH8SCOxJgi51++N1Ro+mFtP6+D26GyFLl1asA=="],
+ 
+-    "@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.12.1", "@swagger-api/apidom-error": "^1.12.1", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HlzTVQZV1d2twOGcZd7h2LUm/KAaWy0il1Bcwy6pGkdyHcP3lm85xgSbeGuJgn0sE9j0IuZrMuMMwAzcqhMAGA=="],
++    "@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+ 
+-    "@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.12.1", "@swagger-api/apidom-error": "^1.12.1", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-0C5I+0MwE/fPueRoHnbFjUF2v1I85PRRUtlmifRM9NZgbCPJ6X/u5TDhllDmu0UDnvFjrSAGMvS/vw+i77qtdA=="],
++    "@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+ 
+-    "@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.12.1", "@swagger-api/apidom-core": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-szwBlRH0jey/FtJ25f8k3rVUuQFg66c9FyLozZzEkMu5MFFGcl/NK2AZ9TRATmcIrpNFuK8FSz9PaPmNEUbnMw=="],
++    "@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+ 
+-    "@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.12.1", "@swagger-api/apidom-error": "^1.12.1", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HvV5NHiqGNLI4M3BS1RJcRyxVCK4jJd4T2UaSKhZOezy3MaKguGI8oDgwix8eyw+6OwhxuXNQpRMobYb+WaseQ=="],
++    "@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+ 
+-    "@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.12.1", "@swagger-api/apidom-error": "^1.12.1", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-t7LqogFYGN1ocxFTkJIXsqM4M66WAWIFW/yBbaGOO//OiuVuRe5wVXzpbJttT3cA2peotQbpKxlBL/GuvxWguA=="],
++    "@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+ 
+     "@swagger-api/apidom-ns-openapi-2": ["@swagger-api/apidom-ns-openapi-2@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-ithVOQNsgUbA4o4Gsyv5IXvXGk2EVFSzRb79L+fUNb2kBn2NThyG3IBLaHVkdLxzD5AtNiqw7canD1+osJLgZg=="],
+ 
+-    "@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.12.1", "@swagger-api/apidom-error": "^1.12.1", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-EO2c552sMDtZXllLSQVI5u1+gpo654LW1apmi9YvblCrRek2Gyejoj3otBfo9IFdBEuczbt+Rll3hRnZx3aqeA=="],
++    "@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+ 
+-    "@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.12.1", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.12.1", "@swagger-api/apidom-core": "^1.12.1", "@swagger-api/apidom-json-pointer": "^1.12.1", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.12.1", "@swagger-api/apidom-ns-openapi-3-0": "^1.12.1", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-qDJ6rGUTMLQ5MHWqAQ+3/+VGBjS7je5pYkP3hiF2AeXTESh1/MOjPICxDWE6XDwcvkVOIcXX+xEDt7ulnzvrtA=="],
++    "@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-HCTmFPzQumKTrcs+4eaTMfhWgkx6dJ30Zh/VOkZOtVgQDUzezKKUm1+NIdFZEIaQ0ZmRGvdXZ+RZnF6v1U6hUQ=="],
+ 
+     "@swagger-api/apidom-ns-openapi-3-2": ["@swagger-api/apidom-ns-openapi-3-2@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-1": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-tFBqwD4t3ChezZ6oM7gNEbTFpNsb5xxg7ozhfgc34xdak1/MIQkRNLH/GgvpztG81pERIqrQLGcbWm5iH8wqFg=="],
+ 
+@@ -2013,120 +2013,8 @@
+ 
+     "@solana/rpc-transport-http/undici-types": ["undici-types@7.30.0", "", {}, "sha512-7QjA5O+GhM27do7Id6hQZpnYEd7WzHbs7/XIS9A1k+Gat/ZVF7Jmpzt68zL/205f65FYwDNLSjQemHPS8ReM/A=="],
+ 
+-    "@swagger-api/apidom-ns-a2a-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-HCTmFPzQumKTrcs+4eaTMfhWgkx6dJ30Zh/VOkZOtVgQDUzezKKUm1+NIdFZEIaQ0ZmRGvdXZ+RZnF6v1U6hUQ=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-3/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-2/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-2/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-lxBGROkikKtqe8WyXSczRSttwKp79jqNiJ2KK6OsuWxe+3ehic2dzvC+xKXgIiSkGjYRV3saSa2OcwvcqSWOuQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-HCTmFPzQumKTrcs+4eaTMfhWgkx6dJ30Zh/VOkZOtVgQDUzezKKUm1+NIdFZEIaQ0ZmRGvdXZ+RZnF6v1U6hUQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-a2a-json-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-a2a-yaml-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-api-design-systems-json/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-api-design-systems-yaml/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-arazzo-json-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-arazzo-yaml-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-json-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-json-3/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-3/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-0/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-0/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-HCTmFPzQumKTrcs+4eaTMfhWgkx6dJ30Zh/VOkZOtVgQDUzezKKUm1+NIdFZEIaQ0ZmRGvdXZ+RZnF6v1U6hUQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-HCTmFPzQumKTrcs+4eaTMfhWgkx6dJ30Zh/VOkZOtVgQDUzezKKUm1+NIdFZEIaQ0ZmRGvdXZ+RZnF6v1U6hUQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-yaml-1-2/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-yaml-1-2/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-yaml-1-2/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+     "@swagger-api/apidom-parser-adapter-yaml-1-2/tree-sitter": ["tree-sitter@0.22.4", "", { "dependencies": { "node-addon-api": "^8.3.0", "node-gyp-build": "^4.8.4" } }, "sha512-usbHZP9/oxNsUY65MQUsduGRqDHQOou1cagUSwjhoSYAmSahjQDAVsh9s+SlZkn8X8+O1FULRGwHu7AFP3kjzg=="],
+ 
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-lxBGROkikKtqe8WyXSczRSttwKp79jqNiJ2KK6OsuWxe+3ehic2dzvC+xKXgIiSkGjYRV3saSa2OcwvcqSWOuQ=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-HCTmFPzQumKTrcs+4eaTMfhWgkx6dJ30Zh/VOkZOtVgQDUzezKKUm1+NIdFZEIaQ0ZmRGvdXZ+RZnF6v1U6hUQ=="],
+-
+     "@swagger-api/apidom-reference/axios": ["axios@1.21.1", "", { "dependencies": { "follow-redirects": "^1.16.2", "form-data": "^4.0.6", "https-proxy-agent": "^5.0.1", "proxy-from-env": "^2.1.0" } }, "sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ=="],
+ 
+     "@swagger-api/apidom-reference/minimatch": ["minimatch@10.2.6", "", { "dependencies": { "brace-expansion": "^5.0.8" } }, "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A=="],
+@@ -2203,16 +2091,6 @@
+ 
+     "split-string/extend-shallow": ["extend-shallow@3.0.2", "", { "dependencies": { "assign-symbols": "^1.0.0", "is-extendable": "^1.0.1" } }, "sha512-BwY5b5Ql4+qZoefgMj2NUmx+tehVTH/Kf4k1ZEtOHNFcm2wSxMRo992l6X3TIgni2eZVTZ85xMOjF31fwZAj6Q=="],
+ 
+-    "swagger-client/@swagger-api/apidom-core": ["@swagger-api/apidom-core@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "minim": "~0.23.8", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "short-unique-id": "^5.3.2", "ts-mixer": "^6.0.3" } }, "sha512-4BCnyq7P7ZJZawZpIt0tw/OGgiTYsfZ5nCq+9az0hHQWyQ/C7nbYzjeCoY+gMGlO33S/CIlzkJL7nL7xv4rijA=="],
+-
+-    "swagger-client/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "swagger-client/@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-lxBGROkikKtqe8WyXSczRSttwKp79jqNiJ2KK6OsuWxe+3ehic2dzvC+xKXgIiSkGjYRV3saSa2OcwvcqSWOuQ=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-openapi-3-1": ["@swagger-api/apidom-ns-openapi-3-1@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-json-pointer": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2020-12": "^1.14.0", "@swagger-api/apidom-ns-openapi-3-0": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-HCTmFPzQumKTrcs+4eaTMfhWgkx6dJ30Zh/VOkZOtVgQDUzezKKUm1+NIdFZEIaQ0ZmRGvdXZ+RZnF6v1U6hUQ=="],
+-
+     "topojson-client/commander": ["commander@2.20.3", "", {}, "sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ=="],
+ 
+     "tsx/esbuild": ["esbuild@0.27.4", "", { "optionalDependencies": { "@esbuild/aix-ppc64": "0.27.4", "@esbuild/android-arm": "0.27.4", "@esbuild/android-arm64": "0.27.4", "@esbuild/android-x64": "0.27.4", "@esbuild/darwin-arm64": "0.27.4", "@esbuild/darwin-x64": "0.27.4", "@esbuild/freebsd-arm64": "0.27.4", "@esbuild/freebsd-x64": "0.27.4", "@esbuild/linux-arm": "0.27.4", "@esbuild/linux-arm64": "0.27.4", "@esbuild/linux-ia32": "0.27.4", "@esbuild/linux-loong64": "0.27.4", "@esbuild/linux-mips64el": "0.27.4", "@esbuild/linux-ppc64": "0.27.4", "@esbuild/linux-riscv64": "0.27.4", "@esbuild/linux-s390x": "0.27.4", "@esbuild/linux-x64": "0.27.4", "@esbuild/netbsd-arm64": "0.27.4", "@esbuild/netbsd-x64": "0.27.4", "@esbuild/openbsd-arm64": "0.27.4", "@esbuild/openbsd-x64": "0.27.4", "@esbuild/openharmony-arm64": "0.27.4", "@esbuild/sunos-x64": "0.27.4", "@esbuild/win32-arm64": "0.27.4", "@esbuild/win32-ia32": "0.27.4", "@esbuild/win32-x64": "0.27.4" }, "bin": { "esbuild": "bin/esbuild" } }, "sha512-Rq4vbHnYkK5fws5NF7MYTU68FPRE1ajX7heQ/8QXXWqNgqqJ/GkmmyxIzUnf2Sr/bakf8l54716CcMGHYhMrrQ=="],
+@@ -2303,178 +2181,6 @@
+ 
+     "@shadcn/registry/fast-glob/glob-parent": ["glob-parent@5.1.2", "", { "dependencies": { "is-glob": "^4.0.1" } }, "sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow=="],
+ 
+-    "@swagger-api/apidom-ns-a2a-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-a2a-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-lxBGROkikKtqe8WyXSczRSttwKp79jqNiJ2KK6OsuWxe+3ehic2dzvC+xKXgIiSkGjYRV3saSa2OcwvcqSWOuQ=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-3/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-3/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-2/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ast/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-json-pointer/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-a2a-json-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-a2a-json-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-a2a-yaml-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-a2a-yaml-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-api-design-systems-json/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-api-design-systems-json/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-api-design-systems-yaml/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-api-design-systems-yaml/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-arazzo-json-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-arazzo-json-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-arazzo-yaml-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-arazzo-yaml-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-json-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-json-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-json-3/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-json-3/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-3/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-3/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-0/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-0/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-0/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-0/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-lxBGROkikKtqe8WyXSczRSttwKp79jqNiJ2KK6OsuWxe+3ehic2dzvC+xKXgIiSkGjYRV3saSa2OcwvcqSWOuQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-json-pointer": ["@swagger-api/apidom-json-pointer@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swaggerexpert/json-pointer": "^2.10.1" } }, "sha512-lxBGROkikKtqe8WyXSczRSttwKp79jqNiJ2KK6OsuWxe+3ehic2dzvC+xKXgIiSkGjYRV3saSa2OcwvcqSWOuQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12": ["@swagger-api/apidom-ns-json-schema-2020-12@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-2019-09": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-HGBVG+JlAQbHmLunjDlmNw80NUN6DVyy4p+VMs9JZH2oACSKaOxNmHhertk0Szg0xdNXVEJiVvOKkjeLI+iADw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-2/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-2/@swagger-api/apidom-core/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+     "@swagger-api/apidom-reference/axios/follow-redirects": ["follow-redirects@1.16.3", "", { "peerDependencies": { "debug": "*" }, "optionalPeers": ["debug"] }, "sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A=="],
+ 
+     "@tailwindcss/node/lightningcss/lightningcss-android-arm64": ["lightningcss-android-arm64@1.33.0", "", { "os": "android", "cpu": "arm64" }, "sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg=="],
+@@ -2519,14 +2225,6 @@
+ 
+     "split-string/extend-shallow/is-extendable": ["is-extendable@1.0.1", "", { "dependencies": { "is-plain-object": "^2.0.4" } }, "sha512-arnXMxT1hhoKo9k1LZdmlNyJdDDfy2v0fXjFlmok4+i8ul/6WlbVge9bhM74OpNPQPMGUToDtz+KXa1PneJxOA=="],
+ 
+-    "swagger-client/@swagger-api/apidom-core/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0": ["@swagger-api/apidom-ns-openapi-3-0@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.3" } }, "sha512-sWd0ck8wG6dJZRhUEXENZWJwU4zdT8mPeGyNaaCwN0T7ShATg3RXL3eMJuRqP1liQmZuf+A5Ho/IxmS98ZgWYw=="],
+-
+     "tsx/esbuild/@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.27.4", "", { "os": "aix", "cpu": "ppc64" }, "sha512-cQPwL2mp2nSmHHJlCyoXgHGhbEPMrEEU5xhkcy3Hs/O7nGZqEpZ2sUtLaL9MORLtDfRvVl2/3PAuEkYZH0Ty8Q=="],
+ 
+     "tsx/esbuild/@esbuild/android-arm": ["@esbuild/android-arm@0.27.4", "", { "os": "android", "cpu": "arm" }, "sha512-X9bUgvxiC8CHAGKYufLIHGXPJWnr0OCdR0anD2e21vdvgCI8lIfqFbnoeOz7lBjdrAGUhqLZLcQo6MLhTO2DKQ=="],
+@@ -2578,109 +2276,5 @@
+     "tsx/esbuild/@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.27.4", "", { "os": "win32", "cpu": "ia32" }, "sha512-DAyGLS0Jz5G5iixEbMHi5KdiApqHBWMGzTtMiJ72ZOLhbu/bzxgAe8Ue8CTS3n3HbIUHQz/L51yMdGMeoxXNJw=="],
+ 
+     "tsx/esbuild/@esbuild/win32-x64": ["@esbuild/win32-x64@0.27.4", "", { "os": "win32", "cpu": "x64" }, "sha512-+knoa0BDoeXgkNvvV1vvbZX4+hizelrkwmGJBdT17t8FNPwG2lKemmuMZlmaNQ3ws3DKKCxpb4zRZEIp3UxFCg=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-0/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ast/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-json-pointer/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ast/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-json-pointer/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09": ["@swagger-api/apidom-ns-json-schema-2019-09@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-7": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-jHE49ethyReHw0krjIx+pi0gEESNCCjVxuEp1ZvdVun7a+KIBJwp9koHVxO+GPlXBeg/accV2WK0ASGiwXffQA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-error": ["@swagger-api/apidom-error@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.20.7" } }, "sha512-LiuN9xv+qM1w+zrYXTg94uZSKtzMQp64fiKxU8CZW/psfyj+/5RUt3bn+tHzoVuaN8XPLyvCafCchZ8MKTcvEA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-openapi-3-0/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-ns-asyncapi-2/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7": ["@swagger-api/apidom-ns-json-schema-draft-7@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-6": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-XECPBJyJRj6QKvNGwWumagSRIQhu0WGpYlnLNxyXPTFbDt52GBdz1k5qA4F+cJIBtOMKqZH+TSsMiRKjHs0PxA=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-ns-openapi-3-2/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6": ["@swagger-api/apidom-ns-json-schema-draft-6@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-core": "^1.14.0", "@swagger-api/apidom-error": "^1.14.0", "@swagger-api/apidom-ns-json-schema-draft-4": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-lVLknAwGZEyjWbFCQg8ZUVQetN8I5hGmcGb3bnURxglXpneFGsf6vFg1ptBRF4W6PO3okeOAyKvE93gZB4F5Jg=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-ns-api-design-systems/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-ns-arazzo-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-json-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-json-schema-yaml-2020-12/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-json-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/@swagger-api/apidom-ns-openapi-3-1/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4": ["@swagger-api/apidom-ns-json-schema-draft-4@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-ast": "^1.14.0", "@swagger-api/apidom-core": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "ts-mixer": "^6.0.4" } }, "sha512-Un0xLcfALPM9NWavUPL5LCU2kEYjhnkhqTxQolbXqE/BbQzBdiSFTlXys56L4tz6UyH8v1LjE2Af63UCY4kKmQ=="],
+-
+-    "@swagger-api/apidom-reference/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+-
+-    "swagger-client/@swagger-api/apidom-ns-json-schema-2020-12/@swagger-api/apidom-ns-json-schema-2019-09/@swagger-api/apidom-ns-json-schema-draft-7/@swagger-api/apidom-ns-json-schema-draft-6/@swagger-api/apidom-ns-json-schema-draft-4/@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.14.0", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "^1.14.0", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-yzKA1z63/YL/bT50axexISPwQpQC7Vtl+OBVGMktz9lQgKpQTudKEp/k4c3D61jOS5YWKtu2UzcB65l/AY+0mQ=="],
+   }
+ }
 diff --git a/docker/anubis/Dockerfile b/docker/anubis/Dockerfile
 new file mode 100644
 index 0000000000000000000000000000000000000000..bb91d97d334bebe68f393d638992c0e2d1cc5586
@@ -1459,7 +1963,7 @@ index 0000000000000000000000000000000000000000..f45ea1927b0b9ae3faa88921bb0e97cd
 +  }
 +} finally { await stopChild(); }
 diff --git a/docker/caddy/Dockerfile b/docker/caddy/Dockerfile
-index 7374a23f2db27a1dffa7d557e54e80f63ce81adf..9778abf92306dee48f9846a9c9d8f8a80a7029fb 100644
+index 9e0905f7a99449228ad758d3d324f6877fdeb411..622697b704175c1f0891ea638c362150b9293901 100644
 --- a/docker/caddy/Dockerfile
 +++ b/docker/caddy/Dockerfile
 @@ -10,7 +10,7 @@ ARG TARGETOS
@@ -1481,13 +1985,13 @@ index 7374a23f2db27a1dffa7d557e54e80f63ce81adf..9778abf92306dee48f9846a9c9d8f8a8
  
  FROM ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
 diff --git a/docker/caddy/build.sh b/docker/caddy/build.sh
-index b59dae5c4df631fb3e99bff81f247359eb9a63ab..7a2f2b790102ce281be6933ca0d6bce0a390d485 100644
+index 23fa13f8672dba464eb5e88b83a0e6faf5977330..9b00c7d1a8ceaea3231ff709b5674e335f2ade87 100644
 --- a/docker/caddy/build.sh
 +++ b/docker/caddy/build.sh
-@@ -54,4 +54,13 @@ if [ -n "$cel_go_version" ]; then
-   set -- "$@" --replace "github.com/google/cel-go=github.com/google/cel-go@$cel_go_version"
- fi
- 
+@@ -59,5 +59,13 @@ fi
+ # (verified: without this, the built binary still embeds the old version).
+ compress_version="$(module_version github.com/klauspost/compress)"
+ set -- "$@" --replace "github.com/klauspost/compress=github.com/klauspost/compress@$compress_version"
 +# xcaddy creates a new module, so an indirect go.mod pin is not inherited.
 +# Preserve the reviewed gRPC version instead of taking a plugin's older minimum.
 +grpc_version="$(module_version google.golang.org/grpc)"
@@ -1496,7 +2000,7 @@ index b59dae5c4df631fb3e99bff81f247359eb9a63ab..7a2f2b790102ce281be6933ca0d6bce0
 +# Preserve the deployed x/net security floor in the generated build module.
 +net_version="$(module_version golang.org/x/net)"
 +set -- "$@" --replace "golang.org/x/net=golang.org/x/net@$net_version"
-+
+ 
  GOOS="$TARGETOS" GOARCH="$TARGETARCH" xcaddy build "$@" --output /usr/bin/caddy
 diff --git a/docker/l4-port-manager/entrypoint.sh b/docker/l4-port-manager/entrypoint.sh
 index a80755ba8b12754773069e59c714cc8e658c2bdc..ce7b50663121bb6375f1dd350f2481cecadb2df4 100755
@@ -1559,10 +2063,10 @@ index 50493e7e27aa9b62ea05b73b2b8562aa9d465154..85f851203691b6a3c210074a163724ea
  # Shared volume for the custom ACME CA root PEM (issue #192). The web container
  # writes it here; Caddy mounts the same volume read-only. Mode 0777 so it stays
 diff --git a/ee/docs/custom-roles.md b/ee/docs/custom-roles.md
-index b08b9d24b4950343f994a719353518d738feb947..fed3a6c42d77a8278a8c09620afb5dfe18fa426b 100644
+index 5dd8e90462085570626096c39cd54944f5b1ce2c..49b462fd289a13b66885fbde6cda1f2f035254e5 100644
 --- a/ee/docs/custom-roles.md
 +++ b/ee/docs/custom-roles.md
-@@ -703,4 +703,6 @@ Every guard of a route, page or server action and the permission it checks. Rout
+@@ -705,4 +705,6 @@ Every guard of a route, page or server action and the permission it checks. Rout
  | `ee/white-label/ui/actions.ts` | `uploadBrandingAssetAction` | `branding:write` |
  | `ee/white-label/ui/actions.ts` | `deleteBrandingAssetAction` | `branding:write` |
  | `ee/white-label/ui/actions.ts` | `resetBrandingAction` | `branding:write` |
@@ -1591,6 +2095,21 @@ index 27c5da232541a2840c1b462ec6936b3d887843e3..5ceacface43817e02bdb5a253d9f38f1
              {summary.overdraftAllowanceMicros > 0 && (
                <p className="text-xs text-muted-foreground">May go down to -{formatMicros(summary.overdraftAllowanceMicros, currency)}</p>
              )}
+diff --git a/package.json b/package.json
+index 355b973ce92f4a13aedbfbb167fa4efb75bdefa6..7ab40c007b99d43c059b4556747eaac74f52eb77 100644
+--- a/package.json
++++ b/package.json
+@@ -52,8 +52,8 @@
+     "@radix-ui/react-tabs": "^1.2.1",
+     "@radix-ui/react-tooltip": "^1.4.1",
+     "@simplewebauthn/browser": "14.0.0",
+-    "@swagger-api/apidom-core": "1.12.1",
+-    "@swagger-api/apidom-ns-openapi-3-1": "1.12.1",
++    "@swagger-api/apidom-core": "1.14.0",
++    "@swagger-api/apidom-ns-openapi-3-1": "1.14.0",
+     "@tailwindcss/postcss": "^4.3.5",
+     "@x402/core": "2.32.0",
+     "@x402/evm": "2.32.0",
 diff --git a/proxy.ts b/proxy.ts
 index eb6088a78bf15953a90123af5c5fa2138f491473..1396a473b69d1adf14e6a1dd01b5386f7e0f4b78 100644
 --- a/proxy.ts
@@ -5507,7 +6026,7 @@ index 0000000000000000000000000000000000000000..a7fdca23fd24c5577069e2d0ba29d34e
 +  ],terminal:true};
 +}
 diff --git a/src/lib/caddy.ts b/src/lib/caddy.ts
-index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967e5c318b6 100644
+index 3fdcf1f7d4acb33d1b6ceaf12865ca3e718fa36e..c02a3d925a33b921ae6b86f923702b389d9ecfc0 100644
 --- a/src/lib/caddy.ts
 +++ b/src/lib/caddy.ts
 @@ -1,3 +1,9 @@
@@ -5529,7 +6048,7 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
    forwardAuthDial,
  } from "./caddy-utils";
  import {
-@@ -1250,6 +1254,7 @@ export function buildLocationReverseProxy(
+@@ -1258,6 +1262,7 @@ export function buildLocationReverseProxy(
    const reverseProxyHandler: Record<string, unknown> = {
      handler: "reverse_proxy",
      upstreams: parsedTargets.map((t) => ({ dial: t.dial })),
@@ -5537,22 +6056,20 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
    };
  
    if (preserveHostHeader) {
-@@ -1594,6 +1599,14 @@ async function buildProxyRoutes(
-             ? { handler: "subroute", routes: [{ match: [{ not: [bypass] }], handle: [basicAuth] }] }
-             : basicAuth
-         );
-+      } else {
-+        // An assigned but empty access list is a revoked policy, not a public route.
-+        // Fail closed before the backend handler can run.
-+        handlers.push({
-+          handler: "static_response",
-+          status_code: 403,
-+          body: "Access denied"
-+        });
-       }
+@@ -1651,7 +1656,11 @@ async function buildProxyRoutes(
+ 
+     if (row.accessListId) {
+       const basicAuth = accessListBasicAuthHandler(row.accessListId, accessAccounts, options);
+-      if (basicAuth) handlers.push(basicAuth);
++      handlers.push(basicAuth ?? {
++        handler: "static_response",
++        status_code: 403,
++        body: "Access denied"
++      });
      }
  
-@@ -1618,21 +1631,16 @@ async function buildProxyRoutes(
+     if (monetized) {
+@@ -1675,21 +1684,16 @@ async function buildProxyRoutes(
  
      const reverseProxyHandler: Record<string, unknown> = {
        handler: "reverse_proxy",
@@ -5577,7 +6094,7 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
        };
  
        if (authentik.setOutpostHostHeader) {
-@@ -1777,15 +1785,9 @@ async function buildProxyRoutes(
+@@ -1834,15 +1838,9 @@ async function buildProxyRoutes(
          ? ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "fd00::/8", "::1/128"]
          : authentik.trustedProxies;
  
@@ -5594,7 +6111,7 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
          rewrite: {
            method: "GET",
            uri: authentik.authEndpoint
-@@ -3448,12 +3450,22 @@ async function buildCaddyDocumentFromDatabase() {
+@@ -3506,12 +3504,22 @@ async function buildCaddyDocumentFromDatabase() {
    // unmatched-request behavior and must remain last so it cannot shadow any
    // managed proxy host.
    const defaultResponseRoute = buildDefaultResponseRoute(defaultResponseSettings);
@@ -5619,7 +6136,7 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
        ? [accessListConfig.blockedSourcesRoute, ...hostRoutesWithDefault]
        : hostRoutesWithDefault;
    // Response headers for every response wrap everything after them, the
-@@ -3461,7 +3473,7 @@ async function buildCaddyDocumentFromDatabase() {
+@@ -3519,7 +3527,7 @@ async function buildCaddyDocumentFromDatabase() {
    // start a server on their own.
    const responseHeadersRoute = buildResponseHeadersRoute(await getResponseHeadersSettings());
    const mainRoutes =
@@ -5628,7 +6145,7 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
  
    // Server-level error routes (Caddy handle_errors): per-host rules first so they
    // take precedence, then global rules act as a fallback for any unmatched host/status.
-@@ -3486,7 +3498,20 @@ async function buildCaddyDocumentFromDatabase() {
+@@ -3544,7 +3552,20 @@ async function buildCaddyDocumentFromDatabase() {
      ...(hasRateLimits && loggingEnabled ? [buildRateLimitLogRoute()] : []),
      ...hostErrorRoutes,
      ...globalErrorRoutes,
@@ -5649,7 +6166,7 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
  
    const hasTls = tlsConnectionPolicies.length > 0;
  
-@@ -3496,6 +3521,7 @@ async function buildCaddyDocumentFromDatabase() {
+@@ -3554,6 +3575,7 @@ async function buildCaddyDocumentFromDatabase() {
    const metricsPort = metricsSettings?.port ?? 9090;
  
    const servers: Record<string, unknown> = {};
@@ -5657,7 +6174,7 @@ index d343cbcad8358fc8e636381e531877ed4f1b799e..3c15d7b920676aafb6d4de841954d967
  
    // Server-level trusted proxies / client-IP headers. Caddy resolves client_ip
    // in core before any handler, so this is the only place a global list fixes
-@@ -3971,6 +3997,7 @@ async function applyCaddyConfigNow() {
+@@ -4029,6 +4051,7 @@ async function applyCaddyConfigNow() {
      }
    }
  
@@ -5783,7 +6300,7 @@ index d343399ab766c08571cf8730c9f28711f52cda44..395d28649757e562cb39779a7b3cd892
      method,
      uri,
 diff --git a/src/lib/models/access-lists.ts b/src/lib/models/access-lists.ts
-index 42ed0f5c5a6445d7b504da90639a12ffdf3aafe3..08c9fa99fc722848d0f1868702f608bfa443c56b 100644
+index b36cb8ec3243f20aaa3bca75b2e7b10b9e3e4956..33e9d0b0f580a026e788334d8e57e8c63a708dda 100644
 --- a/src/lib/models/access-lists.ts
 +++ b/src/lib/models/access-lists.ts
 @@ -675,6 +675,16 @@ export async function addAccessListEntry(
@@ -5804,10 +6321,10 @@ index 42ed0f5c5a6445d7b504da90639a12ffdf3aafe3..08c9fa99fc722848d0f1868702f608bf
    await appDb
      .delete(accessListEntries)
 diff --git a/src/lib/models/proxy-hosts.ts b/src/lib/models/proxy-hosts.ts
-index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f96b1d40a 100644
+index e43763d4c827d202860b65bb53ffc4cfe9d1503e..d0d3aef3ce65d23b81d66ed55118f82d642bfaaf 100644
 --- a/src/lib/models/proxy-hosts.ts
 +++ b/src/lib/models/proxy-hosts.ts
-@@ -598,6 +598,7 @@ type IngressiForwardAuthMeta = {
+@@ -616,6 +616,7 @@ type IngressiForwardAuthMeta = {
  };
  
  type ProxyHostMeta = {
@@ -5815,7 +6332,7 @@ index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f
    custom_reverse_proxy_json?: string;
    custom_pre_handlers_json?: string;
    authentik?: ProxyHostAuthentikMeta;
-@@ -623,6 +624,7 @@ type ProxyHostMeta = {
+@@ -642,6 +643,7 @@ type ProxyHostMeta = {
  };
  
  export type ProxyHost = {
@@ -5823,7 +6340,7 @@ index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f
    id: number;
    name: string;
    domains: string[];
-@@ -1039,6 +1041,7 @@ function serializeMeta(meta: ProxyHostMeta | null | undefined) {
+@@ -1062,6 +1064,7 @@ function serializeMeta(meta: ProxyHostMeta | null | undefined) {
      return null;
    }
    const normalized: ProxyHostMeta = {};
@@ -5831,7 +6348,7 @@ index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f
    const reverse = normalizeMetaValue(meta.custom_reverse_proxy_json ?? null);
    const preHandlers = normalizeMetaValue(meta.custom_pre_handlers_json ?? null);
  
-@@ -1135,6 +1138,10 @@ function serializeMeta(meta: ProxyHostMeta | null | undefined) {
+@@ -1162,6 +1165,10 @@ function serializeMeta(meta: ProxyHostMeta | null | undefined) {
    if (meta.rate_limit) {
      normalized.rate_limit = meta.rate_limit;
    }
@@ -5842,7 +6359,7 @@ index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f
  
    return Object.keys(normalized).length > 0 ? JSON.stringify(normalized) : null;
  }
-@@ -1329,6 +1336,7 @@ function parseMeta(value: string | null): ProxyHostMeta {
+@@ -1406,6 +1413,7 @@ function parseMeta(value: string | null): ProxyHostMeta {
    try {
      const parsed = JSON.parse(value) as ProxyHostMeta;
      return {
@@ -5850,7 +6367,7 @@ index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f
        custom_reverse_proxy_json: normalizeMetaValue(parsed.custom_reverse_proxy_json ?? null) ?? undefined,
        custom_pre_handlers_json: normalizeMetaValue(parsed.custom_pre_handlers_json ?? null) ?? undefined,
        authentik: sanitizeAuthentikMeta(parsed.authentik),
-@@ -1456,6 +1464,9 @@ function normalizeAuthentikInput(
+@@ -1534,6 +1542,9 @@ function normalizeAuthentikInput(
        delete next.bypass_sources;
      }
    }
@@ -5860,7 +6377,7 @@ index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f
  
    if ((next.enabled ?? false) && next.outpost_domain && !next.auth_endpoint) {
      next.auth_endpoint = `/${next.outpost_domain}/auth/caddy`;
-@@ -2533,6 +2544,7 @@ function parseProxyHost(row: ProxyHostRow): ProxyHost {
+@@ -2620,6 +2631,7 @@ function parseProxyHost(row: ProxyHostRow): ProxyHost {
    const meta = parseMeta(row.meta ?? null);
    return {
      id: row.id,
@@ -5868,7 +6385,7 @@ index db17d05b8a72d74df5df809c8ad15564015ec459..2e96f62e90a6227cee1d0eba2eba491f
      name: row.name,
      domains: JSON.parse(row.domains),
      upstreams: JSON.parse(row.upstreams),
-@@ -2803,6 +2815,7 @@ export async function updateProxyHost(id: number, rawInput: Partial<ProxyHostInp
+@@ -2910,6 +2922,7 @@ export async function updateProxyHost(id: number, rawInput: Partial<ProxyHostInp
    await assertWildcardIssuable(domainList, effectiveCertificateId);
    const upstreams = input.upstreams ? JSON.stringify(Array.from(new Set(input.upstreams))) : JSON.stringify(existing.upstreams);
    const existingMeta: ProxyHostMeta = {

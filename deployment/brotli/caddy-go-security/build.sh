@@ -21,9 +21,10 @@ github.com/caddy-dns/cloudflare
 github.com/caddy-dns/route53
 github.com/caddy-dns/digitalocean
 github.com/caddy-dns/duckdns
-github.com/caddy-dns/hetzner
+github.com/caddy-dns/hetzner/v2
 github.com/caddy-dns/vultr
 github.com/caddy-dns/porkbun
+github.com/caddy-dns/powerdns
 github.com/caddy-dns/godaddy
 github.com/caddy-dns/namecheap
 github.com/caddy-dns/ovh
@@ -53,6 +54,11 @@ if [ -n "$cel_go_version" ]; then
   set -- "$@" --replace "github.com/google/cel-go=github.com/google/cel-go@$cel_go_version"
 fi
 
+# xcaddy resolves plugins in a new module, so transitive security pins in this
+# go.mod must also be passed to its generated build, not only downloaded here
+# (verified: without this, the built binary still embeds the old version).
+compress_version="$(module_version github.com/klauspost/compress)"
+set -- "$@" --replace "github.com/klauspost/compress=github.com/klauspost/compress@$compress_version"
 # xcaddy creates a new module, so an indirect go.mod pin is not inherited.
 # Preserve the reviewed gRPC version instead of taking a plugin's older minimum.
 grpc_version="$(module_version google.golang.org/grpc)"
@@ -61,8 +67,5 @@ set -- "$@" --replace "google.golang.org/grpc=google.golang.org/grpc@$grpc_versi
 # Preserve the deployed x/net security floor in the generated build module.
 net_version="$(module_version golang.org/x/net)"
 set -- "$@" --replace "golang.org/x/net=golang.org/x/net@$net_version"
-
-jose_module_version="$(module_version github.com/go-jose/go-jose/v4)"
-set -- "$@" --replace "github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@$jose_module_version"
 
 GOOS="$TARGETOS" GOARCH="$TARGETARCH" xcaddy build "$@" --output /usr/bin/caddy

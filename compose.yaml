@@ -75,7 +75,7 @@ services:
       - ./deployment/generated/policy/tailscale.nft:/etc/cpm/rules.nft:ro
 
   tailscale:
-    image: tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale@sha256:c5566a976f36ba480daa74c8cb059eba6004e902c9998c08ab876a643ce050b4
     restart: "no"
     network_mode: service:tailscale-namespace
     cap_drop: [ALL]
@@ -386,7 +386,7 @@ services:
 
   icpm-clickhouse:
     <<: *app
-    image: cpm-clickhouse:26.9.39.7-security-20261126
+    image: cpm-clickhouse:26.9.45.22-security-20261204
     profiles: [clickhouse]
     user: "101:101"
     network_mode: service:icpm-web-net
@@ -413,7 +413,7 @@ services:
 
   pcpm-clickhouse:
     <<: *app
-    image: cpm-clickhouse:26.9.39.7-security-20261126
+    image: cpm-clickhouse:26.9.45.22-security-20261204
     profiles: [clickhouse]
     user: "101:101"
     network_mode: service:pcpm-web-net

@@ -1,0 +1,3 @@
+services:
+  thelounge:
+    image: ghcr.io/thelounge/thelounge@sha256:4a714b5bca62b19ab79468efb8cdd1b260fa7e82eb96de03d85a422fd2873522

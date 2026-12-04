@@ -1,17 +1,17 @@
 {
   "repository": "https://github.com/ingres-si/ingressi.git",
-  "version": "2.11.1",
-  "commit": "67f88a8f422818aec28af4457b2a66a36a7b75d4",
+  "version": "2.12.0",
+  "commit": "5a95dc27dcf38edb1a72c222359d6581f4a3d720",
   "format": "git-format-patch",
   "revision": 1,
   "author": "zeroday0619 <escha@zeroday0619.dev>",
   "patches": [
     {
-      "file": "0001-feat-preserve-TOMORI-protection-and-status-tooling-on-Ingressi-2.11.1.patch",
-      "sha256": "be8cf908a8d9241c617fb678aad827559eb6f6e265af609d47c2584693d04b45"
+      "file": "0001-infra-preserve-TOMORI-deployment-behavior-on-Ingressi-2.12.0.patch",
+      "sha256": "ffdc703b24d400811b4135914e0e00ed86d7b94a7d75abba27b1bf0d088a6f6c"
     }
   ],
   "cover_letter": "0000-cover-letter.patch",
-  "cover_letter_sha256": "a5fa6785a3695d0dbc47762731aab9708491f9a3a2b91d788e6bedaf62724715",
-  "patched_tree": "d8ade7759fbe569e653df6852b94410335ebdaea"
+  "cover_letter_sha256": "b1d416451f487b022ca244b3f3f7d071bf8c23527ee9ed64d3642590b9d5446d",
+  "patched_tree": "3ee97f251a1812ac1c547d5ebf149f3cbfdc5171"
 }

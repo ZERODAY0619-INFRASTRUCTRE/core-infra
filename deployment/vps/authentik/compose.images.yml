@@ -2,6 +2,6 @@ services:
   postgresql:
     image: postgres:18.7-alpine
   server:
-    image: authentik:2026.8.6-os-patch-20261126
+    image: authentik:2026.11.0-os-patch-20261204
   worker:
-    image: authentik:2026.8.6-os-patch-20261126
+    image: authentik:2026.11.0-os-patch-20261204
