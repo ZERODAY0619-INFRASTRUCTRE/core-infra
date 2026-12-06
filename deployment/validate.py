@@ -49,7 +49,7 @@ def main():
     assert analytics <= {"icpm-clickhouse", "pcpm-clickhouse"}
     geoip = {name for name in services if name.endswith("-geoipupdate")}
     assert geoip <= {"icpm-geoipupdate", "pcpm-geoipupdate"}
-    assert len(services) == 15 + len(analytics) + len(geoip), "Unexpected service count"
+    assert len(services) == 14 + len(analytics) + len(geoip), "Unexpected service count"
     # Public SSO issuer and the two narrowly scoped TLS paths must move together.
     sso_host = site["SSO_HOST"]
     for prefix, address in (("icpm", site["PUBLIC_BIND_IP"]), ("pcpm", "172.30.81.2")):
@@ -69,7 +69,7 @@ def main():
         assert service["restart"] == "no", "Restart can bypass health gates"
         assert not service.get("privileged")
         assert not any("docker.sock" in v.get("source", "") for v in service.get("volumes", []))
-        if name in {"pcpm-caddy", "pcpm-authentik-relay", "pcpm-feedback"}:
+        if name in {"pcpm-caddy", "pcpm-authentik-relay"}:
             assert service["depends_on"]["tailscale"]["condition"] == "service_healthy"
         if name.endswith("-namespace"):
             assert service["cap_drop"] == ["ALL"] and not service.get("cap_add")
@@ -106,19 +106,6 @@ def main():
             assert service["depends_on"]["pcpm-caddy-net"]["condition"] == "service_healthy"
             assert service["command"] == ["caddy", "run", "--config", "/etc/caddy/authentik-outpost.Caddyfile", "--adapter", "caddyfile"]
             assert len(service["volumes"]) == 1 and service["volumes"][0]["read_only"]
-            assert services["pcpm-web"]["depends_on"][name]["condition"] == "service_healthy"
-        elif name == "pcpm-feedback":
-            assert not service.get("ports") and not service.get("networks")
-            assert not service.get("cap_add")
-            assert set(service["cap_drop"]) == {"ALL"}
-            assert service["network_mode"] == "service:pcpm-caddy-namespace"
-            assert service["read_only"]
-            assert service["entrypoint"] == ["bun", "/feedback/server.ts"]
-            assert service["environment"]["ERROR_FEEDBACK_PATH"] == "/app/feedback/error-feedback.db"
-            assert service["depends_on"]["pcpm-caddy-net"]["condition"] == "service_healthy"
-            assert len(service["volumes"]) == 4
-            assert all(v.get("read_only") for v in service["volumes"] if v["type"] == "bind")
-            assert services["pcpm-web"]["environment"]["CPM_FEEDBACK_UPSTREAM"] == "127.0.0.1:8930"
             assert services["pcpm-web"]["depends_on"][name]["condition"] == "service_healthy"
         elif name == "pcpm-anubis":
             assert not service.get("ports") and not service.get("networks")

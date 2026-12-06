@@ -613,67 +613,6 @@
       }
     ]
   },
-  "pcpm-feedback": {
-    "init": true,
-    "network_mode": "service:pcpm-caddy-namespace",
-    "cap_drop": [
-      "ALL"
-    ],
-    "security_opt": [
-      "no-new-privileges:true"
-    ],
-    "read_only": true,
-    "restart": "no",
-    "depends_on": {
-      "pcpm-caddy-namespace": {
-        "condition": "service_started",
-        "restart": true,
-        "required": true
-      },
-      "pcpm-caddy-net": {
-        "condition": "service_healthy",
-        "required": true
-      },
-      "tailscale": {
-        "condition": "service_healthy",
-        "required": true
-      }
-    },
-    "healthcheck": {
-      "test": [
-        "CMD",
-        "bun",
-        "-e",
-        "fetch('http://127.0.0.1:8930/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-      ],
-      "timeout": "3s",
-      "interval": "10s",
-      "retries": 6,
-      "start_period": "10s"
-    },
-    "volumes": [
-      {
-        "type": "volume",
-        "target": "/app/feedback",
-        "source": "pcpm-feedback-data"
-      },
-      {
-        "type": "bind",
-        "target": "/feedback/server.ts",
-        "read_only": true
-      },
-      {
-        "type": "bind",
-        "target": "/feedback/error-feedback.ts",
-        "read_only": true
-      },
-      {
-        "type": "bind",
-        "target": "/feedback/error-feedback-handler.ts",
-        "read_only": true
-      }
-    ]
-  },
   "pcpm-geoipupdate": {
     "networks": {
       "geoip-egress": null
@@ -733,10 +672,6 @@
         "condition": "service_healthy",
         "required": false
       },
-      "pcpm-feedback": {
-        "condition": "service_healthy",
-        "required": true
-      },
       "pcpm-web-net": {
         "condition": "service_healthy",
         "required": true
@@ -769,11 +704,6 @@
         "type": "volume",
         "target": "/run/cpm-anubis",
         "source": "pcpm-anubis-control"
-      },
-      {
-        "type": "volume",
-        "target": "/app/feedback",
-        "source": "pcpm-feedback-data"
       },
       {
         "type": "bind",

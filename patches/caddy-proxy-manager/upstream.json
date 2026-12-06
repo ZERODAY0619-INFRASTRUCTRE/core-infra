@@ -8,10 +8,34 @@
   "patches": [
     {
       "file": "0001-infra-preserve-TOMORI-deployment-behavior-on-Ingressi-2.12.0.patch",
-      "sha256": "ffdc703b24d400811b4135914e0e00ed86d7b94a7d75abba27b1bf0d088a6f6c"
+      "sha256": "06b2a73d4ca23f4dbd8697566022a8f7c1916315adce264f62be85e6fc1a4972"
+    },
+    {
+      "file": "0002-ui-adapt-the-management-workspace-to-its-available-space.patch",
+      "sha256": "63f9716a09985c9068a7c98044e52f113aed537813be8988b21ff94c33441e20"
+    },
+    {
+      "file": "0003-ui-apply-Fluent-materials-to-navigation-and-floating-controls.patch",
+      "sha256": "655013a5c8e3af81aed2e6e30ea38d7b2bd907a695304c330b8490fe0f30539e"
+    },
+    {
+      "file": "0004-ui-apply-acrylic-to-error-and-maintenance-pages.patch",
+      "sha256": "9543af30c562a52d3d12394d5f20d05a26978aba4791459f93dea29a5b67226d"
+    },
+    {
+      "file": "0005-ui-refine-mobile-error-acrylic.patch",
+      "sha256": "edde3929b9e365a4c0c83e423763b482c18cdbd5267b6170ece1c5537889a374"
+    },
+    {
+      "file": "0006-ui-remove-error-page-feedback.patch",
+      "sha256": "8565712c75b710afc8d83a078f71c6a8ecc46938fd6cce14846a0f6e6e838d47"
+    },
+    {
+      "file": "0007-ui-apply-acrylic-to-the-Anubis-protection-panel.patch",
+      "sha256": "aff5f0701332672f5bad23b3db4c47293302022db84cf1013a63f80d91c0dfcd"
     }
   ],
   "cover_letter": "0000-cover-letter.patch",
-  "cover_letter_sha256": "b1d416451f487b022ca244b3f3f7d071bf8c23527ee9ed64d3642590b9d5446d",
-  "patched_tree": "3ee97f251a1812ac1c547d5ebf149f3cbfdc5171"
+  "cover_letter_sha256": "49f4f761a42697c70acc8ca47a3bd3ec25a2196f360918ca9a1365ab214e9cca",
+  "patched_tree": "82a1d083c1ee4be86b62dd0fe0dc7ffe705b92d4"
 }

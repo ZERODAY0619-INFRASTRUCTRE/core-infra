@@ -1,0 +1,123 @@
+/* These rules layer the Fluent material over the bundled Xess stylesheet. */
+:root {
+  color-scheme: light;
+  --body-sans-font: "Segoe UI", system-ui, sans-serif;
+  --body-title-font: var(--body-sans-font);
+  --body-preformatted-font: ui-monospace, monospace;
+  --background: #f4f6fa;
+  --text: #23344a;
+  --glass-muted: #43566c;
+  --link-foreground: #22587a;
+  --link-background: transparent;
+  --text-selection: #b1d6ef;
+  --preformatted-background: #e7edf4;
+  --glass-solid: #fcfdff;
+  --glass-tint: rgba(248, 252, 255, .54);
+  --glass-sheen: rgba(255, 255, 255, .26);
+  --glass-rim: rgba(255, 255, 255, .76);
+  --glass-line: #a2b6c6;
+  --glass-shadow: rgba(46, 68, 94, .24);
+  --glass-sky: #89c1e0;
+  --glass-lilac: #c4a6d6;
+  --glass-mint: #9ed0c8;
+  --progress-fill: #346584;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #202630;
+    --text: #edf3fa;
+    --glass-muted: #c4d2e3;
+    --link-foreground: #b8ddff;
+    --text-selection: #344f6a;
+    --preformatted-background: #26303e;
+    --glass-solid: #29323e;
+    --glass-tint: rgba(31, 41, 55, .49);
+    --glass-sheen: rgba(228, 240, 255, .10);
+    --glass-rim: rgba(200, 220, 246, .33);
+    --glass-line: #607489;
+    --glass-shadow: rgba(8, 14, 26, .44);
+    --glass-sky: #385f7c;
+    --glass-lilac: #776388;
+    --glass-mint: #456b68;
+    --progress-fill: #afd5f5;
+  }
+}
+
+html:root { display: block; min-height: 100%; height: auto; margin: 0; background: var(--background); }
+body#top {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-height: 100vh;
+  min-height: 100svh;
+  height: auto;
+  margin: 0;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+           max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  color: var(--text);
+  background: var(--background);
+  font: 1rem/1.5 var(--body-sans-font);
+}
+#top > main {
+  box-sizing: border-box;
+  width: min(100%, 39rem);
+  min-width: 0;
+  margin: auto;
+  padding: clamp(1.125rem, 4vw, 2.5rem);
+  border: 1px solid var(--glass-line);
+  border-radius: 1.25rem;
+  background: var(--glass-solid);
+  overflow-wrap: anywhere;
+}
+#top #title { margin: 0; font: 600 clamp(1.5rem, 4vw, 2.125rem)/1.18 var(--body-title-font); text-wrap: balance; }
+#top #image { block-size: clamp(6rem, 19vmin, 9rem); object-fit: contain; margin-block: 1rem .25rem; }
+#top #status { margin: .5rem auto 1rem; color: var(--glass-muted); font-variant-numeric: tabular-nums; }
+#top #progress { width: min(20rem, 100%); height: .5rem; margin: .75rem auto 1.25rem; outline: 0; background: var(--glass-line); }
+#top #progress .bar-inner { background: var(--progress-fill); }
+#top details { margin-block: 1rem; padding-block: .5rem; border-block: 1px solid var(--glass-line); text-align: start; }
+#top summary { padding: .6rem .25rem; font-weight: 600; cursor: pointer; }
+#top main :is(a, button, summary, input, select):focus-visible { outline: 2px solid var(--link-foreground); outline-offset: 2px; }
+#top main :is(pre, code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+#top main footer { margin-block-start: 1.25rem; color: var(--glass-muted); font-size: .8125rem; }
+#top main footer p { margin: .35rem 0; }
+#top a { text-underline-offset: .16em; }
+
+@media screen {
+  body#top {
+    background-image:
+      radial-gradient(ellipse 76% 19rem at 9% 19%, var(--glass-sky) 25%, transparent 78%),
+      radial-gradient(ellipse 69% 21rem at 94% 35%, var(--glass-lilac) 18%, transparent 80%),
+      radial-gradient(ellipse 79% 18rem at 15% 78%, var(--glass-mint), transparent 83%);
+    background-repeat: no-repeat;
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    #top > main {
+      background: linear-gradient(135deg, var(--glass-sheen), transparent 56%), var(--glass-tint);
+      border-color: var(--glass-rim);
+      box-shadow: inset 0 1px var(--glass-rim), 0 12px 36px -14px var(--glass-shadow);
+      -webkit-backdrop-filter: blur(20px) saturate(120%);
+      backdrop-filter: blur(20px) saturate(120%);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #top #progress .bar-inner { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
+  body#top { background-image: none; }
+  #top > main { background: var(--glass-solid); border-color: var(--glass-line); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  #top > main, #top details { border-color: CanvasText; }
+  #top #progress { outline: 1px solid CanvasText; }
+  #top #progress .bar-inner { forced-color-adjust: none; background: Highlight; }
+}
+@media print {
+  html:root, body#top { color-scheme: light; background: white; color: black; }
+  #top > main { border: 0; background: white; max-width: none; width: 100%; padding: 0; }
+  #top #status, #top main footer, #top a { color: black; }
+}

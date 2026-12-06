@@ -1,0 +1,93 @@
+From 339a5f523b8a81989c05447e6e1bd95a3d6f1419 Mon Sep 17 00:00:00 2001
+From: zeroday0619 <escha@zeroday0619.dev>
+Date: Thu, 1 Jan 1970 00:00:00 +0000
+Subject: [PATCH 7/7] ui: apply acrylic to the Anubis protection panel
+
+From: CPM Patch Builder <cpm-patch-builder@localhost>
+
+Apply the workspace material to the global protection control. Verify its mobile and high contrast presentation through Settings.
+---
+ app/materials.css                        |  8 ++++++++
+ src/components/anubis/AnubisSettings.tsx | 15 ++++++++++-----
+ tests/e2e/fluent-materials.spec.ts       | 12 ++++++++++++
+ 3 files changed, 30 insertions(+), 5 deletions(-)
+
+diff --git a/app/materials.css b/app/materials.css
+index ef8dd035d58f9bdb5b14e44f5b32a62f49326ece..2f58555a0397b771faf02e69e9e3e4f95f47282a 100644
+--- a/app/materials.css
++++ b/app/materials.css
+@@ -25,6 +25,13 @@
+ }
+ 
+ @media screen {
++  .anubis-overview {
++    border-radius: var(--radius-lg, .5rem);
++    background: linear-gradient(125deg, var(--material-sky), var(--ground) 55%, var(--material-lilac));
++  }
++  .anubis-overview > [data-material="acrylic"] {
++    --material-acrylic: color-mix(in srgb, var(--panel) 56%, transparent);
++  }
+   .workspace, .auth-surface {
+     background-color: var(--ground);
+     background-image: radial-gradient(ellipse 68% 34rem at 4% 0, var(--material-sky), transparent 75%),
+@@ -75,6 +82,7 @@
+ }
+ 
+ @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
++  .anubis-overview { background: none; }
+   .workspace, .auth-surface, .workspace-rail { background-image: none; box-shadow: none; }
+   [data-material="solid"] { box-shadow: none; }
+   [data-material="acrylic"], [data-material="bar"] {
+diff --git a/src/components/anubis/AnubisSettings.tsx b/src/components/anubis/AnubisSettings.tsx
+index 065b775d291e66fb8a5497fea5b95d2eda7f15ea..ddee2aa67b1ef7f12af147f89f9bc091539bb71f 100644
+--- a/src/components/anubis/AnubisSettings.tsx
++++ b/src/components/anubis/AnubisSettings.tsx
+@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
+ import { Checkbox } from "@/components/ui/checkbox";
+ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+ import { Alert, AlertDescription } from "@/components/ui/alert";
++import { Card, CardContent } from "@/components/ui/card";
+ import { FormCard, FormRow } from "@/src/components/settings/SettingsForm";
+ 
+ export function AnubisSettings() {
+@@ -43,11 +44,15 @@ export function AnubisSettings() {
+   }
+   const disabled = !status?.configurable || pending;
+   return <div className="flex flex-col gap-6">
+-    <FormCard>
+-      <FormRow label="Global protection" hint="Default bot protection for this instance.">
+-        {status ? <AnubisToggle initial={status} /> : <p className="text-sm text-muted-foreground" role="status">Loading Anubis settings…</p>}
+-      </FormRow>
+-    </FormCard>
++    <div className="anubis-overview">
++      <Card data-material="acrylic" role="region" aria-label="Global protection">
++        <CardContent className="p-4">
++          <FormRow label="Global protection" hint="Default bot protection for this instance.">
++            {status ? <AnubisToggle initial={status} /> : <p className="text-sm text-muted-foreground" role="status">Loading Anubis settings…</p>}
++          </FormRow>
++        </CardContent>
++      </Card>
++    </div>
+     <FormCard title="Challenge and session settings">
+       <form onSubmit={save} className="flex flex-col gap-3">
+         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+diff --git a/tests/e2e/fluent-materials.spec.ts b/tests/e2e/fluent-materials.spec.ts
+index fdd9d69e9b780e2b9837fe7ba596b595a0dd7969..4879452c6d95d05316808b314d4490d37a7a412a 100644
+--- a/tests/e2e/fluent-materials.spec.ts
++++ b/tests/e2e/fluent-materials.spec.ts
+@@ -104,3 +104,15 @@ test('mobile error acrylic carries the backdrop colors through the panel', async
+     await reader.close();
+   }
+ });
++
++test('the Anubis protection panel uses the workspace material', async ({ page }) => {
++  await page.setViewportSize({ width: 390, height: 844 });
++  await page.goto('/settings');
++  const protection = page.getByRole('region', { name: 'Global protection' });
++  await expect(protection).toBeVisible();
++  await expect(protection).toHaveCSS('backdrop-filter', /blur\(/);
++  await expect(protection.getByRole('checkbox')).toBeVisible();
++  await page.emulateMedia({ contrast: 'more' });
++  await page.reload();
++  await expect(protection).toHaveCSS('backdrop-filter', 'none');
++});

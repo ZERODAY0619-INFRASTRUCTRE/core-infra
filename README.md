@@ -63,8 +63,20 @@ Push, Pull Request 및 Actions의 수동 실행에서 다음 검사를 수행한
 ## Ingressi 2.12.0 및 Origin CA
 
 원본은 `ingres-si/ingressi`의 `5a95dc27dcf38edb1a72c222359d6581f4a3d720`에 고정한다.
-운영 패치는 기존 인증·Anubis 기능과 Fluent 2 파스텔 인터페이스를 포함한다.
-재구성된 앱 트리는 `3ee97f251a1812ac1c547d5ebf149f3cbfdc5171`다.
+ICPM과 PCPM은 인증·Anubis 코드와 반응형 관리 화면을 공유한다.
+패치 시리즈를 적용한 앱의 Git 트리는 `82a1d083c1ee4be86b62dd0fe0dc7ffe705b92d4`다.
+
+프록시 호스트, 인증서, WAF 목록은 콘텐츠 폭에 따라 표와 카드 사이를 전환한다.
+좁은 화면에서는 탐색과 추가 필터를 버튼으로 열 수 있다. 보고서 인쇄 미리보기에서는 넓은 표만 가로로 스크롤할 수 있다.
+
+탐색 바와 저장 바, 메뉴, 대화상자는 Fluent 2의 Acrylic을 사용한다. 표와 입력 폼에는 불투명한 배경을 사용한다.
+공개 오류·점검 페이지는 HTTP 상태와 브라우저·프록시·원본 상태를 같은 Acrylic 패널에 표시한다.
+방문자는 재시도하거나 진단 정보를 복사할 수 있다. Anubis의 브라우저 검증·접근 거부 화면과 관리 화면의 전역 보호 패널도 같은 재질을 사용한다.
+Caddy가 보내는 기본 오류 응답은 필요한 스타일을 HTML에 포함하므로 관리 앱이 중단된 동안에도 표시된다.
+브라우저가 투명도 줄이기나 고대비 설정을 전달하면 단색 표면으로 전환한다. 인쇄할 때와 배경 흐림을 지원하지 않는 브라우저에서도 단색 표면을 쓴다.
+
+폐기 가능한 로컬 테스트 인스턴스와 관리 계정을 준비한 뒤 앱 디렉터리에서 `bun run test:e2e:responsive`로 Chromium, Firefox, WebKit 회귀 테스트를 실행한다.
+`RESPONSIVE_BASE_URL`에는 로컬 주소를 지정한다. 인증에는 Playwright의 `RESPONSIVE_STORAGE_STATE` 파일이나 테스트 계정의 `RESPONSIVE_USERNAME`과 `RESPONSIVE_PASSWORD`를 사용한다. 인쇄 검사는 보고서와 사고 기록을 생성한 뒤 삭제한다.
 
 두 웹 서비스는 공개 Cloudflare Origin CA ECC 루트 인증서를 읽기 전용으로 마운트한다.
 `NODE_EXTRA_CA_CERTS`는 인증서 검증을 유지하면서 해당 CA를 신뢰하게 한다.

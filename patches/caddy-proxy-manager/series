@@ -1,1 +1,7 @@
 0001-infra-preserve-TOMORI-deployment-behavior-on-Ingressi-2.12.0.patch
+0002-ui-adapt-the-management-workspace-to-its-available-space.patch
+0003-ui-apply-Fluent-materials-to-navigation-and-floating-controls.patch
+0004-ui-apply-acrylic-to-error-and-maintenance-pages.patch
+0005-ui-refine-mobile-error-acrylic.patch
+0006-ui-remove-error-page-feedback.patch
+0007-ui-apply-acrylic-to-the-Anubis-protection-panel.patch

@@ -43,7 +43,13 @@ Compose의 `environment`는 `.env`의 접두사 변수를 각 서비스가 기�
 - 새 설치 경로에서 `python3 deployment/validate.py`로 실제 비밀값/방화벽 계약을 검사한다.
   이후 계획한 점검 시간에 서비스를 전환하고 네임스페이스 의존 서비스도 함께 재생성한다.
 - 두 관리 UI 로그인, OAuth 역할 동기화, Authentik 보호 경로, 외부 Anubis, 인증서,
-  오류 피드백, Metrics, ClickHouse를 확인한다. 관측기 systemd 경로도 확인한다.
+  오류 페이지의 진단 복사, Metrics, ClickHouse를 확인한다. 관측기 systemd 경로도 확인한다.
+
+이전 투표 수집기가 있는 설치에서는 전환 후 다음 명령으로 해당 컨테이너를 정리한다. 기존 투표 기록은 명명된 볼륨에 남는다.
+
+```sh
+docker ps -aq --filter label=com.docker.compose.project=cpm --filter label=com.docker.compose.service=pcpm-feedback | xargs -r docker rm -f
+```
 
 문제가 생기면 새 구성을 중지하고 기존 Compose/이미지/설정으로 복귀한다. DB 스키마가 바뀌었다면
 이전 DB 백업 복원 여부를 먼저 판단한다. `docker compose down -v`는 사용하지 않는다.

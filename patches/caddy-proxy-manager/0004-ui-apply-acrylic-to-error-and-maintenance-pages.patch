@@ -1,0 +1,210 @@
+From 5357d61e0eacb9d46c0f1570cea435cfab3dfb64 Mon Sep 17 00:00:00 2001
+From: zeroday0619 <escha@zeroday0619.dev>
+Date: Thu, 1 Jan 1970 00:00:00 +0000
+Subject: [PATCH 4/7] ui: apply acrylic to error and maintenance pages
+
+From: CPM Patch Builder <cpm-patch-builder@localhost>
+
+Group the HTTP status and request stages on one responsive acrylic
+surface in the standalone proxy response and the application. Apply
+the same treatment to dashboard error boundaries. Keep solid fallbacks
+for high contrast, reduced transparency and print, and exercise both
+entry points in the browser suite.
+---
+ app/(dashboard)/error.tsx              |  2 +-
+ app/(dashboard)/not-found.tsx          |  2 +-
+ src/lib/status-pages.ts                | 18 +++++++++-
+ src/lib/status-styles.ts               | 49 ++++++++++++++++++++++----
+ tests/e2e/fluent-materials.spec.ts     | 14 ++++++++
+ tests/e2e/responsive-workspace.spec.ts |  8 +++++
+ 6 files changed, 83 insertions(+), 10 deletions(-)
+
+diff --git a/app/(dashboard)/error.tsx b/app/(dashboard)/error.tsx
+index af493a761541ff8275450e23b08691d1900ca1e5..2bee781efc5108852b31e0eb47546c1fb6184c03 100644
+--- a/app/(dashboard)/error.tsx
++++ b/app/(dashboard)/error.tsx
+@@ -27,7 +27,7 @@ export default function DashboardError({
+   }, [error]);
+ 
+   return (
+-    <section className="rounded-2xl border border-line bg-panel">
++    <section data-material="acrylic" className="rounded-2xl border border-line bg-panel">
+       <EmptyState
+         icon={TriangleAlert}
+         headingLevel={1}
+diff --git a/app/(dashboard)/not-found.tsx b/app/(dashboard)/not-found.tsx
+index 27018183aa61c8cce739a326b3c5c0d39e29c6b4..b4104b663e449e8a41d70edf5f4bd460bf4d3fec 100644
+--- a/app/(dashboard)/not-found.tsx
++++ b/app/(dashboard)/not-found.tsx
+@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
+ /** notFound() in a dashboard page: the item is gone, or outside what the user may see. The navigation stays. */
+ export default function DashboardNotFound() {
+   return (
+-    <section className="rounded-2xl border border-line bg-panel">
++    <section data-material="acrylic" className="rounded-2xl border border-line bg-panel">
+       <EmptyState
+         icon={SearchX}
+         headingLevel={1}
+diff --git a/src/lib/status-pages.ts b/src/lib/status-pages.ts
+index ebbda9921e5ba8fbfddb3c3775a2e77b1a8d4476..bd6263c00a3a0eca8caa221112aef435fc46f8db 100644
+--- a/src/lib/status-pages.ts
++++ b/src/lib/status-pages.ts
+@@ -42,7 +42,23 @@ export function statusMarkup(code:string, details:StatusDetails={}, maintenance=
+   const host=details.host||'Host unavailable';
+   const origin=maintenance?'Not checked':n===404?'Resource not found':source==='proxy'&&n>=500?'Connection or response error':source==='app'&&n>=500?'Application error':'Unavailable';
+   const node=(name:string,label:string,sub:string,state:string,tone:string)=>`<section class="status-node">${icon(name)}<h2>${label}</h2><p>${escapeHtml(sub)}</p><span class="status-badge status-${tone}">${state}</span></section>`;
+-  return `<main lang="en" class="status-page" data-status-code="${escapeHtml(code)}" aria-labelledby="status-title"><style>${statusStyles}</style><a class="status-skip" href="#status-title">Skip to content</a><div class="status-wrap"><header class="status-brand"><span class="status-wordmark">${escapeHtml(APP_NAME)}</span></header><div class="status-header"><p class="status-code"><span class="status-protocol">${maintenance?'MAINTENANCE / ':''}HTTP STATUS</span><span class="status-designation">${escapeHtml(code)}</span></p><h1 id="status-title" tabindex="-1">${escapeHtml(title)}</h1><p class="status-message">${escapeHtml(maintenance?statusMessages.maintenance.message:entry.reason)}</p><time class="status-time">${escapeHtml(details.timeLabel||'Event time (UTC)')}: <span data-meta="timestamp">${escapeHtml(details.timestamp||'Unavailable')}</span></time></div><div class="status-chain" aria-label="Request processing status">${node('browser','Browser','Client request','Request received','ok')}${node('proxy','Proxy',source==='proxy'?(details.proxyLabel||'Proxy handling this request'):'Proxy diagnostics unavailable',maintenance&&source==='proxy'?'Under maintenance':source==='proxy'?'Response generated':'Unavailable',source==='proxy'&&!maintenance?'ok':'unknown')}${node('server','Origin server',host,origin,maintenance?'unknown':n>=500||n===404?'error':'unknown')}</div><p class="status-note">These states describe this request. They are not live health checks of the entire browser or network.</p><section class="status-explainer"><div><h2>What happened?</h2><p>${escapeHtml(maintenance?'The operator enabled maintenance mode and temporarily paused request processing.':entry.reason)}</p><details class="status-owner"><summary>For site operators</summary><p>${escapeHtml(maintenance?'After maintenance, disable MAINTENANCE_MODE and confirm the proxy configuration has been applied.':entry.owner)}</p></details></div><div><h2>What can I do?</h2><p>${escapeHtml(maintenance?'Try again later.':entry.visitor)}</p><div class="status-actions"><button type="button" class="status-action" data-action="retry">Retry</button><a class="status-action status-secondary" href="/">Home</a><button type="button" class="status-action status-secondary" data-action="copy">Copy diagnostics</button></div><p class="status-notice" data-copy-status role="status" aria-live="polite"></p><textarea class="status-copybox" data-copybox aria-label="Diagnostics to copy" readonly hidden></textarea></div></section><footer class="status-footer"><div class="status-meta"><p>${escapeHtml(details.idLabel||'Request ID')}: <code data-meta="requestId">${escapeHtml(details.requestId||'Unavailable')}</code></p><p>Request host: <span data-meta="host">${escapeHtml(host)}</span></p><p hidden>Request path: <span data-meta="path">${escapeHtml(details.path||'/')}</span></p><details class="status-ip"><summary>Show my IP address</summary><code data-meta="clientIp">${escapeHtml(details.clientIp||'Unavailable')}</code></details>${details.digest?`<p>Error reference: <code data-meta="digest">${escapeHtml(details.digest)}</code></p>`:''}</div><div class="status-feedback"><span>Was this page helpful?</span><button type="button" class="status-action status-secondary" data-vote="yes">Yes</button><button type="button" class="status-action status-secondary" data-vote="no">No</button></div><p class="status-notice" data-feedback-status role="status" aria-live="polite"></p><noscript><p>Expand the IP section to view your address. Refresh the browser to retry. Copy and feedback require JavaScript.</p></noscript><p class="status-note">Copied diagnostics exclude your IP address and URL query. Feedback sends only the request ID, error code, and your answer.</p></footer></div></main>`;
++  return `<main lang="en" class="status-page" data-status-code="${escapeHtml(code)}" aria-labelledby="status-title"><style>${statusStyles}</style><a class="status-skip" href="#status-title">Skip to content</a>
++<div class="status-wrap"><header class="status-brand"><span class="status-wordmark">${escapeHtml(APP_NAME)}</span></header>
++<div class="status-surface">
++  <div class="status-header">
++    <p class="status-code"><span class="status-protocol">${maintenance?'MAINTENANCE / ':''}HTTP STATUS</span><span class="status-designation">${escapeHtml(code)}</span></p>
++    <h1 id="status-title" tabindex="-1">${escapeHtml(title)}</h1>
++    <p class="status-message">${escapeHtml(maintenance?statusMessages.maintenance.message:entry.reason)}</p>
++    <time class="status-time">${escapeHtml(details.timeLabel||'Event time (UTC)')}: <span data-meta="timestamp">${escapeHtml(details.timestamp||'Unavailable')}</span></time>
++  </div>
++  <div class="status-chain" role="group" aria-label="Request processing status">
++    ${node('browser','Browser','Client request','Request received','ok')}
++    ${node('proxy','Proxy',source==='proxy'?(details.proxyLabel||'Proxy handling this request'):'Proxy diagnostics unavailable',maintenance&&source==='proxy'?'Under maintenance':source==='proxy'?'Response generated':'Unavailable',source==='proxy'&&!maintenance?'ok':'unknown')}
++    ${node('server','Origin server',host,origin,maintenance?'unknown':n>=500||n===404?'error':'unknown')}
++  </div>
++</div>
++<p class="status-note">These states describe this request. They are not live health checks of the entire browser or network.</p>
++<section class="status-explainer"><div><h2>What happened?</h2><p>${escapeHtml(maintenance?'The operator enabled maintenance mode and temporarily paused request processing.':entry.reason)}</p><details class="status-owner"><summary>For site operators</summary><p>${escapeHtml(maintenance?'After maintenance, disable MAINTENANCE_MODE and confirm the proxy configuration has been applied.':entry.owner)}</p></details></div><div><h2>What can I do?</h2><p>${escapeHtml(maintenance?'Try again later.':entry.visitor)}</p><div class="status-actions"><button type="button" class="status-action" data-action="retry">Retry</button><a class="status-action status-secondary" href="/">Home</a><button type="button" class="status-action status-secondary" data-action="copy">Copy diagnostics</button></div><p class="status-notice" data-copy-status role="status" aria-live="polite"></p><textarea class="status-copybox" data-copybox aria-label="Diagnostics to copy" readonly hidden></textarea></div></section><footer class="status-footer"><div class="status-meta"><p>${escapeHtml(details.idLabel||'Request ID')}: <code data-meta="requestId">${escapeHtml(details.requestId||'Unavailable')}</code></p><p>Request host: <span data-meta="host">${escapeHtml(host)}</span></p><p hidden>Request path: <span data-meta="path">${escapeHtml(details.path||'/')}</span></p><details class="status-ip"><summary>Show my IP address</summary><code data-meta="clientIp">${escapeHtml(details.clientIp||'Unavailable')}</code></details>${details.digest?`<p>Error reference: <code data-meta="digest">${escapeHtml(details.digest)}</code></p>`:''}</div><div class="status-feedback"><span>Was this page helpful?</span><button type="button" class="status-action status-secondary" data-vote="yes">Yes</button><button type="button" class="status-action status-secondary" data-vote="no">No</button></div><p class="status-notice" data-feedback-status role="status" aria-live="polite"></p><noscript><p>Expand the IP section to view your address. Refresh the browser to retry. Copy and feedback require JavaScript.</p></noscript><p class="status-note">Copied diagnostics exclude your IP address and URL query. Feedback sends only the request ID, error code, and your answer.</p></footer></div></main>`;
+ }
+ /** All dependencies are local so the same function can be shipped as a CSP-hashed inline script. */
+ export function bindStatusPage(root:HTMLElement|null, reset?:()=>void):()=>void {
+diff --git a/src/lib/status-styles.ts b/src/lib/status-styles.ts
+index bdd99f640ad03edfcb491aa8ac313964d5962e58..b50e8cc78c5b1fdd3f00cb37403c10e349572663 100644
+--- a/src/lib/status-styles.ts
++++ b/src/lib/status-styles.ts
+@@ -13,15 +13,21 @@ export const statusStyles = `
+ .status-wrap { max-inline-size:64rem; margin-inline:auto; }
+ .status-brand { display:flex; flex-wrap:wrap; align-items:baseline; gap:.5rem 1rem; padding-block:.5rem 1.25rem; border-bottom:1px solid var(--s-line); }
+ .status-wordmark { color:var(--s-accent); font-size:1.05rem; font-weight:700; }
+-.status-header { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.5rem clamp(1rem,4vw,3.5rem); align-items:center; padding-block:clamp(1.5rem,4vw,3rem); }
++.status-surface {
++  margin-block-start:clamp(1rem,3vw,2rem);
++  padding:clamp(1rem,3vw,2rem);
++  border:1px solid var(--s-line); border-radius:1rem; background:var(--s-soft);
++}
++.status-header { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.5rem clamp(1rem,4vw,3.5rem); align-items:center; padding-block-end:clamp(1.25rem,3vw,2rem); }
+ .status-code { display:grid; grid-row:span 3; gap:.25rem; margin:0; padding-inline-end:clamp(1rem,4vw,2.5rem); border-inline-end:1px solid var(--s-line); }
+ .status-protocol, .status-time, .status-meta code { font: .8125rem/1.5 ui-monospace,monospace; color:var(--s-muted); }
+ .status-designation { color:var(--s-accent); font-size:clamp(2.75rem,7vw,5rem); line-height:1; font-weight:600; font-variant-numeric:tabular-nums; }
+ .status-page h1 { margin:0; font-size:clamp(1.6rem,4vw,2.625rem); font-weight:600; line-height:1.15; letter-spacing:-.025em; }
+ .status-page h2 { margin:0; font-size:1.125rem; line-height:1.4; font-weight:600; }
+ .status-message, .status-time, .status-node p, .status-explainer p { margin:0; color:var(--s-muted); }
+-.status-chain { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:1px; overflow:hidden; border:1px solid var(--s-line); border-radius:.875rem; background:var(--s-line); }
+-.status-node { min-inline-size:0; display:grid; justify-items:start; align-content:start; gap:.35rem; padding:clamp(.875rem,2vw,1.5rem); background:var(--s-soft); }
++.status-chain { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); overflow:hidden; border:1px solid var(--s-line); border-radius:.7rem; }
++.status-node { min-inline-size:0; display:grid; justify-items:start; align-content:start; gap:.35rem; padding:clamp(.75rem,2vw,1.25rem); }
++.status-node + .status-node { border-inline-start:1px solid var(--s-line); }
+ .status-node svg { inline-size:1.5rem; block-size:1.5rem; color:var(--s-muted); margin-block-end:.25rem; }
+ .status-badge { margin-block-start:.4rem; color:var(--s-unknown); font-size:.8125rem; font-weight:600; }
+ .status-badge::before { content:""; display:inline-block; inline-size:.5rem; block-size:.5rem; margin-inline-end:.4rem; border-radius:50%; background:currentColor; }
+@@ -45,9 +51,11 @@ export const statusStyles = `
+ .status-page [hidden] { display:none!important; }
+ .status-skip { position:absolute; inset:0 auto auto 1rem; transform:translateY(-150%); background:var(--s-fill); color:var(--s-on-fill); padding:.75rem; }
+ .status-skip:focus { transform:none; }
+-@media (max-width:34rem) {
++@media (max-width:40rem) {
++  .status-chain { grid-template-columns:minmax(0,1fr); }
++  .status-node + .status-node { border-inline-start:0; border-block-start:1px solid var(--s-line); }
+   .status-header { grid-template-columns:1fr; }
+-  .status-code { display:flex; align-items:baseline; gap:.65rem; grid-row:auto; border:0; }
++  .status-code { display:flex; flex-wrap:wrap; align-items:baseline; gap:.65rem; grid-row:auto; border:0; }
+   .status-node { grid-template-columns:1.75rem minmax(0,1fr); align-items:center; gap:.15rem .75rem; }
+   .status-node svg { grid-column:1; grid-row:1 / 4; margin:0; }
+   .status-node :is(h2,p,.status-badge) { grid-column:2; }
+@@ -59,14 +67,41 @@ export const statusStyles = `
+ :where(.light) .status-page { color-scheme:light; --s-bg:#f7f8fc; --s-soft:#fff; --s-text:#293548; --s-muted:#526176; --s-line:#bbc7d6; --s-accent:#365a7a; --s-ok:#396b54; --s-error:#8a4256; --s-unknown:#60596a; }
+ @media screen {
+   .status-page {
+-    background-image:radial-gradient(ellipse 60% 32rem at 5% 0, color-mix(in srgb, var(--s-accent) 18%, transparent), transparent 78%);
++    background-image:radial-gradient(ellipse 70% 34rem at 0 0, color-mix(in srgb, var(--s-fill) 30%, transparent), transparent 80%),
++                     radial-gradient(ellipse 60% 30rem at 100% 4rem, color-mix(in srgb, #a59ac4 22%, transparent), transparent 78%);
+     background-repeat:no-repeat;
+   }
+ }
+-@media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
++/* The proxy embeds these rules so the error remains styled when the application is offline. */
++@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and (color:light-dark(white,black)) {
++  @media screen {
++    .status-surface {
++      background-color:light-dark(rgb(248 250 255 / 89%),rgb(36 44 56 / 86%));
++      background-image:linear-gradient(130deg,light-dark(rgb(255 255 255 / 26%),rgb(222 238 255 / 5%)),transparent 65%);
++      border-color:light-dark(rgb(99 124 156 / 41%),rgb(194 220 249 / 29%));
++      box-shadow:inset 0 1px light-dark(rgb(255 255 255 / 82%),rgb(228 240 255 / 11%)),
++                 0 12px 32px -12px light-dark(rgb(44 61 90 / 22%),rgb(5 12 21 / 52%));
++      -webkit-backdrop-filter:blur(18px) saturate(125%);
++      backdrop-filter:blur(18px) saturate(125%);
++    }
++  }
++}
++@media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active), print {
+   .status-page { background-image:none; }
++  .status-surface {
++    background:var(--s-soft); border-color:var(--s-line); box-shadow:none;
++    -webkit-backdrop-filter:none; backdrop-filter:none;
++  }
+ }
+ @media (prefers-contrast:more) {
+   :root .status-page { color-scheme:dark; --s-bg:#131416; --s-soft:#1e2124; --s-text:#fff; --s-muted:#e6e8ea; --s-line:#a9b2ba; --s-accent:#c8e1ff; --s-ok:#a4edba; --s-error:#ffbdcc; --s-unknown:#e7dfd0; }
+ }
++@media (forced-colors:active) {
++  .status-surface, .status-chain, .status-node + .status-node { border-color:CanvasText; }
++  .status-surface { background:Canvas; }
++}
++@media print {
++  .status-page { color-scheme:light; --s-bg:#fff; --s-soft:#fff; --s-text:#17212e; --s-muted:#364252; --s-line:#77818c; --s-accent:#274766; --s-ok:#29533d; --s-error:#732a40; --s-unknown:#45505e; padding:0; }
++  .status-surface { break-inside:avoid; }
++}
+ `;
+diff --git a/tests/e2e/fluent-materials.spec.ts b/tests/e2e/fluent-materials.spec.ts
+index d9472b5e2508b9d455871bac237ccc6b5ce35e01..49947f1f8d6b6f399eeb92f2bffc15cb35159be3 100644
+--- a/tests/e2e/fluent-materials.spec.ts
++++ b/tests/e2e/fluent-materials.spec.ts
+@@ -51,3 +51,17 @@ test('the OS reduced transparency preference disables blur', async ({ page, brow
+   await expect(dialog).toHaveCSS('background-color', /^rgb\(/);
+   await expect(dialog).toHaveCSS('box-shadow', 'none');
+ });
++
++test('public and dashboard error boundaries use an acrylic surface', async ({ page }) => {
++  await page.setViewportSize({ width: 320, height: 568 });
++  await page.goto('/missing-responsive-test-page');
++  const status = page.locator('.status-page');
++  await expect(status.getByRole('heading', { name: 'Page not found' })).toBeVisible();
++  await expect(status.locator('.status-surface')).toHaveCSS('backdrop-filter', /blur\(/);
++
++  await page.goto('/proxy-hosts/2147483647');
++  const item = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Not found', exact: true }) }).last();
++  await expect(item).toHaveCSS('backdrop-filter', /blur\(/);
++  await item.getByRole('link', { name: 'Go to the overview' }).click();
++  await expect(page).toHaveURL(/\/$/);
++});
+diff --git a/tests/e2e/responsive-workspace.spec.ts b/tests/e2e/responsive-workspace.spec.ts
+index a14eb05d1ecfb1ff03c78d6c112187f85b1e2b5a..45eb9db49a3b329250e8971a25e2222ef50ebb73 100644
+--- a/tests/e2e/responsive-workspace.spec.ts
++++ b/tests/e2e/responsive-workspace.spec.ts
+@@ -96,12 +96,20 @@ test.describe('Responsive management workspace', () => {
+         const status = page.locator('.status-page');
+         await expect(status.getByRole('heading', { level: 1, name: 'Invalid origin response' })).toBeVisible();
+         await expect(status).toHaveCSS('color-scheme', colorScheme);
++        const surface = status.locator('.status-surface');
++        await expect(surface).toHaveCSS('backdrop-filter', /blur\(/);
++        await expect(status.getByText('For site operators', { exact: true })).toBeVisible();
+         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+         await page.getByText('For site operators', { exact: true }).click();
+         await expect(page.locator('.status-owner')).toHaveAttribute('open', '');
+         await page.emulateMedia({ contrast: 'more' });
+         await page.reload();
+         await expect(status).toHaveCSS('background-color', 'rgb(19, 20, 22)');
++        await expect(surface).toHaveCSS('backdrop-filter', 'none');
++        await page.emulateMedia({ media: 'print', contrast: 'no-preference' });
++        await page.reload();
++        await expect(surface).toHaveCSS('backdrop-filter', 'none');
++        await expect(surface).toHaveCSS('box-shadow', 'none');
+       } finally {
+         await context.close();
+       }

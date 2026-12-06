@@ -1,0 +1,511 @@
+From f0d5747f0b97644065cc77bc303978b1f64f4c13 Mon Sep 17 00:00:00 2001
+From: zeroday0619 <escha@zeroday0619.dev>
+Date: Thu, 1 Jan 1970 00:00:00 +0000
+Subject: [PATCH 3/7] ui: apply Fluent materials to navigation and floating
+ controls
+
+From: CPM Patch Builder <cpm-patch-builder@localhost>
+
+Give the workspace a softly tinted base and apply acrylic to transient
+surfaces and pinned bars. Keep dense content and credential forms solid.
+Use opaque surfaces in print, high contrast and reduced transparency
+modes. Exercise the materials and keyboard interactions in real browsers.
+---
+ app/(auth)/link-account/LinkAccountClient.tsx |  2 +-
+ app/(auth)/login/LoginClient.tsx              |  2 +-
+ app/(auth)/mfa-setup/MfaSetupClient.tsx       |  2 +-
+ app/(auth)/portal/PortalLoginForm.tsx         |  8 +-
+ app/(dashboard)/DashboardLayoutClient.tsx     |  3 +-
+ .../access-lists/AccessListEditor.tsx         |  1 +
+ app/(dashboard)/waf/WafExclusionDialog.tsx    |  2 +-
+ app/layout.tsx                                |  1 +
+ app/materials.css                             | 90 +++++++++++++++++++
+ .../command-palette/CommandPalette.tsx        |  1 +
+ .../l4-proxy-hosts/editor/L4HostEditor.tsx    |  1 +
+ .../proxy-hosts/editor/HostEditor.tsx         |  1 +
+ src/components/ui/FilterBar.tsx               |  2 +-
+ src/components/ui/dialog.tsx                  |  3 +-
+ src/components/ui/dropdown-menu.tsx           |  2 +
+ src/components/ui/popover.tsx                 |  1 +
+ src/components/ui/select.tsx                  |  1 +
+ src/components/ui/sheet.tsx                   |  3 +-
+ src/components/ui/tooltip.tsx                 |  1 +
+ src/lib/status-styles.ts                      |  9 ++
+ tests/e2e/fluent-materials.spec.ts            | 53 +++++++++++
+ tests/playwright.responsive.config.ts         |  2 +-
+ 22 files changed, 178 insertions(+), 13 deletions(-)
+ create mode 100644 app/materials.css
+ create mode 100644 tests/e2e/fluent-materials.spec.ts
+
+diff --git a/app/(auth)/link-account/LinkAccountClient.tsx b/app/(auth)/link-account/LinkAccountClient.tsx
+index ceff92bfc1d8663a509332727bebef60e50fa1dc..486ed223fa7f0d4aea10b10be1b2b03efc40e262 100644
+--- a/app/(auth)/link-account/LinkAccountClient.tsx
++++ b/app/(auth)/link-account/LinkAccountClient.tsx
+@@ -60,7 +60,7 @@ export default function LinkAccountClient({
+ 
+   return (
+     <div className="min-h-dvh flex items-center justify-center auth-surface bg-background px-4">
+-      <Card className="w-full max-w-sm">
++      <Card data-material="solid" className="w-full max-w-sm">
+         <CardHeader className="text-center space-y-1">
+           <CardTitle className="text-2xl font-bold">Link your account</CardTitle>
+           <CardDescription>
+diff --git a/app/(auth)/login/LoginClient.tsx b/app/(auth)/login/LoginClient.tsx
+index 5e8f64d0c8a99a18708977b983a360b4139852e2..3f6438048bd092403a487a33931f164d77764c5f 100644
+--- a/app/(auth)/login/LoginClient.tsx
++++ b/app/(auth)/login/LoginClient.tsx
+@@ -283,7 +283,7 @@ export default function LoginClient({
+           )}
+         </div>
+ 
+-        <section aria-labelledby="signin-title" className="flex flex-col gap-5 rounded-xl border bg-card p-7 text-card-foreground">
++        <section data-material="solid" aria-labelledby="signin-title" className="flex flex-col gap-5 rounded-xl border bg-card p-7 text-card-foreground">
+           <div className="flex flex-col gap-1">
+             <h1 id="signin-title" className="break-words text-2xl font-semibold tracking-tight">{title}</h1>
+             {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+diff --git a/app/(auth)/mfa-setup/MfaSetupClient.tsx b/app/(auth)/mfa-setup/MfaSetupClient.tsx
+index a757babbc5ce40fc0c803bbcbbbef521fc6b9ecb..32611c7db2855fe842dfa6030c8a6b95d4cd3ec3 100644
+--- a/app/(auth)/mfa-setup/MfaSetupClient.tsx
++++ b/app/(auth)/mfa-setup/MfaSetupClient.tsx
+@@ -112,7 +112,7 @@ export default function MfaSetupClient({
+       <main className="flex w-full max-w-[440px] flex-col gap-6">
+         <AuthBrand />
+ 
+-        <section aria-labelledby="mfa-setup-title" className="flex flex-col gap-5 rounded-2xl border border-line bg-panel p-7 text-card-foreground max-sm:p-5">
++        <section data-material="solid" aria-labelledby="mfa-setup-title" className="flex flex-col gap-5 rounded-2xl border border-line bg-panel p-7 text-card-foreground max-sm:p-5">
+           <h1 id="mfa-setup-title" className="m-0 text-2xl font-semibold leading-8 tracking-tight">
+             Set up multi-factor authentication
+           </h1>
+diff --git a/app/(auth)/portal/PortalLoginForm.tsx b/app/(auth)/portal/PortalLoginForm.tsx
+index e88fb73ff2cf221dce0df85e7fda2a3e43227221..f9d319bb8eb76726ebe6bef6c0cf708ce699332e 100644
+--- a/app/(auth)/portal/PortalLoginForm.tsx
++++ b/app/(auth)/portal/PortalLoginForm.tsx
+@@ -130,7 +130,7 @@ export default function PortalLoginForm({
+   if (!hasRedirect) {
+     return (
+       <PortalShell>
+-        <Card className="w-full max-w-sm">
++        <Card data-material="solid" className="w-full max-w-sm">
+           <CardHeader className="text-center space-y-1">
+             <CardTitle className="text-xl">Authentication required</CardTitle>
+             <CardDescription>No redirect destination specified.</CardDescription>
+@@ -143,7 +143,7 @@ export default function PortalLoginForm({
+   if (errorMessage) {
+     return (
+       <PortalShell>
+-        <Card className="w-full max-w-sm">
++        <Card data-material="solid" className="w-full max-w-sm">
+           <CardHeader className="text-center space-y-1">
+             <div className="flex justify-center mb-2">
+               <Shield className="h-8 w-8 text-muted-foreground" />
+@@ -169,7 +169,7 @@ export default function PortalLoginForm({
+   if (existingSession && pending && !error) {
+     return (
+       <PortalShell>
+-        <Card className="w-full max-w-sm">
++        <Card data-material="solid" className="w-full max-w-sm">
+           <CardHeader className="text-center space-y-1">
+             <div className="flex justify-center mb-2">
+               <Shield className="h-8 w-8 text-muted-foreground" />
+@@ -186,7 +186,7 @@ export default function PortalLoginForm({
+ 
+   return (
+     <PortalShell>
+-      <Card className="w-full max-w-sm">
++      <Card data-material="solid" className="w-full max-w-sm">
+         <CardHeader className="text-center space-y-1">
+           <div className="flex justify-center mb-2">
+             <Shield className="h-8 w-8 text-muted-foreground" />
+diff --git a/app/(dashboard)/DashboardLayoutClient.tsx b/app/(dashboard)/DashboardLayoutClient.tsx
+index aad3b124488c36ed7c3a14d1fb2bc1f08c16521c..110164ec69fb70a43ea16602ef9c24b76672c9e2 100644
+--- a/app/(dashboard)/DashboardLayoutClient.tsx
++++ b/app/(dashboard)/DashboardLayoutClient.tsx
+@@ -411,6 +411,7 @@ function BottomNav({ user, summary, pathname, onMore }: { user: User; summary: N
+   return (
+     <nav
+       aria-label="Main"
++      data-material="bar"
+       className="workspace-tabs fixed inset-x-0 bottom-0 z-40 grid gap-0.5 border-t border-line bg-panel lg:hidden"
+       style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}
+     >
+@@ -486,7 +487,7 @@ function Shell({
+         />
+       </aside>
+ 
+-      <header className="workspace-header fixed inset-x-0 top-0 z-40 flex items-center gap-1 border-b border-line bg-panel lg:hidden">
++      <header data-material="bar" className="workspace-header fixed inset-x-0 top-0 z-40 flex items-center gap-1 border-b border-line bg-panel lg:hidden">
+         <button
+           type="button"
+           aria-label="Open navigation"
+diff --git a/app/(dashboard)/access-lists/AccessListEditor.tsx b/app/(dashboard)/access-lists/AccessListEditor.tsx
+index d87f8ae07628541734f9ecc446f593de20d07c43..8832f3fb662475884d7ef6a9a79ddb6d1a781712 100644
+--- a/app/(dashboard)/access-lists/AccessListEditor.tsx
++++ b/app/(dashboard)/access-lists/AccessListEditor.tsx
+@@ -765,6 +765,7 @@ export function AccessListEditor({
+       {canWrite && (
+         <div className="workspace-save-bar fixed z-30">
+           <div
++            data-material="bar"
+             data-testid="access-list-save-bar"
+             className={cn("flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-2xl border bg-panel px-4 py-3 shadow-overlay", dirty ? "border-line2" : "border-line")}
+           >
+diff --git a/app/(dashboard)/waf/WafExclusionDialog.tsx b/app/(dashboard)/waf/WafExclusionDialog.tsx
+index 18e26dfbf2dad659217a35fa8a0568591b516921..8c9109db13868b003b6cff07f179f5d2b69224f2 100644
+--- a/app/(dashboard)/waf/WafExclusionDialog.tsx
++++ b/app/(dashboard)/waf/WafExclusionDialog.tsx
+@@ -168,7 +168,7 @@ export function WafExclusionDialog({
+                   onChange={(event) => setField("ruleId", event.target.value)}
+                 />
+                 {showRuleList && (
+-                  <ul id="waf-ex-rule-list" role="listbox" aria-label="Rules" className="absolute inset-x-0 top-full z-50 m-0 mt-1 max-h-64 list-none overflow-y-auto rounded-lg border border-line2 bg-panel p-1 shadow-overlay">
++                  <ul data-material="acrylic" id="waf-ex-rule-list" role="listbox" aria-label="Rules" className="absolute inset-x-0 top-full z-50 m-0 mt-1 max-h-64 list-none overflow-y-auto rounded-lg border border-line2 bg-panel p-1 shadow-overlay">
+                     {ruleMatches.map((rule) => (
+                       <li
+                         key={rule.ruleId}
+diff --git a/app/layout.tsx b/app/layout.tsx
+index 50b6dc58ce91f9a0f373041aa3e1e5a5908a3b05..beeeecbf170078d2d4c828c089583f06600d03b1 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
+ import { headers } from "next/headers";
+ import "./globals.css";
+ import "./workspace.css";
++import "./materials.css";
+ import { fontVariables } from "./fonts";
+ import Providers from "./providers";
+ import { BRAND_TAGLINE } from "@/src/lib/brand";
+diff --git a/app/materials.css b/app/materials.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef8dd035d58f9bdb5b14e44f5b32a62f49326ece
+--- /dev/null
++++ b/app/materials.css
+@@ -0,0 +1,90 @@
++/* The workspace is opaque. Only floating and pinned surfaces sample the content behind them. */
++:root, .dark {
++  --material-sky: #344c62;
++  --material-lilac: #403a50;
++  --material-rail-sky: #3c5063;
++  --material-rail-lilac: #363644;
++  --material-acrylic: rgb(36 44 56 / 86%);
++  --material-sheen: rgb(222 238 255 / 5%);
++  --material-rim: rgb(194 220 249 / 29%);
++  --material-edge: rgb(228 240 255 / 11%);
++  --material-muted: #c1ccdb;
++  --material-shadow: 0 12px 32px -8px rgb(5 12 21 / 52%), 0 2px 6px rgb(4 11 19 / 24%);
++}
++.light {
++  --material-sky: #cce3f3;
++  --material-lilac: #e6ddf2;
++  --material-rail-sky: #d4e7f3;
++  --material-rail-lilac: #e6e2f0;
++  --material-acrylic: rgb(248 250 255 / 89%);
++  --material-sheen: rgb(255 255 255 / 26%);
++  --material-rim: rgb(99 124 156 / 41%);
++  --material-edge: rgb(255 255 255 / 82%);
++  --material-muted: #4d5c70;
++  --material-shadow: 0 12px 32px -8px rgb(44 61 90 / 22%), 0 2px 6px rgb(44 61 90 / 9%);
++}
++
++@media screen {
++  .workspace, .auth-surface {
++    background-color: var(--ground);
++    background-image: radial-gradient(ellipse 68% 34rem at 4% 0, var(--material-sky), transparent 75%),
++                      radial-gradient(ellipse 60% 27rem at 100% 2rem, var(--material-lilac), transparent 78%);
++    background-repeat: no-repeat;
++  }
++  [data-material="solid"] {
++    box-shadow: inset 0 1px var(--material-edge), 0 5px 22px -12px rgb(36 51 72 / 30%);
++  }
++  .workspace-rail {
++    background-color: var(--panel2);
++    background-image: linear-gradient(155deg, var(--material-rail-sky), transparent 48%),
++                      linear-gradient(20deg, var(--material-rail-lilac), transparent 68%);
++    box-shadow: inset -1px 0 var(--material-edge);
++  }
++}
++
++[data-material="acrylic"], [data-material="bar"] {
++  background-color: var(--panel);
++}
++[data-material="acrylic"] {
++  border-color: var(--material-rim);
++  box-shadow: inset 0 1px var(--material-edge), var(--material-shadow);
++}
++[data-material="bar"] {
++  box-shadow: inset 0 1px var(--material-edge), 0 2px 7px rgb(30 48 70 / 8%);
++}
++
++@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
++  @media screen {
++    [data-material="acrylic"], [data-material="bar"] {
++      --soft: var(--material-muted);
++      --text-muted: var(--material-muted);
++      --muted-foreground: var(--material-muted);
++      background-color: var(--material-acrylic);
++      background-image: linear-gradient(130deg, var(--material-sheen), transparent 65%);
++      -webkit-backdrop-filter: blur(18px) saturate(125%);
++      backdrop-filter: blur(18px) saturate(125%);
++    }
++  }
++}
++
++/* A list opened inside an existing flyout needs only one layer of blur. */
++[data-material="acrylic"] [data-material="acrylic"] {
++  background: var(--panel);
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++}
++
++@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
++  .workspace, .auth-surface, .workspace-rail { background-image: none; box-shadow: none; }
++  [data-material="solid"] { box-shadow: none; }
++  [data-material="acrylic"], [data-material="bar"] {
++    background: var(--panel);
++    border-color: var(--line2);
++    box-shadow: none;
++    -webkit-backdrop-filter: none;
++    backdrop-filter: none;
++  }
++}
++@media (forced-colors: active) {
++  [data-material="acrylic"], [data-material="bar"] { background: Canvas; border-color: CanvasText; }
++}
+diff --git a/src/components/command-palette/CommandPalette.tsx b/src/components/command-palette/CommandPalette.tsx
+index 2620d474f37edd2b65930833cbdf0c3bc33c58d9..57ee80db7676461f945472f5103176e9b0ca06a8 100644
+--- a/src/components/command-palette/CommandPalette.tsx
++++ b/src/components/command-palette/CommandPalette.tsx
+@@ -320,6 +320,7 @@ function PaletteDialog({ initialQuery, userId, onClose }: { initialQuery: string
+     <DialogPortal>
+       <DialogOverlay />
+       <DialogPrimitive.Content
++        data-material="acrylic"
+         aria-describedby={undefined}
+         onOpenAutoFocus={(event) => {
+           event.preventDefault();
+diff --git a/src/components/l4-proxy-hosts/editor/L4HostEditor.tsx b/src/components/l4-proxy-hosts/editor/L4HostEditor.tsx
+index 093299ce7ca34ad16ba76fba5e01647b82a5f328..2c12acd7fa44807ff2b4ec206bdc517eefceb85a 100644
+--- a/src/components/l4-proxy-hosts/editor/L4HostEditor.tsx
++++ b/src/components/l4-proxy-hosts/editor/L4HostEditor.tsx
+@@ -406,6 +406,7 @@ export function L4HostEditor({ data, workspace }: { data: L4EditorData; workspac
+       {showBar && (
+         <div className="workspace-save-bar fixed z-30 flex flex-col gap-2">
+           <div
++            data-material="bar"
+             data-testid="host-editor-bar"
+             data-hydrated={hydrated ? "true" : undefined}
+             className={cn("flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-2xl border bg-panel px-4 py-3 shadow-overlay", count > 0 || creating ? "border-line2" : "border-line")}
+diff --git a/src/components/proxy-hosts/editor/HostEditor.tsx b/src/components/proxy-hosts/editor/HostEditor.tsx
+index 8bc24238fbc456281a46c13646c9613a195db455..97e1ad6cff61f07e9e590652f4719d8aacec03d7 100644
+--- a/src/components/proxy-hosts/editor/HostEditor.tsx
++++ b/src/components/proxy-hosts/editor/HostEditor.tsx
+@@ -625,6 +625,7 @@ export function HostEditor({ data: pageData, workspace }: { data: HostEditorData
+           />
+         )}
+         <div
++          data-material="bar"
+           data-testid="host-editor-bar"
+           data-hydrated={hydrated ? "true" : undefined}
+           className={cn("flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-2xl border bg-panel px-4 py-3 shadow-overlay", count > 0 || creating ? "border-line2" : "border-line")}
+diff --git a/src/components/ui/FilterBar.tsx b/src/components/ui/FilterBar.tsx
+index ee6c488bd89932fc523a2c4cf514519c1778c7d4..e8737b45f7a65b548c9928a95b918a7d144d0045 100644
+--- a/src/components/ui/FilterBar.tsx
++++ b/src/components/ui/FilterBar.tsx
+@@ -418,7 +418,7 @@ function SearchFilter({ dimensions, onAdd, onSearch }: { dimensions: readonly Fi
+         />
+       </label>
+       {showList && (
+-        <ul id={listId} role="listbox" aria-label="Filters to add" className="absolute left-0 top-full z-50 m-0 mt-1 max-h-80 w-full min-w-0 max-w-[calc(100vw-2rem)] list-none overflow-y-auto rounded-lg border border-line2 bg-panel p-1 shadow-overlay">
++        <ul data-material="acrylic" id={listId} role="listbox" aria-label="Filters to add" className="absolute left-0 top-full z-50 m-0 mt-1 max-h-80 w-full min-w-0 max-w-[calc(100vw-2rem)] list-none overflow-y-auto rounded-lg border border-line2 bg-panel p-1 shadow-overlay">
+           {choices.map((choice, i) => (
+             <li
+               key={choice.key}
+diff --git a/src/components/ui/dialog.tsx b/src/components/ui/dialog.tsx
+index d0ffbeb7e1c4ec4237b0fcbd9801cf57aeb0d134..09c9da15e6d216aad6de4d2395bc4c77796990f7 100644
+--- a/src/components/ui/dialog.tsx
++++ b/src/components/ui/dialog.tsx
+@@ -21,7 +21,7 @@ const DialogOverlay = React.forwardRef<
+   <DialogPrimitive.Overlay
+     ref={ref}
+     className={cn(
+-      "fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
++      "fixed inset-0 z-50 bg-scrim data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+       className
+     )}
+     {...props}
+@@ -36,6 +36,7 @@ const DialogContent = React.forwardRef<
+   <DialogPortal>
+     <DialogOverlay />
+     <DialogPrimitive.Content
++      data-material="acrylic"
+       ref={ref}
+       className={cn(
+         "app-dialog fixed left-[50%] top-[50%] z-50 flex w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain flex-col translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 rounded-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
+diff --git a/src/components/ui/dropdown-menu.tsx b/src/components/ui/dropdown-menu.tsx
+index 60f2d5e7a95c9bf17b40f7b86d7b1c841c1d2845..64a314abda43e1e621ea5b292dcf6e45867c93b7 100644
+--- a/src/components/ui/dropdown-menu.tsx
++++ b/src/components/ui/dropdown-menu.tsx
+@@ -45,6 +45,7 @@ const DropdownMenuSubContent = React.forwardRef<
+   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
+ >(({ className, ...props }, ref) => (
+   <DropdownMenuPrimitive.SubContent
++    data-material="acrylic"
+     ref={ref}
+     className={cn(
+       "z-50 min-w-[8rem] max-w-[calc(100vw-16px)] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-[var(--fluent-shadow)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[var(--radix-dropdown-menu-content-transform-origin)]",
+@@ -62,6 +63,7 @@ const DropdownMenuContent = React.forwardRef<
+ >(({ className, sideOffset = 4, ...props }, ref) => (
+   <DropdownMenuPrimitive.Portal>
+     <DropdownMenuPrimitive.Content
++      data-material="acrylic"
+       ref={ref}
+       sideOffset={sideOffset}
+       className={cn(
+diff --git a/src/components/ui/popover.tsx b/src/components/ui/popover.tsx
+index 971cf69d1701aed1c31029db42bd5c2f442bc034..9cb2d5a3908ef551449b1f4f0248211e1f0653c3 100644
+--- a/src/components/ui/popover.tsx
++++ b/src/components/ui/popover.tsx
+@@ -15,6 +15,7 @@ const PopoverContent = React.forwardRef<
+ >(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
+   <PopoverPrimitive.Portal>
+     <PopoverPrimitive.Content
++      data-material="acrylic"
+       ref={ref}
+       align={align}
+       sideOffset={sideOffset}
+diff --git a/src/components/ui/select.tsx b/src/components/ui/select.tsx
+index e4728329a020e87311f21b021b39e14dfb08af90..dcdeb9d56c160d3bb34710a079797dc115313cc7 100644
+--- a/src/components/ui/select.tsx
++++ b/src/components/ui/select.tsx
+@@ -74,6 +74,7 @@ const SelectContent = React.forwardRef<
+ >(({ className, children, position = "popper", ...props }, ref) => (
+   <SelectPrimitive.Portal>
+     <SelectPrimitive.Content
++      data-material="acrylic"
+       ref={ref}
+       className={cn(
+         "relative z-50 max-h-[var(--radix-select-content-available-height)] min-w-[8rem] max-w-[calc(100vw-16px)] overflow-y-auto overflow-x-hidden rounded-md border bg-popover text-popover-foreground shadow-[var(--fluent-shadow)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[var(--radix-select-content-transform-origin)]",
+diff --git a/src/components/ui/sheet.tsx b/src/components/ui/sheet.tsx
+index 8bb6ec4e013154ee6342fc233fa23a113c02f74f..bec046024b69ab3718f202acfbc43cec0bac62ad 100644
+--- a/src/components/ui/sheet.tsx
++++ b/src/components/ui/sheet.tsx
+@@ -21,7 +21,7 @@ const SheetOverlay = React.forwardRef<
+ >(({ className, ...props }, ref) => (
+   <SheetPrimitive.Overlay
+     className={cn(
+-      "fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
++      "fixed inset-0 z-50 bg-scrim data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+       className
+     )}
+     {...props}
+@@ -60,6 +60,7 @@ const SheetContent = React.forwardRef<
+   <SheetPortal>
+     <SheetOverlay />
+     <SheetPrimitive.Content
++      data-material="acrylic"
+       ref={ref}
+       className={cn(sheetVariants({ side }), className)}
+       {...props}
+diff --git a/src/components/ui/tooltip.tsx b/src/components/ui/tooltip.tsx
+index 0fa9a62d626a055a28a707db5fe5c63cbf0124b7..bfda3e83e17a3f7e3ca4c9736ffd09f8e7622362 100644
+--- a/src/components/ui/tooltip.tsx
++++ b/src/components/ui/tooltip.tsx
+@@ -16,6 +16,7 @@ const TooltipContent = React.forwardRef<
+   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
+ >(({ className, sideOffset = 4, ...props }, ref) => (
+   <TooltipPrimitive.Content
++    data-material="acrylic"
+     ref={ref}
+     sideOffset={sideOffset}
+     className={cn(
+diff --git a/src/lib/status-styles.ts b/src/lib/status-styles.ts
+index 1b086d9b1c0cbe6c295b5783715fb7d11e3d3cb4..bdd99f640ad03edfcb491aa8ac313964d5962e58 100644
+--- a/src/lib/status-styles.ts
++++ b/src/lib/status-styles.ts
+@@ -57,6 +57,15 @@ export const statusStyles = `
+   :where(:root:not(.dark)) .status-page { color-scheme:light; --s-bg:#f7f8fc; --s-soft:#fff; --s-text:#293548; --s-muted:#526176; --s-line:#bbc7d6; --s-accent:#365a7a; --s-ok:#396b54; --s-error:#8a4256; --s-unknown:#60596a; }
+ }
+ :where(.light) .status-page { color-scheme:light; --s-bg:#f7f8fc; --s-soft:#fff; --s-text:#293548; --s-muted:#526176; --s-line:#bbc7d6; --s-accent:#365a7a; --s-ok:#396b54; --s-error:#8a4256; --s-unknown:#60596a; }
++@media screen {
++  .status-page {
++    background-image:radial-gradient(ellipse 60% 32rem at 5% 0, color-mix(in srgb, var(--s-accent) 18%, transparent), transparent 78%);
++    background-repeat:no-repeat;
++  }
++}
++@media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
++  .status-page { background-image:none; }
++}
+ @media (prefers-contrast:more) {
+   :root .status-page { color-scheme:dark; --s-bg:#131416; --s-soft:#1e2124; --s-text:#fff; --s-muted:#e6e8ea; --s-line:#a9b2ba; --s-accent:#c8e1ff; --s-ok:#a4edba; --s-error:#ffbdcc; --s-unknown:#e7dfd0; }
+ }
+diff --git a/tests/e2e/fluent-materials.spec.ts b/tests/e2e/fluent-materials.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..d9472b5e2508b9d455871bac237ccc6b5ce35e01
+--- /dev/null
++++ b/tests/e2e/fluent-materials.spec.ts
+@@ -0,0 +1,53 @@
++import { expect, test } from '@playwright/test';
++
++for (const theme of ['light', 'dark'] as const) {
++  test(`Fluent acrylic follows the ${theme} theme on navigation and menus`, async ({ page }) => {
++    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
++    await page.setViewportSize({ width: 390, height: 844 });
++    await page.goto('/proxy-hosts');
++    const header = page.locator('.workspace-header');
++    await expect(header).toHaveCSS('backdrop-filter', /blur\(/);
++    await expect(header).toHaveCSS('background-color', /rgba\(/);
++    await page.getByRole('button', { name: 'Open navigation' }).click();
++    const drawer = page.getByRole('dialog', { name: 'Navigation' });
++    await expect(drawer).toHaveCSS('backdrop-filter', /blur\(/);
++    await page.keyboard.press('Escape');
++    await page.setViewportSize({ width: 1440, height: 900 });
++    await expect(page.locator('.workspace-rail')).toHaveCSS('backdrop-filter', 'none');
++    await page.getByRole('button', { name: 'Protection', exact: true }).click();
++    await expect(page.getByRole('menu')).toHaveCSS('backdrop-filter', /blur\(/);
++    await page.keyboard.press('Escape');
++    await expect(page.getByRole('button', { name: 'Protection', exact: true })).toBeFocused();
++  });
++}
++
++test('high contrast and print use solid surfaces', async ({ page }) => {
++  await page.emulateMedia({ contrast: 'more' });
++  await page.setViewportSize({ width: 390, height: 844 });
++  await page.goto('/proxy-hosts');
++  const header = page.locator('.workspace-header');
++  await expect(header).toHaveCSS('backdrop-filter', 'none');
++  await expect(header).toHaveCSS('background-color', /^rgb\(/);
++  await page.getByRole('button', { name: 'Open navigation' }).click();
++  await expect(page.getByRole('dialog')).toHaveCSS('backdrop-filter', 'none');
++  await expect(page.getByRole('dialog')).toHaveCSS('box-shadow', 'none');
++  await page.emulateMedia({ media: 'print', contrast: 'no-preference' });
++  await page.reload();
++  await expect(header).toHaveCSS('backdrop-filter', 'none');
++});
++
++test('the OS reduced transparency preference disables blur', async ({ page, browserName }) => {
++  test.skip(browserName !== 'chromium', 'Playwright exposes this system preference through Chromium CDP.');
++  const cdp = await page.context().newCDPSession(page);
++  await cdp.send('Emulation.setEmulatedMedia', {
++    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
++  });
++  await page.setViewportSize({ width: 390, height: 844 });
++  await page.goto('/waf');
++  expect(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);
++  await page.getByRole('button', { name: 'Add exclusion', exact: true }).click();
++  const dialog = page.getByRole('dialog', { name: 'Add exclusion' });
++  await expect(dialog).toHaveCSS('backdrop-filter', 'none');
++  await expect(dialog).toHaveCSS('background-color', /^rgb\(/);
++  await expect(dialog).toHaveCSS('box-shadow', 'none');
++});
+diff --git a/tests/playwright.responsive.config.ts b/tests/playwright.responsive.config.ts
+index dcaf9ea0219cd2309936af2fd025fb8d8ccd40a9..c304449ba98c628628d7791d21e698fefe167d07 100644
+--- a/tests/playwright.responsive.config.ts
++++ b/tests/playwright.responsive.config.ts
+@@ -4,7 +4,7 @@ const browsers = ["chromium", "firefox", "webkit"] as const;
+ 
+ export default defineConfig({
+   testDir: "./e2e",
+-  testMatch: "responsive-workspace.spec.ts",
++  testMatch: ["responsive-workspace.spec.ts", "fluent-materials.spec.ts"],
+   workers: 2,
+   timeout: 60_000,
+   use: { baseURL: process.env.RESPONSIVE_BASE_URL, storageState: process.env.RESPONSIVE_STORAGE_STATE },

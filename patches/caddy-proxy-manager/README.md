@@ -23,7 +23,7 @@ Current series:
 4. L4 port override filtering
 5. Tailnet-aware analytics
 6. Shared branding primitives and bundled fonts
-7. Status responses, maintenance and error feedback
+7. Status responses, local diagnostics and maintenance
 8. Management screen presentation
 9. Shared image builds and custom CI
 10. Anubis global/per-host policy, validated runtime settings and rollback

@@ -28,7 +28,7 @@ def main():
         source.write_text(json.dumps(policy))
         source.chmod(0o644)
         cid = subprocess.check_output([
-            'docker', 'run', '-d', '--network', 'none', '--cap-drop', 'ALL', '--read-only', '--tmpfs', '/tmp',
+            'docker', 'run', '-d', '--network', 'none', '--user', '10001:10001', '--cap-drop', 'ALL', '--read-only', '--tmpfs', '/tmp',
             '--mount', f'type=bind,src={control},dst=/control',
             '--mount', f'type=bind,src={source},dst=/etc/anubis/botPolicies.json,readonly',
             '-e', 'BIND=127.0.0.1:8923', '-e', 'METRICS_BIND=:8925', '-e', 'TARGET=http://127.0.0.1:8924',
@@ -39,6 +39,13 @@ def main():
         def execute(code):
             return subprocess.check_output(['docker', 'exec', cid, 'bun', '-e', code], text=True)
 
+        def supervisor_status():
+            # The supervisor owns its private status file under the runtime UID.
+            return json.loads(execute("""
+                const file = Bun.file('/control/status.json');
+                console.log(await file.exists() ? await file.text() : '{}');
+            """))
+
         def apply(options, after=0):
             digest = hashlib.sha256(json.dumps(options, separators=(',', ':')).encode()).hexdigest()
             temp = control / 'request.tmp'
@@ -46,18 +53,35 @@ def main():
             temp.chmod(0o644)
             temp.replace(control / 'desired.json')
             for _ in range(80):
-                try:
-                    status = json.loads((control / 'status.json').read_text())
-                    if status['hash'] == digest and status['state'] == 'ready' and status.get('at', 0) >= after:
-                        return digest
-                    assert status.get('state') != 'error', 'Supervisor rejected valid options'
-                except FileNotFoundError:
-                    pass
+                status = supervisor_status()
+                if status.get('hash') == digest and status.get('state') == 'ready' and status.get('at', 0) >= after:
+                    return digest
+                assert status.get('state') != 'error', 'Supervisor rejected valid options'
                 time.sleep(.25)
             raise AssertionError('Supervisor did not acknowledge applied options')
 
         try:
             apply(DEFAULTS)
+            theme = (ROOT / 'deployment/brotli/anubis/theme.css').read_text()
+            revision = hashlib.sha256(theme.encode()).hexdigest()[:16]
+            published = json.loads(execute("""
+                const origin = 'http://127.0.0.1:8923';
+                const headers = {host: 'app.example.test', 'X-Real-IP': '198.51.100.5', 'User-Agent': 'Mozilla/5.0'};
+                const page = await fetch(origin + '/', {headers});
+                let href;
+                const parser = new HTMLRewriter().on('link[rel="stylesheet"]', {
+                  element(link) { href = link.getAttribute('href'); },
+                });
+                await parser.transform(page).text();
+                if (!href) throw new Error('Anubis did not publish a challenge stylesheet');
+                const url = new URL(href.replaceAll('&amp;', '&'), origin);
+                if (url.origin !== origin) throw new Error('Unexpected challenge asset origin');
+                const css = await fetch(url, {headers});
+                console.log(JSON.stringify({revision: url.searchParams.get('theme'), body: await css.text()}));
+            """))
+            assert published['revision'] == revision, 'Unexpected Anubis stylesheet cache key'
+            assert published['body'].endswith(theme), 'Image did not serve the packaged Acrylic theme'
+            print('PASS: challenge serves the versioned Acrylic stylesheet', flush=True)
             for algorithm in ('fast', 'slow', 'metarefresh'):
                 options = dict(DEFAULTS, algorithm=algorithm, difficulty=2, cookieHours=48, language='ko', simplified=True, robots=True)
                 digest = apply(options)
@@ -81,7 +105,7 @@ def main():
             invalid = dict(DEFAULTS, difficulty=99)
             (control / 'desired.json').write_text(json.dumps(dict(hash='invalid', options=invalid)))
             time.sleep(1)
-            status = json.loads((control / 'status.json').read_text())
+            status = supervisor_status()
             assert status['hash'] == digest and status['state'] == 'ready', 'Invalid request replaced healthy settings'
             print('PASS: malformed runtime request retains last healthy settings', flush=True)
             apply(options)

@@ -167,7 +167,6 @@ services:
       OAUTH_CLIENT_ID: ${ICPM_OAUTH_CLIENT_ID:-}
       OAUTH_CLIENT_SECRET: ${ICPM_OAUTH_CLIENT_SECRET:-}
       CPM_EDGE_LABEL: Internal proxy
-      CPM_FEEDBACK_UPSTREAM: 172.30.80.3:3000
       <<: *web-env
       ANUBIS_PROTECTED_DOMAIN: ""
       AUTH_ALLOW_OAUTH_REGISTRATION: "true"
@@ -310,31 +309,6 @@ services:
       retries: 6
       start_period: 10s
 
-  pcpm-feedback:
-    init: true
-    <<: *app
-    image: ${CPM_WEB_IMAGE:-cpm-web:security-deps-20261024}
-    network_mode: service:pcpm-caddy-namespace
-    entrypoint: ["bun", "/feedback/server.ts"]
-    read_only: true
-    tmpfs: [/tmp]
-    environment:
-      ERROR_FEEDBACK_PATH: /app/feedback/error-feedback.db
-    volumes:
-      - pcpm-feedback-data:/app/feedback
-      - ./deployment/error-feedback/server.ts:/feedback/server.ts:ro
-      - ./apps/caddy-proxy-manager/src/lib/error-feedback.ts:/feedback/error-feedback.ts:ro
-      - ./apps/caddy-proxy-manager/src/lib/error-feedback-handler.ts:/feedback/error-feedback-handler.ts:ro
-    depends_on:
-      tailscale: {condition: service_healthy}
-      pcpm-caddy-net: {condition: service_healthy}
-    healthcheck:
-      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8930/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
-      timeout: 3s
-      retries: 6
-      start_period: 10s
-
   pcpm-web:
     <<: *app
     image: ${CPM_WEB_IMAGE:-cpm-web:security-deps-20261024}
@@ -346,12 +320,10 @@ services:
       OAUTH_CLIENT_ID: ${PCPM_OAUTH_CLIENT_ID:-}
       OAUTH_CLIENT_SECRET: ${PCPM_OAUTH_CLIENT_SECRET:-}
       CPM_EDGE_LABEL: Public proxy
-      CPM_FEEDBACK_UPSTREAM: 127.0.0.1:8930
       <<: *web-env
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-0}
       AUTH_ALLOW_OAUTH_REGISTRATION: "true"
       ANUBIS_PROTECTED_DOMAIN: ${ANUBIS_PROTECTED_DOMAIN:?Set ANUBIS_PROTECTED_DOMAIN}
-      ERROR_FEEDBACK_PATH: /app/feedback/error-feedback.db
       ANUBIS_CONTROL_PATH: /run/cpm-anubis
       ANUBIS_ROAMING_HOST: ${SSO_HOST:?Set SSO_HOST}
       ANUBIS_ROAMING_HOSTS: dashboard.${ANUBIS_PROTECTED_DOMAIN:?Set ANUBIS_PROTECTED_DOMAIN}
@@ -366,13 +338,11 @@ services:
       pcpm-caddy: {condition: service_healthy}
       pcpm-authentik-relay: {condition: service_healthy}
       pcpm-anubis: {condition: service_healthy}
-      pcpm-feedback: {condition: service_healthy}
       pcpm-clickhouse: {condition: service_healthy, required: false}
     volumes:
       - pcpm-manager-data:/app/data
       - ./config/common/cloudflare-origin-ca.crt:/etc/ssl/certs/cloudflare-origin-ca.crt:ro
       - pcpm-anubis-control:/run/cpm-anubis
-      - pcpm-feedback-data:/app/feedback
       - ./deployment/runtime:/run/cpm-observations:ro
       - pcpm-logs:/logs
       - pcpm-geoip:/usr/share/GeoIP:ro
@@ -525,7 +495,6 @@ volumes:
   pcpm-geoip:
   pcpm-acme:
   pcpm-manager-data:
-  pcpm-feedback-data:
   pcpm-anubis-control:
   icpm-clickhouse-data:
   icpm-clickhouse-logs:

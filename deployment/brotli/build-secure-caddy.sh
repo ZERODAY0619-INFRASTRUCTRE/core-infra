@@ -6,7 +6,7 @@ source_directory="$root_directory/apps/caddy-proxy-manager"
 security_source_directory="$script_directory/caddy-go-security"
 python3 "$root_directory/scripts/app-source.py" check
 revision=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["patched_tree"][:12])' "$root_directory/patches/caddy-proxy-manager/upstream.json")
-if [ "$revision" != "3ee97f251a18" ]; then
+if [ "$revision" != "82a1d083c1ee" ]; then
   echo "Review the Caddy security overrides against the new source revision before building." >&2
   exit 1
 fi

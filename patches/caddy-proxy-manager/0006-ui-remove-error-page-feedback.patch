@@ -1,0 +1,364 @@
+From f5323d535e90fcf6337bcc59586112b56fbcbee4 Mon Sep 17 00:00:00 2001
+From: zeroday0619 <escha@zeroday0619.dev>
+Date: Thu, 1 Jan 1970 00:00:00 +0000
+Subject: [PATCH 6/7] ui: remove error page feedback
+
+From: CPM Patch Builder <cpm-patch-builder@localhost>
+
+Retire the visitor survey, its data path and the public routing exemption. Keep troubleshooting actions local and release the feedback URL to upstream hosts.
+---
+ CUSTOMIZATIONS.md                        |  4 ++--
+ app/api/error-feedback/route.ts          | 12 ----------
+ docker/web/Dockerfile                    |  2 +-
+ proxy.ts                                 |  3 +--
+ src/lib/caddy-status.ts                  |  8 -------
+ src/lib/caddy.ts                         |  4 +---
+ src/lib/error-feedback-handler.ts        | 17 --------------
+ src/lib/error-feedback.ts                | 30 ------------------------
+ src/lib/status-pages.ts                  | 19 +++++----------
+ src/lib/status-response.ts               |  2 +-
+ src/lib/status-styles.ts                 |  3 +--
+ tests/browser/status-pages.ts            | 15 ++++++------
+ tests/runtime/error-feedback.test.ts     | 23 ------------------
+ tests/runtime/status-pages.test.ts       |  9 +++++++
+ tests/unit/permission-call-sites.test.ts |  2 --
+ 15 files changed, 29 insertions(+), 124 deletions(-)
+ delete mode 100644 app/api/error-feedback/route.ts
+ delete mode 100644 src/lib/error-feedback-handler.ts
+ delete mode 100644 src/lib/error-feedback.ts
+ delete mode 100644 tests/runtime/error-feedback.test.ts
+
+diff --git a/CUSTOMIZATIONS.md b/CUSTOMIZATIONS.md
+index 6e6a823b6fd120ef013818a1de8481a7e827ccdc..15ab668650f12dd47a6f1ba372f67c1ff07dc345 100644
+--- a/CUSTOMIZATIONS.md
++++ b/CUSTOMIZATIONS.md
+@@ -10,11 +10,11 @@ Preserved custom behavior:
+ - OAuth role synchronization from trusted claims and assigned access-list account protection.
+ - Authentik port, TLS identity and IPv6 handling; forward-auth browser nonce binding.
+ - Scoped Anubis controls, transactional settings and the supervised runtime without Docker access.
+-- TOMORI branding, local fonts, status pages, maintenance responses and error feedback.
++- TOMORI branding, local fonts, status pages and maintenance responses.
+ - Tailnet-aware GeoIP attribution, request identifiers and client IP change compatibility.
+ - Reserved listener protection and shared images for both instance profiles.
+ 
+-`ANUBIS_PROTECTED_DOMAIN` enables the public profile. The internal profile leaves it empty. `CPM_EDGE_LABEL`, `CPM_FEEDBACK_UPSTREAM`, `BASE_URL` and `OAUTH_ISSUER` remain runtime settings.
++`ANUBIS_PROTECTED_DOMAIN` enables the public profile. The internal profile leaves it empty. `CPM_EDGE_LABEL`, `BASE_URL` and `OAUTH_ISSUER` remain runtime settings.
+ 
+ Imported certificates and encrypted private keys remain in the existing database. The legacy encryption derivation labels are unchanged. Keep the existing session secret, database volumes and Cloudflare Full (strict) rule when deploying.
+ 
+diff --git a/app/api/error-feedback/route.ts b/app/api/error-feedback/route.ts
+deleted file mode 100644
+index 27d4314b3c6c0551220472389da7fe58b31ad3eb..0000000000000000000000000000000000000000
+--- a/app/api/error-feedback/route.ts
++++ /dev/null
+@@ -1,12 +0,0 @@
+-import {NextRequest,NextResponse} from 'next/server';
+-import {auth} from '@/src/lib/auth';
+-import {feedbackSummary} from '@/src/lib/error-feedback';
+-import {handleFeedbackRequest} from '@/src/lib/error-feedback-handler';
+-export const runtime='nodejs';
+-const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+-export async function POST(req:NextRequest){return handleFeedbackRequest(req);}
+-export async function GET(req:NextRequest){
+-  const session=await auth(req);
+-  if(session?.user.role!=='admin')return NextResponse.json({error:'Forbidden'},{status:403,headers});
+-  return NextResponse.json({last30Days:feedbackSummary()},{headers});
+-}
+diff --git a/docker/web/Dockerfile b/docker/web/Dockerfile
+index 85f851203691b6a3c210074a163724eae72dc7da..073009f0a9a3cf93ff385a80e2be493e55d2a8a2 100644
+--- a/docker/web/Dockerfile
++++ b/docker/web/Dockerfile
+@@ -107,7 +107,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/db-tools ./db-tools
+ COPY --from=litestream /opt/litestream/litestream /usr/local/bin/litestream
+ COPY --from=litestream /opt/litestream/LICENSE /usr/share/doc/litestream/LICENSE
+ 
+-RUN mkdir -p /app/data /app/feedback && chown -R nextjs:nodejs /app/data /app/feedback
++RUN mkdir -p /app/data && chown -R nextjs:nodejs /app/data
+ 
+ # Shared volume for the custom ACME CA root PEM (issue #192). The web container
+ # writes it here; Caddy mounts the same volume read-only. Mode 0777 so it stays
+diff --git a/proxy.ts b/proxy.ts
+index 1396a473b69d1adf14e6a1dd01b5386f7e0f4b78..e0de6f1b8ac7c192344e941712dd9595883e5b77 100644
+--- a/proxy.ts
++++ b/proxy.ts
+@@ -54,7 +54,7 @@ export default async function middleware(req: NextRequest) {
+   diagnosticHeaders.set("x-cpm-request-path", pathname);
+ 
+   // Health probes stay available; APIs and server actions must also stop during maintenance.
+-  if (maintenanceEnabled() && pathname !== "/api/health" && !(pathname === "/api/error-feedback" && req.method === "POST")) {
++  if (maintenanceEnabled() && pathname !== "/api/health") {
+     const headers = { ...responseHeaders(), "Retry-After": "300", "X-Request-ID": requestId };
+     if (pathname.startsWith("/api/")) {
+       return NextResponse.json({ error: "Service unavailable", code: "MAINTENANCE" }, {
+@@ -99,7 +99,6 @@ export default async function middleware(req: NextRequest) {
+   if (
+     ((req.method === "GET" || req.method === "HEAD") &&
+       (pathname === "/fonts/barlow-condensed-bold.ttf" || pathname === "/fonts/ibm-plex-mono.ttf")) ||
+-    pathname === "/api/error-feedback" ||
+     pathname === "/maintenance" ||
+     pathname === "/login" ||
+     pathname === "/portal" ||
+diff --git a/src/lib/caddy-status.ts b/src/lib/caddy-status.ts
+index a7fdca23fd24c5577069e2d0ba29d34e554c4631..4fd2c13a48f852f45a63457ceae9c37294081bca 100644
+--- a/src/lib/caddy-status.ts
++++ b/src/lib/caddy-status.ts
+@@ -31,11 +31,3 @@ export function defaultErrorRoutes(){
+   }
+   return routes;
+ }
+-export function feedbackProxyRoute(upstream:string|undefined){
+-  if(!upstream)return null;
+-  if(!/^[a-zA-Z0-9.-]+:\d{1,5}$/.test(upstream))throw new Error('Invalid CPM_FEEDBACK_UPSTREAM');
+-  return {match:[{path:['/api/error-feedback'],method:['POST']}],handle:[
+-    {handler:'request_body',max_size:2048},
+-    {handler:'reverse_proxy',upstreams:[{dial:upstream}],headers:{request:{delete:['Cookie','Authorization']}},transport:{protocol:'http',dial_timeout:3_000_000_000,response_header_timeout:5_000_000_000}},
+-  ],terminal:true};
+-}
+diff --git a/src/lib/caddy.ts b/src/lib/caddy.ts
+index c02a3d925a33b921ae6b86f923702b389d9ecfc0..02cda99e0a6c799700fd6445d8bb20411a264e65 100644
+--- a/src/lib/caddy.ts
++++ b/src/lib/caddy.ts
+@@ -1,5 +1,5 @@
+ import { syncAnubisRuntime } from "./anubis-runtime";
+-import { caddyStatusRoute, defaultErrorRoutes, feedbackProxyRoute } from "./caddy-status";
++import { caddyStatusRoute, defaultErrorRoutes } from "./caddy-status";
+ import { maintenanceEnabled, upstreamErrorResponses } from "./status-pages";
+ import { getAnubisStatus } from "./anubis-settings";
+ import { buildAnubisGate } from "./caddy-anubis";
+@@ -3559,8 +3559,6 @@ async function buildCaddyDocumentFromDatabase() {
+     {handler:"log_append", key:"request_id", value:"{http.request.uuid}"},
+     {handler:"headers", response:{set:{"X-Request-ID":["{http.request.uuid}"]}}},
+   ]}];
+-  const feedback = feedbackProxyRoute(process.env.CPM_FEEDBACK_UPSTREAM);
+-  if (feedback) customRoutes.push(feedback);
+   if (maintenanceEnabled()) customRoutes.push(caddyStatusRoute(503, "maintenance"));
+   // Global response headers and source denials must also cover custom endpoints.
+   const customRouteIndex = (responseHeadersRoute ? 1 : 0)
+diff --git a/src/lib/error-feedback-handler.ts b/src/lib/error-feedback-handler.ts
+deleted file mode 100644
+index 4a9bbf7489b751ed9f8d12bfbb1203a9aaf47374..0000000000000000000000000000000000000000
+--- a/src/lib/error-feedback-handler.ts
++++ /dev/null
+@@ -1,17 +0,0 @@
+-import {validFeedback,saveFeedback} from './error-feedback';
+-const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+-export async function handleFeedbackRequest(req:Request){
+-  const origin=req.headers.get('origin');
+-  try{if(!origin||new URL(origin).host!==req.headers.get('host'))return Response.json({error:'Invalid origin'},{status:403,headers});}catch{return Response.json({error:'Invalid origin'},{status:403,headers});}
+-  if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return Response.json({error:'Unsupported content type'},{status:415,headers});
+-  const reader=req.body?.getReader();if(!reader)return Response.json({error:'Missing body'},{status:400,headers});
+-  const chunks:Uint8Array[]=[];let size=0;
+-  try{
+-    while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>2048){await reader.cancel();return Response.json({error:'Body too large'},{status:413,headers});}chunks.push(value);}
+-    const value:unknown=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+-    if(!validFeedback(value))return Response.json({error:'Invalid feedback'},{status:400,headers});
+-    const result=saveFeedback(value);
+-    if(result==='limited')return Response.json({error:'Try later'},{status:429,headers:{...headers,'Retry-After':'60'}});
+-    return Response.json({saved:true},{headers});
+-  }catch{return Response.json({error:'Unable to save feedback'},{status:400,headers});}
+-}
+diff --git a/src/lib/error-feedback.ts b/src/lib/error-feedback.ts
+deleted file mode 100644
+index a9a497cb4a7c6738dedb54d63cc8fc6df05f91aa..0000000000000000000000000000000000000000
+--- a/src/lib/error-feedback.ts
++++ /dev/null
+@@ -1,30 +0,0 @@
+-import {Database} from 'bun:sqlite';
+-import {mkdirSync} from 'node:fs';
+-import {dirname,join} from 'node:path';
+-let database:Database|undefined;
+-function db(){
+-  if(!database){
+-    const path=process.env.ERROR_FEEDBACK_PATH||join(dirname(process.env.DATABASE_PATH||'/app/data/caddy-proxy-manager.db'),'error-feedback.db');
+-    if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});
+-    database=new Database(path);
+-    database.exec('PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS feedback (request_id TEXT PRIMARY KEY, status INTEGER NOT NULL, helpful INTEGER NOT NULL, created_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS feedback_time ON feedback(created_at)');
+-  }return database;
+-}
+-export function validFeedback(value:unknown):value is {requestId:string;code:number;helpful:boolean}{
+-  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+-  const v=value as Record<string,unknown>;
+-  return Object.keys(v).length===3&&typeof v.requestId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.requestId)&&Number.isInteger(v.code)&&Number(v.code)>=400&&Number(v.code)<=599&&typeof v.helpful==='boolean';
+-}
+-export function saveFeedback(value:{requestId:string;code:number;helpful:boolean},now=Math.floor(Date.now()/1000)):'saved'|'duplicate'|'limited'{
+-  return db().transaction(()=>{
+-    const d=db();
+-    d.query('DELETE FROM feedback WHERE created_at < ?').run(now-30*86400);
+-    if(d.query('SELECT 1 FROM feedback WHERE request_id=?').get(value.requestId))return 'duplicate' as const;
+-    const recent=d.query('SELECT count(*) AS count FROM feedback WHERE created_at >= ?').get(now-60) as {count:number};
+-    if(recent.count>=100)return 'limited' as const;
+-    d.query('INSERT INTO feedback VALUES (?,?,?,?)').run(value.requestId,value.code,value.helpful?1:0,now);
+-    d.exec('DELETE FROM feedback WHERE request_id IN (SELECT request_id FROM feedback ORDER BY created_at DESC, request_id LIMIT -1 OFFSET 10000)');
+-    return 'saved' as const;
+-  })();
+-}
+-export function feedbackSummary(){return db().query('SELECT status, helpful, count(*) AS count FROM feedback WHERE created_at >= ? GROUP BY status, helpful ORDER BY status').all(Math.floor(Date.now()/1000)-30*86400);}
+diff --git a/src/lib/status-pages.ts b/src/lib/status-pages.ts
+index bd6263c00a3a0eca8caa221112aef435fc46f8db..9bbed067f0e14105f798d6d7b161ea9768318bbb 100644
+--- a/src/lib/status-pages.ts
++++ b/src/lib/status-pages.ts
+@@ -58,7 +58,12 @@ export function statusMarkup(code:string, details:StatusDetails={}, maintenance=
+   </div>
+ </div>
+ <p class="status-note">These states describe this request. They are not live health checks of the entire browser or network.</p>
+-<section class="status-explainer"><div><h2>What happened?</h2><p>${escapeHtml(maintenance?'The operator enabled maintenance mode and temporarily paused request processing.':entry.reason)}</p><details class="status-owner"><summary>For site operators</summary><p>${escapeHtml(maintenance?'After maintenance, disable MAINTENANCE_MODE and confirm the proxy configuration has been applied.':entry.owner)}</p></details></div><div><h2>What can I do?</h2><p>${escapeHtml(maintenance?'Try again later.':entry.visitor)}</p><div class="status-actions"><button type="button" class="status-action" data-action="retry">Retry</button><a class="status-action status-secondary" href="/">Home</a><button type="button" class="status-action status-secondary" data-action="copy">Copy diagnostics</button></div><p class="status-notice" data-copy-status role="status" aria-live="polite"></p><textarea class="status-copybox" data-copybox aria-label="Diagnostics to copy" readonly hidden></textarea></div></section><footer class="status-footer"><div class="status-meta"><p>${escapeHtml(details.idLabel||'Request ID')}: <code data-meta="requestId">${escapeHtml(details.requestId||'Unavailable')}</code></p><p>Request host: <span data-meta="host">${escapeHtml(host)}</span></p><p hidden>Request path: <span data-meta="path">${escapeHtml(details.path||'/')}</span></p><details class="status-ip"><summary>Show my IP address</summary><code data-meta="clientIp">${escapeHtml(details.clientIp||'Unavailable')}</code></details>${details.digest?`<p>Error reference: <code data-meta="digest">${escapeHtml(details.digest)}</code></p>`:''}</div><div class="status-feedback"><span>Was this page helpful?</span><button type="button" class="status-action status-secondary" data-vote="yes">Yes</button><button type="button" class="status-action status-secondary" data-vote="no">No</button></div><p class="status-notice" data-feedback-status role="status" aria-live="polite"></p><noscript><p>Expand the IP section to view your address. Refresh the browser to retry. Copy and feedback require JavaScript.</p></noscript><p class="status-note">Copied diagnostics exclude your IP address and URL query. Feedback sends only the request ID, error code, and your answer.</p></footer></div></main>`;
++<section class="status-explainer"><div><h2>What happened?</h2><p>${escapeHtml(maintenance?'The operator enabled maintenance mode and temporarily paused request processing.':entry.reason)}</p><details class="status-owner"><summary>For site operators</summary><p>${escapeHtml(maintenance?'After maintenance, disable MAINTENANCE_MODE and confirm the proxy configuration has been applied.':entry.owner)}</p></details></div><div><h2>What can I do?</h2><p>${escapeHtml(maintenance?'Try again later.':entry.visitor)}</p><div class="status-actions"><button type="button" class="status-action" data-action="retry">Retry</button><a class="status-action status-secondary" href="/">Home</a><button type="button" class="status-action status-secondary" data-action="copy">Copy diagnostics</button></div><p class="status-notice" data-copy-status role="status" aria-live="polite"></p><textarea class="status-copybox" data-copybox aria-label="Diagnostics to copy" readonly hidden></textarea></div></section>
++<footer class="status-footer">
++<div class="status-meta"><p>${escapeHtml(details.idLabel||'Request ID')}: <code data-meta="requestId">${escapeHtml(details.requestId||'Unavailable')}</code></p><p>Request host: <span data-meta="host">${escapeHtml(host)}</span></p><p hidden>Request path: <span data-meta="path">${escapeHtml(details.path||'/')}</span></p><details class="status-ip"><summary>Show my IP address</summary><code data-meta="clientIp">${escapeHtml(details.clientIp||'Unavailable')}</code></details>${details.digest?`<p>Error reference: <code data-meta="digest">${escapeHtml(details.digest)}</code></p>`:''}</div>
++<noscript><p>Expand the IP section to view your address. Refresh the browser to retry. Copying diagnostics requires JavaScript.</p></noscript>
++<p class="status-note">Copied diagnostics exclude your IP address and URL query.</p>
++</footer></div></main>`;
+ }
+ /** All dependencies are local so the same function can be shipped as a CSP-hashed inline script. */
+ export function bindStatusPage(root:HTMLElement|null, reset?:()=>void):()=>void {
+@@ -74,18 +79,6 @@ export function bindStatusPage(root:HTMLElement|null, reset?:()=>void):()=>void
+       try{await navigator.clipboard.writeText(text);notice.textContent='Diagnostics copied.';}
+       catch{const box=root.querySelector<HTMLTextAreaElement>('[data-copybox]')!;box.hidden=false;box.value=text;box.focus();box.select();notice.textContent='Automatic copying is unavailable. Copy the selected text manually.';}
+     }
+-    if(button.dataset.vote){
+-      const notice=root.querySelector<HTMLElement>('[data-feedback-status]')!;
+-      const buttons=root.querySelectorAll<HTMLButtonElement>('[data-vote]');
+-      buttons.forEach(b=>b.disabled=true);
+-      try{
+-        const requestId=meta('requestId');
+-        if(!/^[0-9a-f-]{36}$/i.test(requestId))throw new Error('unavailable');
+-        const r=await fetch('/api/error-feedback',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,code:Number(root.dataset.statusCode),helpful:button.dataset.vote==='yes'}),signal:AbortSignal.timeout(8000)});
+-        if(!r.ok)throw new Error('unavailable');
+-        notice.textContent='Feedback saved. Thank you.';
+-      }catch{notice.textContent='Feedback could not be saved. Please try again later.';buttons.forEach(b=>b.disabled=false);}
+-    }
+   };
+   const onClick = (event: Event) => { void click(event); };
+   root.addEventListener('click', onClick);
+diff --git a/src/lib/status-response.ts b/src/lib/status-response.ts
+index 1c15d2a3a4412330f0c75ced7020ba3e7a268a87..9aef819e199ad0b54634bd9d22df6a75a1bbde01 100644
+--- a/src/lib/status-response.ts
++++ b/src/lib/status-response.ts
+@@ -1,6 +1,6 @@
+ import {createHash, randomUUID} from 'node:crypto';
+ import {statusHeaders,statusScript,type StatusDetails} from './status-pages';
+-export function responseHeaders(){return {...statusHeaders,'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${createHash('sha256').update(statusScript).digest('base64')}'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`};}
++export function responseHeaders(){return {...statusHeaders,'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${createHash('sha256').update(statusScript).digest('base64')}'; style-src 'unsafe-inline'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`};}
+ export function requestDetails(headers:Headers,host:string,path:string):StatusDetails {
+   return {requestId:headers.get('x-cpm-request-id')||randomUUID(),timestamp:headers.get('x-cpm-request-time')||new Date().toISOString(),host,path,source:'app'};
+ }
+diff --git a/src/lib/status-styles.ts b/src/lib/status-styles.ts
+index ed83f37cd0d9d613021ba838c01381f4eceb6fd2..d4068f1ea15402a0e8e8d299099b276130c732ce 100644
+--- a/src/lib/status-styles.ts
++++ b/src/lib/status-styles.ts
+@@ -38,7 +38,7 @@ export const statusStyles = `
+ .status-explainer { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.5rem 2.5rem; padding-block:clamp(1.5rem,3vw,2.5rem); }
+ .status-explainer p { margin-block-start:.35rem; }
+ .status-page summary { cursor:pointer; color:var(--s-accent); padding-block:.65rem; }
+-.status-actions, .status-feedback { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-block-start:1rem; }
++.status-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-block-start:1rem; }
+ .status-action { display:inline-flex; min-block-size:44px; min-inline-size:44px; align-items:center; justify-content:center; padding:.5rem .875rem; border:1px solid var(--s-accent); border-radius:.5rem; font:600 .875rem/1.4 "Segoe UI",system-ui,sans-serif; background:var(--s-fill); color:var(--s-on-fill); text-decoration:none; cursor:pointer; }
+ .status-secondary { border-color:var(--s-line); background:var(--s-soft); color:var(--s-text); }
+ .status-action:hover:not(:disabled) { border-color:var(--s-accent); text-decoration:underline; }
+@@ -65,7 +65,6 @@ export const statusStyles = `
+   .status-node svg { grid-column:1; grid-row:1 / 4; margin:0; inline-size:1.3rem; }
+   .status-node :is(h2,p,.status-badge) { grid-column:2; }
+   .status-badge { margin-block-start:.15rem; }
+-  .status-feedback>span { flex-basis:100%; }
+ }
+ @media (prefers-color-scheme:light) {
+   :where(:root:not(.dark)) .status-page { color-scheme:light; --s-bg:#f7f8fc; --s-soft:#fff; --s-text:#293548; --s-muted:#526176; --s-line:#bbc7d6; --s-accent:#365a7a; --s-ok:#396b54; --s-error:#8a4256; --s-unknown:#60596a; }
+diff --git a/tests/browser/status-pages.ts b/tests/browser/status-pages.ts
+index f55b457007cd6adbf779f9e2d62899cb9ef7f589..c3914840357594cb2c7da846c77d16bcd1bb8969 100644
+--- a/tests/browser/status-pages.ts
++++ b/tests/browser/status-pages.ts
+@@ -1,12 +1,10 @@
+ import {chromium,expect} from '@playwright/test';
+-import {caddyStatusRoute,defaultErrorRoutes,feedbackProxyRoute} from '../../src/lib/caddy-status';
++import {caddyStatusRoute,defaultErrorRoutes} from '../../src/lib/caddy-status';
+ import {upstreamErrorResponses} from '../../src/lib/status-pages';
+-const received:unknown[]=[];let rejectFeedback=false;
+-const upstream=Bun.serve({hostname:'127.0.0.1',port:8788,async fetch(req){
+- if(new URL(req.url).pathname==='/api/error-feedback'){received.push(await req.json());return Response.json({saved:!rejectFeedback},{status:rejectFeedback?503:200});}
++const upstream=Bun.serve({hostname:'127.0.0.1',port:8788,fetch(req){
+  const json=new URL(req.url).pathname.endsWith('json');return new Response(json?' {"original":true}':'original upstream html',{status:502,headers:{'Content-Type':json?'application/json':'text/html'}});
+ }});
+-const server={listen:['127.0.0.1:8787'],routes:[feedbackProxyRoute('127.0.0.1:8788'),{...caddyStatusRoute(503,'maintenance'),match:[{path:['/maintenance']}]},{match:[{path:['/error']}],handle:[{handler:'error',status_code:502,error:'test'}]},{match:[{path:['/unknown']}],handle:[{handler:'error',status_code:418,error:'test'}]},{match:[{path:['/upstream-*']}],handle:[{handler:'reverse_proxy',upstreams:[{dial:'127.0.0.1:8788'}],handle_response:upstreamErrorResponses()}]},caddyStatusRoute(404,'notFound')],errors:{routes:defaultErrorRoutes()}};
++const server={listen:['127.0.0.1:8787'],routes:[{...caddyStatusRoute(503,'maintenance'),match:[{path:['/maintenance']}]},{match:[{path:['/error']}],handle:[{handler:'error',status_code:502,error:'test'}]},{match:[{path:['/unknown']}],handle:[{handler:'error',status_code:418,error:'test'}]},{match:[{path:['/upstream-*']}],handle:[{handler:'reverse_proxy',upstreams:[{dial:'127.0.0.1:8788'}],handle_response:upstreamErrorResponses()}]},caddyStatusRoute(404,'notFound')],errors:{routes:defaultErrorRoutes()}};
+ await Bun.write('/tmp/status-browser-caddy.json',JSON.stringify({admin:{disabled:true},apps:{http:{servers:{test:server}}}}));
+ const caddy=Bun.spawn(['/usr/local/bin/caddy','run','--config','/tmp/status-browser-caddy.json'],{stdout:Bun.file('/tmp/status-browser-caddy.log'),stderr:Bun.file('/tmp/status-browser-caddy-errors.log'),env:{...process.env,CPM_TEST_TEMPLATE_SECRET:'template-secret-must-not-render'}});
+ let browser;
+@@ -21,9 +19,10 @@ try{
+  await expect(page.locator('[data-meta="clientIp"]')).not.toBeVisible();await page.getByText('Show my IP address',{exact:true}).click();await expect(page.locator('[data-meta="clientIp"]')).toBeVisible();await expect(page.locator('[data-meta="clientIp"]')).toHaveText('127.0.0.1');await expect(page.locator('[data-meta="path"]')).toHaveText('/error');
+  await page.getByRole('button',{name:'Copy diagnostics'}).click();await expect(page.locator('[data-copy-status]')).toContainText('copied');
+  const copied=await page.evaluate(()=>navigator.clipboard.readText());expect(copied).toContain(requestId);expect(copied).not.toContain('do-not-copy');expect(copied).not.toContain('Client IP');
+- await page.getByRole('button',{name:'Yes',exact:true}).click();await expect(page.locator('[data-feedback-status]')).toContainText('saved');expect(received[0]).toEqual({requestId,code:502,helpful:true});
++ await expect(page.locator('[data-vote]')).toHaveCount(0);
++ const retired = await context.request.post('http://127.0.0.1:8787/api/error-feedback');
++ expect(retired.status()).toBe(404);
+  await page.getByText('For site operators',{exact:true}).click();await page.screenshot({path:'/artifacts/error-desktop.png',fullPage:true});
+- rejectFeedback=true;await page.reload();await page.getByRole('button',{name:'No',exact:true}).click();await expect(page.locator('[data-feedback-status]')).toContainText('could not be saved');await expect(page.getByRole('button',{name:'No',exact:true})).toBeEnabled();
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('denied'))}}));await page.getByRole('button',{name:'Copy diagnostics'}).click();await expect(page.locator('[data-copybox]')).toBeVisible();
+  await page.setViewportSize({width:390,height:844});await page.reload();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);await page.screenshot({path:'/artifacts/error-mobile.png',fullPage:true});
+  await page.emulateMedia({contrast:'more'});expect(await page.locator('.status-page').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(19, 20, 22)');await page.emulateMedia({contrast:'no-preference'});
+@@ -34,5 +33,5 @@ try{
+  const json=await fetch('http://127.0.0.1:8787/upstream-json');expect(json.status).toBe(502);expect(await json.json()).toEqual({original:true});
+  expect((await page.goto('http://127.0.0.1:8787/upstream-html'))?.status()).toBe(502);await expect(page.locator('.status-chain')).toBeVisible();
+  const nojs=await browser.newContext({javaScriptEnabled:false});const plain=await nojs.newPage();await plain.goto('http://127.0.0.1:8787/error');await plain.getByText('Show my IP address',{exact:true}).click();await expect(plain.locator('[data-meta="clientIp"]')).toBeVisible();await expect(plain.locator('noscript')).toBeVisible();
+- console.log('PASS: Caddy status/metadata, CSP script, reveal IP, clipboard + fallback, persisted-feedback transport + failure, retry, mobile layout, no-JS, template injection, JSON passthrough');
++ console.log('PASS: Caddy status/metadata, CSP script, reveal IP, clipboard + fallback, retry, mobile layout, no-JS, template injection, JSON passthrough');
+ }finally{await browser?.close();caddy.kill();await caddy.exited;upstream.stop(true);}
+diff --git a/tests/runtime/error-feedback.test.ts b/tests/runtime/error-feedback.test.ts
+deleted file mode 100644
+index af92673789d2a168d7c1009e6c993d7d2d133436..0000000000000000000000000000000000000000
+--- a/tests/runtime/error-feedback.test.ts
++++ /dev/null
+@@ -1,23 +0,0 @@
+-import {expect,test,mock} from 'bun:test';
+-import {NextRequest} from 'next/server';
+-process.env.ERROR_FEEDBACK_PATH=':memory:';
+-mock.module('../../src/lib/auth',()=>({auth:async()=>null}));
+-const {POST,GET}=await import('../../app/api/error-feedback/route');
+-const {saveFeedback,validFeedback}=await import('../../src/lib/error-feedback');
+-const payload=()=>({requestId:crypto.randomUUID(),code:502,helpful:true});
+-const request=(body:string,origin='https://example.test')=>new NextRequest('https://example.test/api/error-feedback',{method:'POST',headers:{host:'example.test',origin,'content-type':'application/json'},body});
+-test('persists feedback, deduplicates IDs, and enforces a shared rate limit',()=>{
+- const value=payload();expect(saveFeedback(value,1000)).toBe('saved');expect(saveFeedback(value,1000)).toBe('duplicate');
+- for(let i=1;i<100;i++)expect(saveFeedback(payload(),1000)).toBe('saved');
+- expect(saveFeedback(payload(),1000)).toBe('limited');expect(saveFeedback(payload(),1061)).toBe('saved');
+-});
+-test('rejects malformed, cross-origin, oversized and unprivileged reads',async()=>{
+- expect(validFeedback({...payload(),clientIp:'1.2.3.4'})).toBe(false);
+- expect((await POST(request('{}'))).status).toBe(400);
+- expect((await POST(request(JSON.stringify(payload()),'https://evil.test'))).status).toBe(403);
+- expect((await POST(request('x'.repeat(2049)))).status).toBe(413);
+- expect((await GET(new NextRequest('https://example.test/api/error-feedback'))).status).toBe(403);
+-});
+-test('acknowledges a saved vote only after server-side persistence',async()=>{
+- const value=payload();expect((await POST(request(JSON.stringify(value)))).status).toBe(200);expect(saveFeedback(value)).toBe('duplicate');
+-});
+diff --git a/tests/runtime/status-pages.test.ts b/tests/runtime/status-pages.test.ts
+index 265c09fde6ac1df05041b372575ebbedc0436da9..7aff9e2271bc6bca91c564eb7a3511a64a6604fd 100644
+--- a/tests/runtime/status-pages.test.ts
++++ b/tests/runtime/status-pages.test.ts
+@@ -24,3 +24,12 @@ test('only generated Caddy pages use escaped templates, preserving status',()=>{
+  expect(JSON.stringify(route)).toContain('http.request.uuid');expect(JSON.stringify(route)).toContain('| html');expect(defaultErrorRoutes().length).toBeGreaterThan(15);
+  expect(upstreamErrorResponses()[0].match).toEqual({status_code:[4,5],headers:{'Content-Type':['text/html*']}});
+ });
++test('error, maintenance and missing pages only offer local diagnostic actions', () => {
++  for (const kind of ['error', 'maintenance', 'notFound'] as const) {
++    const page = statusHtml(kind);
++    const buttons = [...page.matchAll(/<button\b[^>]*>([^<]*)<\/button>/g)].map(match => match[1]);
++    expect(buttons).toEqual(['Retry', 'Copy diagnostics']);
++    expect(page.includes('Was this page helpful?')).toBe(false);
++  }
++  expect(responseHeaders()['Content-Security-Policy']).toContain("connect-src 'none'");
++});
+diff --git a/tests/unit/permission-call-sites.test.ts b/tests/unit/permission-call-sites.test.ts
+index a24e031aead5abb2d86259b66b702044511a7fb4..2a0b0d15d5a9e5ff6b313fa613f02168da9671d2 100644
+--- a/tests/unit/permission-call-sites.test.ts
++++ b/tests/unit/permission-call-sites.test.ts
+@@ -75,8 +75,6 @@ describe('permission call sites', () => {
+     // list, whose providers each check the caller's permissions
+     // (src/lib/attention/registry.ts).
+     const unguarded = new Set([
+-      // Public error reports enforce their own origin, payload and rate limits.
+-      'app/api/error-feedback/route.ts',
+       'app/api/branding/[asset]/route.ts',
+       'app/api/v1/access-review-assignments/[id]/route.ts',
+       'app/api/v1/access-review-assignments/confirm/route.ts',

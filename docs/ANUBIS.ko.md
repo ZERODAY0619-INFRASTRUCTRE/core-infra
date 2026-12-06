@@ -49,6 +49,11 @@ CPM은 실행기가 새 설정으로 정상 기동했다고 확인한 후에만 
 
 ## 배포
 
+공개 챌린지와 접근 거부 화면은 [Acrylic 스타일시트](../deployment/brotli/anubis/theme.css)를 사용한다.
+이미지 빌드는 Anubis 1.28.2 릴리스의 Xess에 이 CSS를 추가한다. 스크립트와 WebAssembly 파일은
+고정된 공식 이미지에서 가져온다. 테마를 바꾸면 스타일시트 주소의 해시가 바뀐다.
+브라우저의 고대비·투명도 줄이기 설정과 인쇄 모드에서는 불투명한 패널을 표시한다.
+
 ```sh
 python3 scripts/app-source.py prepare
 ./scripts/build.sh
@@ -88,8 +93,7 @@ User-Agent 검증과 authentik 인증은 유지한다. 유효한 쿠키가 탈�
 사용하는 다른 IP에서도 재사용될 수 있다. User-Agent는 인증 자격 증명이 아니다.
 추가 허용 호스트 외의 IP 제한과 SSO의 비인증 요청에 대한 챌린지는 유지한다.
 
-PCPM 웹 이미지 기본값은 `cpm-web:grafana-proxy-20260922`이다. 이후 이미지 교체 시
-`PCPM_WEB_IMAGE`를 지정한다. ICPM과 feedback 서비스의 이미지는 이 설정의 영향을 받지 않는다.
+ICPM과 PCPM은 루트 `.env`의 `CPM_WEB_IMAGE`로 지정한 웹 이미지를 함께 사용한다.
 
 `deployment/anubis/test-relay.ts`는 Bun, Caddy 2.11.4, Anubis 1.27.0을 사용한 격리 검사다.
 IP 변경, WebSocket 메시지, POST 본문 보존, 잘못된 쿠키, 다른 호스트의 IP 제한을 검증한다.
