@@ -17,8 +17,8 @@ services:
     pull_policy: never
   bridge:
     security_opt: [no-new-privileges:true]
-    container_name: ${COMPOSE_PROJECT_NAME}-bridge-0.7.7-go-hardened-r2
-    image: localhost/tomori/mautrix-discord:0.7.7-go-hardened-r2
+    container_name: ${COMPOSE_PROJECT_NAME}-bridge-0.7.7-go-hardened-r3
+    image: localhost/tomori/mautrix-discord:0.7.7-go-hardened-r3
     pull_policy: never
   postgres:
     security_opt: [no-new-privileges:true]
