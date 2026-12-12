@@ -24,6 +24,10 @@ __pycache__/
 *.tar.gz
 /deployment/generated/
 
+# Local release plans and Docker CLI settings can contain private identifiers.
+container-release*.json
+.docker/
+
 # Reproducible upstream source; only patches are published
 /apps/
 

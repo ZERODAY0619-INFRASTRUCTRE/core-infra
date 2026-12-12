@@ -47,6 +47,10 @@ cp -n .env.example .env
 빌드와 CI도 이 도구로 같은 태그를 사용한다. 원본 소스 식별자는 패치 명세와 이미지의 OCI revision 레이블에서 확인한다.
 다이제스트로 고정한 외부 이미지는 원래 참조를 유지한다.
 
+실행 중인 컨테이너의 이름만 바꿀 때는 [기존 이미지 유지 절차](docs/MIGRATION.ko.md#실행-중인-이미지-유지)를 따른다.
+`scripts/release_names.py`는 검토한 이미지 ID에 로컬 태그를 붙이고 `docker ps`의 기본 표시를 맞춘다.
+DNS에서 쓰는 이름은 표시 이름 옆에 괄호로 병기할 수 있다.
+
 기존 배포에서는 [이전 절차](docs/MIGRATION.ko.md#이미지와-컨테이너-이름-변경)를 먼저 확인한다.
 [Keycloak 이름 설정](deployment/keycloak/compose.names.yaml)은 별도 SSO 프로젝트의
 비공개 서비스 정의 위에 적용하는 파일이다. 사용자 DB, 인증서, 정책과 접속 주소는 포함하지 않는다.

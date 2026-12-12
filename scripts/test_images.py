@@ -57,9 +57,17 @@ class ReleaseNames(unittest.TestCase):
         for role in ("front", "keycloak-tls", "postgres"):
             self.assertEqual(model["services"][role]["image"], base["services"][role]["image"])
         self.assertEqual(model["services"]["keycloak"]["container_name"], "sso-keycloak-26.8.2-jdk25-uds")
+        for role in ("front", "keycloak-tls"):
+            self.assertTrue(model["services"][role]["container_name"].endswith("-2.11.9-tls"))
+        for role in ("front-guard", "keycloak-guard", "postgres-guard"):
+            service = model["services"][role]
+            self.assertTrue(service["container_name"].endswith("-" + service["image"].rsplit(":", 1)[1]))
         for path in (ROOT / "deployment/vps").glob("*/compose.images.yml"):
             with self.subTest(stack=path.parent.name):
                 services = render(path.parent.name, path)["services"]
+                if path.parent.name == "grafana":
+                    self.assertEqual(services["telemetry-gateway"]["container_name"],
+                                     "grafana-telemetry-gateway-1.31.10-proxy")
                 names = {svc["container_name"] for svc in services.values()}
                 self.assertEqual(len(names), len(services))
                 for name in names:

@@ -34,6 +34,7 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_site_config.py'
           python3 -m unittest discover -s scripts -p 'test_app_source.py'
           python3 -m unittest discover -s scripts -p 'test_images.py'
+          python3 -m unittest discover -s scripts -p 'test_release_names.py'
       - name: Scan publishable files and Git history for credentials
         run: python3 scripts/scan-publish.py
 
@@ -95,6 +96,7 @@ jobs:
             netguard)
               docker run --rm --network none --entrypoint python3 "$image" --version
               docker run --rm --network none --entrypoint nft "$image" --version
+              RELEASE_TEST_IMAGE="$image" python3 -m unittest discover -s scripts -p 'test_release_names.py'
               ;;
             web)
               docker run --rm --network none --entrypoint bun "$image" --version

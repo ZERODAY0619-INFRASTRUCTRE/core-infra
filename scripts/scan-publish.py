@@ -4,6 +4,7 @@ This is a focused known-value/token check, not a guarantee that all secrets are 
 """
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -39,6 +40,19 @@ def env_values(path):
                 result[key.strip()] = value.strip().strip('\"\'')
     return result
 
+def runtime_settings(data):
+    """Detect private plans and Docker client files even under a different filename."""
+    if not any(field in data for field in (b'"image_id"', b'"psFormat"', b'"auths"')):
+        return False
+    try:
+        value = json.loads(data)
+    except (ValueError, RecursionError):
+        return False
+    if isinstance(value, list):
+        return any(isinstance(row, dict) and {"id", "image_id", "name", "tag"} <= row.keys()
+                   for row in value)
+    return isinstance(value, dict) and ("psFormat" in value or isinstance(value.get("auths"), dict))
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--private-env', action='append', type=Path, default=[])
@@ -55,7 +69,7 @@ def main():
         nonlocal checked
         checked += 1
         oid = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
-        if any(v in data for v in needles) or any(p.search(data) for i, p in enumerate(PATTERNS) if i != 0 or oid not in PUBLIC_TEST_KEY_BLOBS):
+        if runtime_settings(data) or any(v in data for v in needles) or any(p.search(data) for i, p in enumerate(PATTERNS) if i != 0 or oid not in PUBLIC_TEST_KEY_BLOBS):
             issues.add(location)
     repos = [ROOT, ROOT / 'apps/caddy-proxy-manager']
     for repo in repos:

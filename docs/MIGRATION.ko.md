@@ -54,6 +54,58 @@ Compose의 `environment`는 `.env`의 접두사 변수를 각 서비스가 기�
    비공개 기본 파일과 병합한 결과에서 실제 이미지 버전, 기존 네트워크, DB 경로를 확인한다.
    새 프로젝트로 이전할 때는 먼저 격리된 복구 시험을 마친 뒤 한쪽 DB에서만 쓰기를 허용한다.
 
+### 실행 중인 이미지 유지
+
+이미지와 볼륨은 그대로 두고 이름만 정리하는 절차다. 먼저 기존 이름을 참조하는 감시 프로그램,
+부팅 설정, DNS, `network_mode: container:...`와 복구 절차를 확인한다. 이름이 바뀌면
+컨테이너를 제거하는 감시 프로그램은 기존 ID를 인계하도록 먼저 수정한다.
+격리 환경에서 연결 유지와 원복을 확인한 뒤 실제 배포에 적용한다.
+
+저장소 밖에 권한이 `0600`인 JSON 배열 파일을 만든다. 아래 예시의 자리에는
+`docker inspect --format '{{.Id}} {{.Image}}'`로 확인한 전체 ID를 입력한다.
+버전과 플래버는 빌드 명세나 실행 파일을 대조해 정한다.
+
+```json
+[
+  {
+    "id": "<full container ID>",
+    "image_id": "sha256:<full image ID>",
+    "name": "demo-cache-8.12.0-alpine",
+    "tag": "localhost/tomori/redis:8.12.0-alpine",
+    "keep_name": true
+  }
+]
+```
+
+다른 서비스가 기존 이름을 DNS 주소로 쓰면 `keep_name`을 켠다.
+이 경우 기본 `docker ps`에는 `demo-cache-8.12.0-alpine (기존이름)`이 표시된다.
+실제 이름을 바꿀 항목은 `keep_name`을 `false`로 설정한다. 같은 이미지를 쓰는 컨테이너도
+각각 등록한다. 도구는 대상 이름과 이미지 식별자가 모두 일치할 때만 태그를 표시한다.
+
+```sh
+plan="$HOME/.config/container-release.json"
+python3 scripts/release_names.py "$plan"
+python3 scripts/release_names.py "$plan" --compose demo
+python3 scripts/release_names.py "$plan" --apply
+docker ps
+docker ps --no-trunc --format '{{.Names}} {{.Image}}'
+```
+
+기본 실행은 계획만 검사한다. `--compose`는 해당 프로젝트의 서비스별 `container_name`만 출력한다.
+결과를 저장소 밖에 보관하고 기존 Compose 파일 뒤에 병합해 `config`로 검증한다.
+기동 시 기존 컨테이너를 재사용할 때는 `up --no-recreate --no-build --pull never`를 쓴다.
+새 이미지 배포에는 별도 교체 절차가 필요하다.
+
+`--apply`는 기존 이미지 ID에 로컬 태그를 붙이고 지정한 컨테이너에만 `docker rename`을 실행한다.
+태그 충돌이나 DNS 이름 유실 위험이 있으면 중단한다. PID, 시작 시각, 마운트와 네트워크 연결을 대조한 뒤
+현재 Docker CLI 사용자의 `config.json`에 [`psFormat`](https://docs.docker.com/reference/cli/docker/#customize-the-default-output-format-for-commands)을 저장한다.
+다른 사용자나 명시적인 `--format` 출력에는 적용되지 않는다. 기존 사용자 지정 형식은 자동으로 덮어쓰지 않는다.
+
+적용 전에 CLI 설정과 기존 이름을 비공개로 백업한다. 검사에 실패하면 변경한 이름을 역순으로 복원하며
+추가한 로컬 태그는 남긴다. 적용 후에는 실제 서비스와 DNS를 다시 확인한다.
+기존 이름으로 돌아가려면 같은 컨테이너 ID를 사용해 역순으로 이름을 복구하고 이전 CLI 설정과 기동 파일을 복원한다.
+계획, 생성한 설정, 검사 결과와 백업은 커밋하지 않는다.
+
 ## 전환 시점
 
 - 위에서 확인한 이미지 태그와 실제 실행할 이미지 ID를 대조한다.

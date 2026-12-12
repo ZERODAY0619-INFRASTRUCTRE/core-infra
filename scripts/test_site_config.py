@@ -95,11 +95,14 @@ class SingleEnvTests(unittest.TestCase):
                         self.assertEqual(env[key], value)
                     else:
                         self.assertNotIn(value, env.values())
-            for var, key, target in [('TS_AUTHKEY', 'TS_AUTHKEY', 'tailscale'), ('ANUBIS_PRIVATE_KEY_HEX', 'ED25519_PRIVATE_KEY_HEX', 'pcpm-anubis')]:
-                if name == target:
-                    self.assertEqual(env[key], pairs[var])
-                else:
-                    self.assertNotIn(pairs[var], env.values())
+            if name == 'tailscale':
+                self.assertEqual(env['TS_AUTHKEY'], pairs['TS_AUTHKEY'])
+            else:
+                self.assertNotIn(pairs['TS_AUTHKEY'], env.values())
+            if name == 'pcpm-anubis':
+                self.assertEqual(env['ED25519_PRIVATE_KEY_HEX'], pairs['ANUBIS_PRIVATE_KEY_HEX'])
+            else:
+                self.assertNotIn(pairs['ANUBIS_PRIVATE_KEY_HEX'], env.values())
 
 class PublishScanTests(unittest.TestCase):
     def test_removed_secret_remains_detected_in_history(self):
