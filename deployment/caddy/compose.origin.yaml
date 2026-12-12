@@ -1,0 +1,32 @@
+name: monitorss-prod
+services:
+  gateway:
+    container_name: ${COMPOSE_PROJECT_NAME}-gateway-2.11.9-tls
+    network_mode: host
+    image: caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+    user: "101:${ORIGIN_GID:?required}"
+    entrypoint: [caddy, run, --adapter, caddyfile, --config]
+    command: [/etc/caddy/monitorss/origin.Caddyfile]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /config, /data]
+    mem_limit: 96m
+    pids_limit: 64
+    logging:
+      driver: local
+      options: {max-size: 4m, max-file: "2"}
+    volumes:
+      - ./monitorss:/etc/caddy/monitorss:ro
+      - ${ORIGIN_TLS_DIR:?required}:/tls:ro
+      - ${ORIGIN_EGRESS_DIR:?required}:/egress:ro
+    environment:
+      FEED_HOST: ${FEED_HOST:?required}
+      NATIVE_SOCKET: ${NATIVE_SOCKET:?required}
+      ORIGIN_ALLOWED_PEER: ${ORIGIN_ALLOWED_PEER:?required}
+      ORIGIN_BIND: ${ORIGIN_BIND:?required}
+      ORIGIN_CERT: ${ORIGIN_CERT:?required}
+      ORIGIN_CLIENT_CA: ${ORIGIN_CLIENT_CA:?required}
+      ORIGIN_KEY: ${ORIGIN_KEY:?required}
+      ORIGIN_PORT: ${ORIGIN_PORT:?required}
+      OWNER_SOCKET: ${OWNER_SOCKET:?required}

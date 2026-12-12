@@ -1,0 +1,4 @@
+local all postgres peer
+hostnossl all all all reject
+hostssl keycloak keycloak ${SSO_DB_CLIENT_ADDRESS}/32 scram-sha-256
+host all all all reject

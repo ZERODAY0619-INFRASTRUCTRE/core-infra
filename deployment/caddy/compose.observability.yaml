@@ -1,0 +1,47 @@
+name: grafana
+x-proxy: &proxy
+  image: caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+  user: "101:101"
+  entrypoint: [caddy, run, --adapter, caddyfile, --config]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp, /config, /data]
+  mem_limit: 96m
+  pids_limit: 64
+  logging:
+    driver: local
+    options: {max-size: 4m, max-file: "2"}
+  restart: on-failure
+services:
+  source-caddy:
+    <<: *proxy
+    container_name: ${COMPOSE_PROJECT_NAME}-source-caddy-2.11.9-tls
+    command: [/etc/caddy/observability/source.Caddyfile]
+    volumes:
+      - ./observability:/etc/caddy/observability:ro
+      - ${STATIC_ROOT:?required}:/srv/site:ro
+    ports: ["${SOURCE_BIND:?required}:${SOURCE_PORT:?required}:80"]
+    networks: [site, metrics]
+    environment:
+      CURRENT_DASHBOARD: ${CURRENT_DASHBOARD:?required}
+      DASHBOARD_HOST: ${DASHBOARD_HOST:?required}
+      PREVIOUS_DASHBOARD: ${PREVIOUS_DASHBOARD:?required}
+  telemetry-gateway:
+    <<: *proxy
+    container_name: ${COMPOSE_PROJECT_NAME}-telemetry-gateway-2.11.9-tls
+    command: [/etc/caddy/observability/telemetry.Caddyfile]
+    volumes:
+      - ./observability:/etc/caddy/observability:ro
+    ports: ["${TELEMETRY_BIND:?required}:${TELEMETRY_PORT:?required}:8080"]
+    networks: [metrics]
+    environment:
+      COLLECTOR_HEALTH: ${COLLECTOR_HEALTH:?required}
+      COLLECTOR_HTTP: ${COLLECTOR_HTTP:?required}
+networks:
+  site:
+    external: true
+    name: ${SITE_NETWORK:?required}
+  metrics:
+    external: true
+    name: ${METRICS_NETWORK:?required}

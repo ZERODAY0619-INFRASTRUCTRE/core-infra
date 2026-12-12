@@ -15,23 +15,20 @@ Reference: https://cdn.kernel.org/doc/html/latest/process/submitting-patches.htm
 - Keep binary font changes and license files intact. `git am --keep-cr` preserves
   the upstream license files' CRLF bytes.
 
-Current series:
+Applied patches, in order:
 
-1. OAuth role synchronization
-2. Access-list account boundary
-3. Proxy authentication validation and transport helpers
-4. L4 port override filtering
-5. Tailnet-aware analytics
-6. Shared branding primitives and bundled fonts
-7. Status responses, local diagnostics and maintenance
-8. Management screen presentation
-9. Shared image builds and custom CI
-10. Anubis global/per-host policy, validated runtime settings and rollback
-11. Anubis console toggles and challenge settings
-12. Non-root Anubis runtime supervisor with health acknowledgements
-13. Anubis controls aligned with shared settings forms
+1. Preserve the deployment customizations on Ingressi 2.12.0
+2. Adapt the management workspace to its available space
+3. Apply Fluent materials to navigation and floating controls
+4. Apply acrylic to error and maintenance pages
+5. Refine mobile error acrylic
+6. Remove error page feedback
+7. Apply acrylic to the Anubis protection panel
+8. Verify ES512 tokens for the configured OIDC provider
+9. Prefer the configured OIDC provider on the login page
 
-Author: zeroday0619 <escha@zeroday0619.dev>
+Each patch records its own author. The series maintainer is recorded in
+`upstream.json`.
 
 `Signed-off-by` is a personal Developer Certificate of Origin attestation.
 The conversion does not fabricate DCO, Reviewed-by or Tested-by trailers.

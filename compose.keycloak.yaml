@@ -1,0 +1,5 @@
+# Keycloak can start the public manager while the Authentik outpost is offline.
+services:
+  pcpm-web:
+    depends_on:
+      pcpm-authentik-relay: !reset null

@@ -1,0 +1,46 @@
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://${SSO_HOST}:8443 {
+	tls /run/idp/leaf.crt /run/idp/leaf.key {
+		protocols tls1.3
+		curves x25519mlkem768 secp521r1
+	}
+	@public {
+		header X-SSO-Transport ${SSO_TRANSPORT}
+		path /admin/master/console* /admin/realms /admin/realms/* /admin/serverinfo /realms/master/.well-known/openid-configuration /realms/master/account /realms/master/account/* /realms/master/login-actions/* /realms/master/protocol/openid-connect/*
+		path /realms/edge/.well-known/openid-configuration
+		path /realms/edge/protocol/openid-connect/auth /realms/edge/protocol/openid-connect/token
+		path /realms/edge/protocol/openid-connect/certs /realms/edge/protocol/openid-connect/userinfo
+		path /realms/edge/protocol/openid-connect/logout /realms/edge/protocol/openid-connect/logout/*
+		path /realms/edge/protocol/openid-connect/revoke /realms/edge/login-actions/* /resources/*
+		path /realms/edge/protocol/openid-connect/login-status-iframe.html*
+		path /realms/edge/protocol/openid-connect/3p-cookies/*
+	}
+	handle @public {
+		@language_bundle path /resources/master/admin/* /resources/edge/admin/* /resources/master/account/*
+		encode @language_bundle gzip
+		header -X-SSO-Transport
+		reverse_proxy https://${SSO_SERVER_NAME}:8443 {
+			header_up -X-SSO-Transport
+			header_up Host ${SSO_HOST}
+			header_up X-Forwarded-Host ${SSO_HOST}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Port 443
+			transport http {
+				tls_server_name ${SSO_SERVER_NAME}
+				tls_trust_pool file /run/idp/upstream-ca.crt
+				tls_curves x25519mlkem768 secp521r1
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

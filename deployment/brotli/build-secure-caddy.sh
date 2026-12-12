@@ -6,15 +6,20 @@ source_directory="$root_directory/apps/caddy-proxy-manager"
 security_source_directory="$script_directory/caddy-go-security"
 python3 "$root_directory/scripts/app-source.py" check
 revision=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["patched_tree"][:12])' "$root_directory/patches/caddy-proxy-manager/upstream.json")
-if [ "$revision" != "82a1d083c1ee" ]; then
-  echo "Review the Caddy security overrides against the new source revision before building." >&2
+caddy_tree=$(git -C "$source_directory" rev-parse 'HEAD:docker/caddy')
+if [ "$caddy_tree" != "e63cb42e0ac864c8ebb9a79dc8df4e7ebb8a5332" ]; then
+  echo "Review the Caddy security overrides against the changed docker/caddy source before building." >&2
   exit 1
 fi
-image="${1:-cpm-caddy:$revision}"
-temporary_source_directory=$(mktemp -d)
-trap 'rm -rf -- "$temporary_source_directory"' 0
+image="${1:-$(python3 "$root_directory/scripts/images.py" caddy)}"
+temporary_directory=$(mktemp -d)
+trap 'rm -rf -- "$temporary_directory"' 0
 trap 'exit 1' 1 2 3 15
-cp -a "$source_directory/." "$temporary_source_directory/"
+# Use only the reviewed Caddy subtree as the Docker build context.
+temporary_source_directory="$temporary_directory/context"
+mkdir "$temporary_source_directory"
+git -C "$source_directory" archive --prefix=docker/caddy/ -o "$temporary_directory/source.tar" "$caddy_tree"
+tar -xf "$temporary_directory/source.tar" -C "$temporary_source_directory"
 for file in Dockerfile build.sh go.mod go.sum; do
   cp "$security_source_directory/$file" "$temporary_source_directory/docker/caddy/$file"
 done

@@ -1,0 +1,65 @@
+(issuer) {
+	reverse_proxy unix/{$ISSUER_SOCKET} {
+		header_up -*
+		header_up Host {$ISSUER_HOST}
+		{block}
+		header_down -Set-Cookie
+		transport http {
+			tls
+			tls_server_name {$ISSUER_HOST}
+			tls_curves x25519mlkem768 secp521r1
+			dial_timeout 5s
+			response_header_timeout 12s
+			versions 1.1
+		}
+	}
+}
+
+https://:{$BACKCHANNEL_PORT} {
+	bind {$BACKCHANNEL_BIND}
+	tls {$BACKCHANNEL_CERT} {$BACKCHANNEL_KEY} {
+		protocols tls1.3
+		curves x25519mlkem768 secp521r1
+	}
+
+	@wrongHost not host {$BACKCHANNEL_HOST}
+	@query expression {http.request.uri.query} != ""
+	@notPost not method POST
+	@notGet not method GET
+	@notForm not header_regexp Content-Type "(?i)^application/x-www-form-urlencoded(;|$)"
+	route {
+		respond @wrongHost 404
+		respond @query 400
+		request_body {
+			max_size 16KiB
+		}
+		handle /realms/{$ISSUER_REALM}/protocol/openid-connect/token {
+			route {
+				respond @notPost 405
+				respond @notForm 415
+				import issuer {
+					header_up Authorization {http.request.header.Authorization}
+					header_up Content-Type {http.request.header.Content-Type}
+				}
+			}
+		}
+		handle /realms/{$ISSUER_REALM}/protocol/openid-connect/userinfo {
+			route {
+				respond @notGet 405
+				import issuer {
+					method GET
+					header_up Authorization {http.request.header.Authorization}
+				}
+			}
+		}
+		handle /realms/{$ISSUER_REALM}/protocol/openid-connect/certs {
+			route {
+				respond @notGet 405
+				import issuer {
+					method GET
+				}
+			}
+		}
+		respond 404
+	}
+}

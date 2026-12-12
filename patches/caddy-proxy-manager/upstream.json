@@ -8,34 +8,42 @@
   "patches": [
     {
       "file": "0001-infra-preserve-TOMORI-deployment-behavior-on-Ingressi-2.12.0.patch",
-      "sha256": "06b2a73d4ca23f4dbd8697566022a8f7c1916315adce264f62be85e6fc1a4972"
+      "sha256": "c31bc41aa9a314bf388419f9f4703da917a60b92660bd8671e1e1d9b4b561ee3"
     },
     {
       "file": "0002-ui-adapt-the-management-workspace-to-its-available-space.patch",
-      "sha256": "63f9716a09985c9068a7c98044e52f113aed537813be8988b21ff94c33441e20"
+      "sha256": "4a4c63f22bc73ad979f4ebd8f97c46931c63b991566ec70b35967bd9caed9ec8"
     },
     {
       "file": "0003-ui-apply-Fluent-materials-to-navigation-and-floating-controls.patch",
-      "sha256": "655013a5c8e3af81aed2e6e30ea38d7b2bd907a695304c330b8490fe0f30539e"
+      "sha256": "2b98018068228cbd961c50ddcebb9570469d25f97c241e1393d461d4c181ff13"
     },
     {
       "file": "0004-ui-apply-acrylic-to-error-and-maintenance-pages.patch",
-      "sha256": "9543af30c562a52d3d12394d5f20d05a26978aba4791459f93dea29a5b67226d"
+      "sha256": "732343f6d6530c415e78a4fb85bfd61aeecc677e4a54304490c5765725616656"
     },
     {
       "file": "0005-ui-refine-mobile-error-acrylic.patch",
-      "sha256": "edde3929b9e365a4c0c83e423763b482c18cdbd5267b6170ece1c5537889a374"
+      "sha256": "9b6e6c003b531e95f01a57f0a3286929789baf12bd2b501deb46007403861d5a"
     },
     {
       "file": "0006-ui-remove-error-page-feedback.patch",
-      "sha256": "8565712c75b710afc8d83a078f71c6a8ecc46938fd6cce14846a0f6e6e838d47"
+      "sha256": "500ced9915df608f43754602e4292b451ae50d2d2b1159e40a944ebb12b73563"
     },
     {
       "file": "0007-ui-apply-acrylic-to-the-Anubis-protection-panel.patch",
-      "sha256": "aff5f0701332672f5bad23b3db4c47293302022db84cf1013a63f80d91c0dfcd"
+      "sha256": "6bf43645a7eaf4f8f359c83b7838760851550731a9f04b2ba1e075959b645372"
+    },
+    {
+      "file": "0008-auth-verify-ES512-tokens-for-the-configured-OIDC-provider.patch",
+      "sha256": "444febb52c0f128b21f0db31ca3ca85f91ae2e3f786cf511c29d0ce4a83abcf1"
+    },
+    {
+      "file": "0009-ui-prefer-the-configured-OIDC-provider-on-the-login-page.patch",
+      "sha256": "32d88bf0d127932908d5ca3dae7945479c45929d4c0367eb8ee9c436ba1add40"
     }
   ],
   "cover_letter": "0000-cover-letter.patch",
-  "cover_letter_sha256": "49f4f761a42697c70acc8ca47a3bd3ec25a2196f360918ca9a1365ab214e9cca",
-  "patched_tree": "82a1d083c1ee4be86b62dd0fe0dc7ffe705b92d4"
+  "cover_letter_sha256": "34315c16568a49557a825f8d21a6ef2a4aa9629d9326c1e88080a4cae8c0f5d3",
+  "patched_tree": "0eec7a084bca23ce1d928acb4e4aac052d3f3482"
 }

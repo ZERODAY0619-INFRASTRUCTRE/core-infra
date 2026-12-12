@@ -1,0 +1,11 @@
+[Unit]
+Description=Private TLS passthrough for the SSO mail service
+[Socket]
+ListenStream=/run/sso-mail-egress/cloudflare.sock
+SocketUser=root
+SocketGroup=41981
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+[Install]
+WantedBy=sockets.target

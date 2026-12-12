@@ -1,0 +1,39 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	@publish path /v1/traces /v1/metrics /v1/logs
+	@notPost not method POST
+	route {
+		request_body {
+			max_size 4MiB
+		}
+		handle /.well-known/grafana-telemetry {
+			header Content-Type application/json
+			respond "{\"service\":\"grafana-telemetry\",\"version\":1,\"transport\":\"otlp-http\"}"
+		}
+		handle /ready {
+			rewrite * /
+			reverse_proxy {$COLLECTOR_HEALTH} {
+				transport http {
+					dial_timeout 3s
+				}
+			}
+		}
+		handle @publish {
+			route {
+				respond @notPost 403
+				reverse_proxy {$COLLECTOR_HTTP} {
+					transport http {
+						dial_timeout 3s
+						response_header_timeout 30s
+					}
+				}
+			}
+		}
+		respond 404
+	}
+}

@@ -8,6 +8,6 @@ RUN go get golang.org/x/net@v0.62.0 \
         -ldflags '-s -w -X main.version=8.0.0-security-20261119' \
         -o /geoipupdate ./cmd/geoipupdate
 
-FROM cpm-geoipupdate:8.0.0-security-20261024
+FROM localhost/tomori/geoipupdate:8.0.0-alpine-base
 RUN apk upgrade --no-cache
 COPY --from=builder /geoipupdate /usr/bin/geoipupdate

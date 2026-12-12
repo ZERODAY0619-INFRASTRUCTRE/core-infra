@@ -1,8 +1,14 @@
 # ICPM / PCPM Infrastructure
 
-이 저장소 하나에 배포 설정과 Caddy Proxy Manager 커스텀 패치를 관리한다.
+공개 배포 설정과 Caddy Proxy Manager 패치, Keycloak, 메일 중계기, 서비스별 Caddy 설정을 관리한다.
 앱 원본은 공개 저장소의 **Ingressi v2.12.0 커밋**에 고정하고, 빌드 전에 패치를 적용한다.
-별도 앱 fork나 submodule은 필요 없다. 실제 환경설정은 루트 `.env` 하나다.
+CPM은 루트 `.env`를 읽는다. 다른 서비스의 설정과 키는 저장소 밖에 둔다.
+새 서비스, 도구와 자동화 스크립트는 Rust로 작성하고 도메인별로 나눈다.
+
+- [개발 원칙과 도메인 구조](docs/DEVELOPMENT.ko.md)
+- [구성 요소, Caddy 전환과 복귀](docs/COMPONENTS.ko.md)
+- [소스와 컨테이너 SBOM 생성](tools/sbom/README.md)
+- [Keycloak과 메일 중계기](deployment/keycloak/README.md)
 
 ```sh
 git clone git@github.com:ZERODAY0619-INFRASTRUCTRE/core-infra.git
@@ -19,11 +25,11 @@ cp -n .env.example .env
 - `patches/caddy-proxy-manager/000N-*.patch`: 기능별 커스텀 변경 (메일 형식)
 - `patches/caddy-proxy-manager/series`: 적용 순서; `0000-cover-letter.patch`는 전체 설명
 - `apps/caddy-proxy-manager/`: 자동 준비된 앱 소스, Git 제외
-- `.env.example`: 모든 서비스 환경설정 예제
+- `.env.example`: CPM 환경설정 예제
 - `config/templates/`: 환경값으로 생성할 방화벽·Caddy·Anubis 정책
 - `deployment/`, `scripts/`: 배포 및 검증 도구
 
-두 인스턴스는 같은 앱 소스와 이미지를 사용한다. 기본 프로젝트 이름은 `cpm-preview`이며,
+두 인스턴스는 같은 앱 소스와 이미지를 사용한다. 새 설치의 기본 프로젝트 이름은 `core-infra`다.
 운영 전환 전 [이전 안내](docs/MIGRATION.ko.md)를 따른다. 같은 호스트에서 고정 네트워크와
 공개 포트가 겹치는 구성을 병렬 실행하지 않는다.
 
@@ -32,7 +38,30 @@ cp -n .env.example .env
 실제 `.env`, DB, 키, 로그, 생성 소스와 백업은 업로드하지 않는다.
 기존 운영 디렉터리와 과거 앱 저장소는 이전·복구용으로 보존하며 새 업로드 대상은 이 저장소다.
 
-## 2026-10 보안 이미지
+## 이미지와 컨테이너 이름
+
+직접 빌드하는 이미지는 `localhost/tomori/<구성 요소>:<버전>-<플래버>[-r번호]`, 컨테이너는 `<프로젝트>-<역할>-<버전>-<플래버>[-r번호]` 형식으로 표기한다.
+플래버는 이미지의 용도나 런타임을 나타낸다. 같은 버전에서 패치만 바뀌면 마지막 빌드 번호를 올린다.
+
+| 구성 요소 | 로컬 이미지 | 컨테이너 예시 |
+| --- | --- | --- |
+| 관리 웹 | `localhost/tomori/ingressi:2.12.0-oidc-r1` | `cpm-icpm-web-2.12.0-oidc-r1` |
+| Caddy | `localhost/tomori/caddy:2.11.9-coraza-r1` | `cpm-pcpm-caddy-2.11.9-coraza-r1` |
+| Keycloak | `localhost/tomori/keycloak:26.8.2-jdk25-uds` | `sso-keycloak-26.8.2-jdk25-uds` |
+
+`python3 scripts/images.py web`는 공개 Compose 기본값에서 웹 이미지 이름을 읽는다.
+빌드와 CI도 이 도구로 같은 태그를 사용한다. 원본 소스 식별자는 패치 명세와 이미지의 OCI revision 레이블에서 확인한다.
+다이제스트로 고정한 외부 이미지는 원래 참조를 유지한다.
+
+실행 중인 컨테이너의 이름만 바꿀 때는 [기존 이미지 유지 절차](docs/MIGRATION.ko.md#실행-중인-이미지-유지)를 따른다.
+`scripts/release_names.py`는 검토한 이미지 ID에 로컬 태그를 붙이고 `docker ps`의 기본 표시를 맞춘다.
+DNS에서 쓰는 이름은 표시 이름 옆에 괄호로 병기할 수 있다.
+
+기존 배포에서는 [이전 절차](docs/MIGRATION.ko.md#이미지와-컨테이너-이름-변경)를 먼저 확인한다.
+[Keycloak 이름 설정](deployment/keycloak/compose.names.yaml)은 별도 SSO 프로젝트의
+비공개 서비스 정의 위에 적용하는 파일이다. 사용자 DB, 인증서, 정책과 접속 주소는 포함하지 않는다.
+
+## 보안 이미지
 
 `scripts/build.sh`는 보안 의존성 갱신이 포함된 앱 패치 시리즈를 검증한 뒤
 웹 이미지를 빌드한다. 별도 보안 패치를 다시 적용하지 않는다. Bun 1.4.4와 갱신된 잠금 파일을 사용한다.
@@ -44,7 +73,41 @@ GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpin
 검사한 뒤 Bun만 교체하는 긴급 복구용 빌드다. 새 앱 빌드에는 `scripts/build.sh`를 사용한다.
 
 Compose의 웹 서비스에는 자동 빌드 설정이 없다. 배포 전 보안 이미지를 빌드하고,
-`.env`의 이미지 태그를 확인한다. 이미지가 없으면 배포를 중단한다.
+`docker compose --env-file .env --profile "*" config --images`로 적용할 태그를 확인한다. 이미지가 없으면 배포를 중단한다.
+
+### Keycloak을 기본 로그인으로 설정하기
+
+서비스 포털과 관리 콘솔을 같은 호스트에 배치할 때는
+[Keycloak SSO Worker](workers/keycloak-sso/README.md)의 설정과 검증 절차를 참고한다.
+MonitoRSS에서 기존 Discord 계정과 피드를 유지하려면
+[MonitoRSS 로그인 Worker](workers/monitorss/README.md)와
+[로그인·피드 편집 API](deployment/vps/monitorss/keycloak/README.md)를 함께 구성한다.
+
+각 관리 앱에 등록한 OIDC 공급자의 ID를 `.env`의 `ICPM_VERIFIED_OIDC_PROVIDER_ID`와
+`PCPM_VERIFIED_OIDC_PROVIDER_ID`에 각각 지정한다. 같은 접두사의 `VERIFIED_OIDC_ISSUER`에는
+ID 토큰의 `iss`와 일치하는 HTTPS 발급자 주소를, `VERIFIED_OIDC_AUDIENCE`에는 그 앱의
+클라이언트 ID를, `VERIFIED_OIDC_JWKS_URI`에는 앱에서 접근할 수 있는 HTTPS 서명 키 주소를 넣는다.
+브라우저용 인증 URL은 발급자와 같은 origin이어야 한다. 토큰·사용자 정보 URL은 서명 키 주소와
+같은 origin이어야 한다. 네 값은 사이트의 비공개 배포 설정에 보관한다.
+
+선택한 공급자는 로그인 화면의 첫 번째 버튼이 된다. 앱은 인증 코드 교환에서 받은 ES512 ID
+토큰의 서명과 nonce를 검증하고 사용자 정보의 `sub`를 대조한다. 공급자 ID를 비워 두면
+기존 로그인 순서를 사용한다. 기존 OAuth 설정은 예비 공급자에 계속 적용된다.
+
+PCPM의 네 값이 모두 있으면 `netguard-compose@cpm.service`는 Authentik 릴레이를 먼저
+기동하고 나머지 서비스의 준비 상태를 기다린다. 릴레이 이미지가 없거나 원격 outpost가
+응답하지 않아도 PCPM은 기동한다. 다른 필수 서비스가 실패하면 기동도 실패한다.
+기동 후 릴레이를 한 번 더 시도한다. 릴레이 상태는 `docker compose -p cpm ps --all pcpm-authentik-relay`로
+확인한다. outpost가 복구되면 기존 Authentik 보호 경로가 다시 요청을 처리한다.
+PCPM 값을 비워 둔 배포에서는 기존과 같이 릴레이가 정상이어야 PCPM이 기동한다.
+
+### Authentik을 사용하지 않는 별도 배포
+
+기존 로그인과 계정 복구에 outpost가 필요한 동안은 위 구성을 유지한다.
+두 관리 앱에 Keycloak 공급자를 등록했고 기존 경로가 모두 이전된 배포에서만
+[`--keycloak-only` 절차](docs/ENV.ko.md#keycloak-단독-구성)를 사용한다.
+이 구성은 릴레이, 기존 OAuth 환경변수와 Authentik 전용 Anubis 예외를 제외한다.
+기존 계정이나 데이터베이스에 등록된 공급자를 삭제하지 않는다.
 
 ## GitHub Actions 검증
 
@@ -64,7 +127,8 @@ Push, Pull Request 및 Actions의 수동 실행에서 다음 검사를 수행한
 
 원본은 `ingres-si/ingressi`의 `5a95dc27dcf38edb1a72c222359d6581f4a3d720`에 고정한다.
 ICPM과 PCPM은 인증·Anubis 코드와 반응형 관리 화면을 공유한다.
-패치 시리즈를 적용한 앱의 Git 트리는 `82a1d083c1ee4be86b62dd0fe0dc7ffe705b92d4`다.
+패치 적용 후 검증할 Git 트리는 `upstream.json`의 `patched_tree`에 기록한다.
+Caddy 빌드는 보안 오버라이드를 검토한 `docker/caddy` 소스 트리도 별도로 대조한다. [앱 소스와 패치 해시](patches/caddy-proxy-manager/upstream.json)
 
 프록시 호스트, 인증서, WAF 목록은 콘텐츠 폭에 따라 표와 카드 사이를 전환한다.
 좁은 화면에서는 탐색과 추가 필터를 버튼으로 열 수 있다. 보고서 인쇄 미리보기에서는 넓은 표만 가로로 스크롤할 수 있다.
@@ -90,7 +154,7 @@ Caddy가 보내는 기본 오류 응답은 필요한 스타일을 HTML에 포함
 | VPS 서비스 | 배포 버전 |
 | --- | --- |
 | 인증 | Authentik 2026.11.0, PostgreSQL 18.7 |
-| 관측 | Grafana 13.3.2, Loki 3.7.11, OpenTelemetry Collector 0.166.0, NGINX 1.31.10 |
+| 관측 | Grafana 13.3.2, Loki 3.7.11, OpenTelemetry Collector 0.166.0, Caddy 2.11.9 |
 | The Lounge | 4.5.2 |
 | MonitoRSS 7.5.1 저장소와 메시지 큐 | MongoDB 9.0.8, PostgreSQL 18.7, RabbitMQ 4.4.1, Redis 8.12.0 |
 

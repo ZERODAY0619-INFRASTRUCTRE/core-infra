@@ -1,0 +1,1 @@
+history.replaceState(history.state,"",location.pathname.slice("/_sso/keycloak/app".length)+location.search+location.hash)

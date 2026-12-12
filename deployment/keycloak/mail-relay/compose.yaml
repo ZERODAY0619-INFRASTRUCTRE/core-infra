@@ -1,0 +1,54 @@
+name: sso
+services:
+  mail-relay:
+    image: localhost/tomori/mail-relay:2026.12.7-cloudflare-rust-r1
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-mail-relay-2026.12.7-cloudflare-rust-r1
+    restart: unless-stopped
+    user: "41981:41981"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    cpus: 0.35
+    pids_limit: 48
+    environment:
+      RELAY_NAME: ${RELAY_NAME:?required}
+      RELAY_SENDER: ${RELAY_SENDER:?required}
+      RELAY_ISSUER: ${RELAY_ISSUER:?required}
+      RELAY_SMTP_USERNAME: ${RELAY_SMTP_USERNAME:?required}
+      RELAY_ACCOUNT_ID: ${RELAY_ACCOUNT_ID:?required}
+      RELAY_SUBJECT_SHA256: ${RELAY_SUBJECT_SHA256:?required}
+      RELAY_RECIPIENT_SHA256: ${RELAY_RECIPIENT_SHA256:?required}
+      RELAY_PEER: ${RELAY_PEER:?required}
+      RELAY_LISTEN: ${RELAY_ADDRESS:?required}:${RELAY_PORT:?required}
+      RELAY_PASSWORD_FILE: /run/secrets/smtp_password
+      RELAY_API_TOKEN_FILE: /run/secrets/api_token
+    secrets: [smtp_password, api_token]
+    networks:
+      submission:
+        ipv4_address: ${RELAY_ADDRESS:?required}
+        aliases: ["${RELAY_NAME:?required}"]
+    volumes:
+      - ${RELAY_POLICY_DIR:?required}:/config:ro
+      - ${RELAY_STATE_DIR:?required}:/state
+      - ${RELAY_CERT_DIR:?required}:/cert:ro
+      - ${RELAY_EGRESS_DIR:?required}:/egress:ro
+      - ${RELAY_CA_BUNDLE:?required}:/etc/ssl/certs/ca-certificates.crt:ro
+    healthcheck:
+      test: [CMD, /relay, health]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: local
+      options: {max-size: 1m, max-file: "2"}
+networks:
+  submission:
+    external: true
+    name: ${RELAY_NETWORK:?use an isolated internal network}
+secrets:
+  smtp_password:
+    file: ${RELAY_PASSWORD_FILE:?required}
+  api_token:
+    file: ${RELAY_API_TOKEN_FILE:?required}

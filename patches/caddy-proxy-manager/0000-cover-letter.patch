@@ -1,12 +1,12 @@
-From 339a5f523b8a81989c05447e6e1bd95a3d6f1419 Mon Sep 17 00:00:00 2001
-From: zeroday0619 <escha@zeroday0619.dev>
-Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 0/7] cpm: update deployment customizations
+From 95a202c09edc7b5d78cbec28a0df5290abc8aa46 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Sat, 12 Dec 2026 05:07:34 +0900
+Subject: [PATCH 0/9] cpm: preserve deployment settings and verified OIDC login
 
-Apply the numbered patches in series order to the pinned public
-upstream commit. This series preserves the shared ICPM/PCPM behavior.
-Review each patch and run the deployment and application checks before
-publishing. No review, testing or DCO trailers are synthesized.
+Apply these patches in order to the pinned Ingressi source. The shared
+web image supports a verified OIDC provider for each manager. The last
+two patches carry the deployed code-exchange policy, its pending-login
+reader and the preferred login button into source builds.
 
 CPM Patch Builder (7):
   infra: preserve TOMORI deployment behavior on Ingressi 2.12.0
@@ -16,6 +16,10 @@ CPM Patch Builder (7):
   ui: refine mobile error acrylic
   ui: remove error page feedback
   ui: apply acrylic to the Anubis protection panel
+
+Codex (2):
+  auth: verify ES512 tokens for the configured OIDC provider
+  ui: prefer the configured OIDC provider on the login page
 
  .dockerignore                                 |   3 +
  .../caddy-compatibility-pins.yml              |  77 ++++
@@ -29,7 +33,8 @@ CPM Patch Builder (7):
  .nvmrc                                        |   1 +
  CUSTOMIZATIONS.md                             |  33 ++
  app/(auth)/link-account/LinkAccountClient.tsx |   6 +-
- app/(auth)/login/LoginClient.tsx              |   8 +-
+ app/(auth)/login/LoginClient.tsx              |  12 +-
+ app/(auth)/login/page.tsx                     |  10 +-
  app/(auth)/mfa-setup/MfaSetupClient.tsx       |   6 +-
  app/(auth)/portal/PortalLoginForm.tsx         |  12 +-
  app/(dashboard)/DashboardLayoutClient.tsx     |  64 ++-
@@ -66,6 +71,7 @@ CPM Patch Builder (7):
  app/(dashboard)/waf/WafSettingsClient.tsx     |  10 +-
  app/(dashboard)/waf/waf-settings-shared.tsx   |  11 +-
  app/StatusPage.tsx                            |  12 +
+ app/api/auth/[...all]/route.ts                |   4 +-
  app/api/forward-auth/callback/route.ts        |   5 +
  app/api/forward-auth/login/route.ts           |   8 +-
  app/api/forward-auth/session-login/route.ts   |   8 +-
@@ -85,7 +91,7 @@ CPM Patch Builder (7):
  docker/caddy/Dockerfile                       |   4 +-
  docker/caddy/build.sh                         |   8 +
  docker/l4-port-manager/entrypoint.sh          |  18 +-
- docker/web/Dockerfile                         |   5 +-
+ docker/web/Dockerfile                         |   6 +-
  ee/compliance/ui/IncidentDocumentView.tsx     |  11 +-
  ee/compliance/ui/PrintShell.tsx               |   8 +-
  ee/compliance/ui/ReportDocumentView.tsx       |  51 +--
@@ -98,6 +104,7 @@ CPM Patch Builder (7):
  public/fonts/barlowcondensed-OFL.txt          |  93 ++++
  public/fonts/ibm-plex-mono.ttf                | Bin 0 -> 128812 bytes
  public/fonts/ibmplexmono-OFL.txt              |  93 ++++
+ scripts/db/cpm-pending-oidc.mjs               |  31 ++
  scripts/db/verify-upgrade.ts                  |  24 +
  scripts/test-custom.sh                        |   9 +
  src/components/SystemBrand.tsx                |   5 +
@@ -143,7 +150,7 @@ CPM Patch Builder (7):
  src/lib/anubis-policy.ts                      |  34 ++
  src/lib/anubis-runtime.ts                     |  32 ++
  src/lib/anubis-settings.ts                    |  10 +
- src/lib/auth-server.ts                        |   3 +
+ src/lib/auth-server.ts                        |  26 +-
  src/lib/brand.ts                              |   4 +-
  src/lib/branding.ts                           |   2 +
  src/lib/caddy-anubis.ts                       | 113 +++++
@@ -159,6 +166,7 @@ CPM Patch Builder (7):
  src/lib/status-pages.ts                       |  95 ++++
  src/lib/status-response.ts                    |   6 +
  src/lib/status-styles.ts                      | 113 +++++
+ src/lib/verified-oidc.ts                      | 130 ++++++
  src/lib/waf-log-parser.ts                     |   3 +-
  tests/browser/responsive.ts                   |  38 ++
  tests/browser/status-pages.ts                 |  37 ++
@@ -191,12 +199,14 @@ CPM Patch Builder (7):
  tests/unit/caddy-location-rules.test.ts       |   2 +-
  tests/unit/caddy-rate-limit.test.ts           |   5 +-
  tests/unit/caddy-response-headers.test.ts     |  12 +-
+ tests/unit/login-preferred-oidc.test.ts       |  36 ++
+ tests/unit/oidc-provider-selection.test.ts    |  47 ++
  tests/unit/overview-page-render.test.ts       |   2 +-
  tests/unit/proxy-hosts-render.test.ts         |   3 +-
  tests/unit/ui-charts.test.ts                  |  15 +
  tests/unit/ui-components.test.ts              |   2 +-
  tests/unit/white-label-page-render.test.ts    |  10 +-
- 179 files changed, 3904 insertions(+), 1003 deletions(-)
+ 185 files changed, 4180 insertions(+), 1013 deletions(-)
  create mode 100644 .github/upstream-workflows/caddy-compatibility-pins.yml
  rename .github/{workflows => upstream-workflows}/dependabot-automerge.yml (100%)
  rename .github/{workflows => upstream-workflows}/docker-build-pr.yml (100%)
@@ -219,6 +229,7 @@ CPM Patch Builder (7):
  create mode 100644 public/fonts/barlowcondensed-OFL.txt
  create mode 100644 public/fonts/ibm-plex-mono.ttf
  create mode 100644 public/fonts/ibmplexmono-OFL.txt
+ create mode 100644 scripts/db/cpm-pending-oidc.mjs
  create mode 100644 scripts/db/verify-upgrade.ts
  create mode 100755 scripts/test-custom.sh
  create mode 100644 src/components/SystemBrand.tsx
@@ -243,6 +254,7 @@ CPM Patch Builder (7):
  create mode 100644 src/lib/status-pages.ts
  create mode 100644 src/lib/status-response.ts
  create mode 100644 src/lib/status-styles.ts
+ create mode 100644 src/lib/verified-oidc.ts
  create mode 100644 tests/browser/responsive.ts
  create mode 100644 tests/browser/status-pages.ts
  create mode 100644 tests/e2e/fluent-materials.spec.ts
@@ -259,6 +271,8 @@ CPM Patch Builder (7):
  create mode 100644 tests/unit/anubis-options.test.ts
  create mode 100644 tests/unit/anubis-policy.test.ts
  create mode 100644 tests/unit/api-routes/anubis.test.ts
+ create mode 100644 tests/unit/login-preferred-oidc.test.ts
+ create mode 100644 tests/unit/oidc-provider-selection.test.ts
 
 
 base-commit: 5a95dc27dcf38edb1a72c222359d6581f4a3d720

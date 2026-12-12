@@ -1,7 +1,7 @@
 From f5323d535e90fcf6337bcc59586112b56fbcbee4 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 6/7] ui: remove error page feedback
+Subject: [PATCH 6/9] ui: remove error page feedback
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
 

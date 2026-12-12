@@ -14,6 +14,6 @@ RUN go get golang.org/x/net@v0.62.0 \
         -ldflags '-s -w -linkmode external -extldflags "-static" -X main.Tag=v0.7.7 -X main.Commit=c62165a46109d7c824bc0b4bb067ba02ea6528f1 -X main.BuildTime=2026-11-19' \
         -o /mautrix-discord .
 
-FROM mautrix-discord:security-20261024
+FROM localhost/tomori/mautrix-discord:0.7.7-alpine-base
 RUN apk upgrade --no-cache
 COPY --from=builder /mautrix-discord /usr/bin/mautrix-discord

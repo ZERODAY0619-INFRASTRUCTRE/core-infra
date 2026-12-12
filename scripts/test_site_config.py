@@ -95,11 +95,14 @@ class SingleEnvTests(unittest.TestCase):
                         self.assertEqual(env[key], value)
                     else:
                         self.assertNotIn(value, env.values())
-            for var, key, target in [('TS_AUTHKEY', 'TS_AUTHKEY', 'tailscale'), ('ANUBIS_PRIVATE_KEY_HEX', 'ED25519_PRIVATE_KEY_HEX', 'pcpm-anubis')]:
-                if name == target:
-                    self.assertEqual(env[key], pairs[var])
-                else:
-                    self.assertNotIn(pairs[var], env.values())
+            if name == 'tailscale':
+                self.assertEqual(env['TS_AUTHKEY'], pairs['TS_AUTHKEY'])
+            else:
+                self.assertNotIn(pairs['TS_AUTHKEY'], env.values())
+            if name == 'pcpm-anubis':
+                self.assertEqual(env['ED25519_PRIVATE_KEY_HEX'], pairs['ANUBIS_PRIVATE_KEY_HEX'])
+            else:
+                self.assertNotIn(pairs['ANUBIS_PRIVATE_KEY_HEX'], env.values())
 
 class PublishScanTests(unittest.TestCase):
     def test_removed_secret_remains_detected_in_history(self):
@@ -127,5 +130,103 @@ class PublishScanTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn('infra:history:', result.stdout)
             self.assertNotIn(token, result.stdout + result.stderr)
+
+class KeycloakOnlyTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.output = self.root / 'generated'
+        self.site = self.root / 'site.env'
+        self.environment = {key: os.environ[key] for key in ('PATH', 'HOME') if key in os.environ}
+        issuer = 'https://sso.proxy.example.com/realms/fixture'
+        self.oidc = {}
+        for app in ('ICPM', 'PCPM'):
+            prefix = app + '_VERIFIED_OIDC_'
+            self.oidc.update({prefix+'PROVIDER_ID': app+'-provider', prefix+'AUDIENCE': app+'-client',
+                              prefix+'ISSUER': issuer, prefix+'JWKS_URI': issuer+'/protocol/openid-connect/certs'})
+        lines = (ROOT / '.env.example').read_text().splitlines()
+        self.site.write_text('\n'.join(line for line in lines if not line.startswith('AUTHENTIK_')
+                                         and '_VERIFIED_OIDC_' not in line)
+                             + '\n' + ''.join(f'{key}={value}\n' for key, value in self.oidc.items()))
+
+    def command(self, *args, overrides=None):
+        return subprocess.run(args, cwd=ROOT, env={**self.environment, **(overrides or {})},
+                              capture_output=True, text=True)
+
+    def generate(self, *args, overrides=None):
+        return self.command('python3', 'scripts/render-config.py', '--env-file', str(self.site),
+                            '--output', str(self.output), *args, overrides=overrides)
+
+    def test_requires_explicit_mode_and_complete_oidc_configuration(self):
+        result = self.generate('--use-policy-templates')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Missing site setting: AUTHENTIK_UPSTREAM_IP', result.stderr)
+        cases = [(key, '') for key in self.oidc]
+        cases.extend([('ICPM_VERIFIED_OIDC_ISSUER', 'http://sso.example.invalid'),
+                      ('PCPM_VERIFIED_OIDC_ISSUER', 'https://unrelated.example.invalid/realms/fixture'),
+                      ('PCPM_VERIFIED_OIDC_JWKS_URI', 'https://fixture@example.invalid/certs'),
+                      ('ICPM_VERIFIED_OIDC_PROVIDER_ID', ' '),
+                      ('AUTHENTIK_UPSTREAM_PORT', '10443')])
+        for key, value in cases:
+            with self.subTest(key=key):
+                result = self.generate('--keycloak-only', '--use-policy-templates', overrides={key: value})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn('fixture@example.invalid', result.stderr + result.stdout)
+                self.assertFalse(self.output.exists())
+
+    def test_renders_only_required_files_and_preserves_the_retained_tree(self):
+        shared = self.root / 'shared'
+        render(settings(ROOT / '.env.example', environ={}), shared)
+        def contents(directory):
+            return {str(path.relative_to(directory)): path.read_bytes() for path in directory.rglob('*') if path.is_file()}
+        before = contents(shared)
+        policies = self.root / 'policies'
+        result = self.command('python3', 'scripts/init-netguard-policies.py', '--keycloak-only',
+                              '--env-file', str(self.site), '--policy-dir', str(policies))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.generate('--keycloak-only', '--policy-dir', str(policies))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = before.copy()
+        expected.pop('authentik-outpost.Caddyfile')
+        actual = contents(self.output)
+        anubis = 'anubis/botPolicies.json'
+        policy = json.loads(expected.pop(anubis))
+        policy['bots'] = [rule for rule in policy['bots'] if rule['name'] not in
+                          ('authentik-oidc-protocol', 'authentik-public-static')]
+        self.assertEqual(json.loads(actual.pop(anubis)), policy)
+        self.assertEqual(actual, expected)
+        self.output = shared
+        result = self.generate('--keycloak-only', '--use-policy-templates')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Refusing to overwrite', result.stderr)
+        self.assertEqual(contents(shared), before)
+
+    def test_overlay_changes_only_the_relay_and_legacy_credentials(self):
+        def model(*files):
+            flags = [arg for file in files for arg in ('-f', file)]
+            result = self.command('docker', 'compose', '--env-file', str(self.site), '-f', 'compose.yaml',
+                                  *flags, '--profile', '*', 'config', '--no-env-resolution', '--format', 'json')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+        for base in ([], ['compose.release.yaml']):
+            expected = model(*base)
+            services = expected['services']
+            del services['pcpm-authentik-relay'], services['pcpm-web']['depends_on']['pcpm-authentik-relay']
+            for app in ('icpm-web', 'pcpm-web'):
+                for key in ('OAUTH_ISSUER', 'OAUTH_CLIENT_ID', 'OAUTH_CLIENT_SECRET'):
+                    del services[app]['environment'][key]
+            for boot in ([], ['compose.keycloak.yaml']):
+                actual = model(*base, 'compose.keycloak-only.yaml', *boot)
+                self.assertEqual(actual, expected)
+
+    def test_keycloak_only_unit_keeps_both_sides_of_the_service_lifecycle_in_sync(self):
+        units = ROOT / 'deployment/systemd'
+        original = (units / 'netguard-compose@cpm.service.d/60-cpm.conf').read_text()
+        alternate = (units / '60-cpm-keycloak-only.conf.example').read_text()
+        self.assertEqual(alternate.count(' -f compose.keycloak-only.yaml'), 2)
+        self.assertEqual(alternate.count('scripts/render-config.py --keycloak-only'), 1)
+        self.assertEqual(alternate.replace(' -f compose.keycloak-only.yaml', '')
+                         .replace('scripts/render-config.py --keycloak-only', 'scripts/render-config.py'), original)
 
 if __name__ == '__main__': unittest.main()

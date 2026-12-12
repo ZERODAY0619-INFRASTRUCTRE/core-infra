@@ -1,0 +1,37 @@
+name: cpm
+x-backchannel: &backchannel
+  image: caddy@sha256:9ee998103a2bc0d4392bbe9738b4069da1562d6920b3cd8088cfd098a8270120
+  user: "101:${ISSUER_GID:?required}"
+  entrypoint: [caddy, run, --adapter, caddyfile, --config]
+  command: [/etc/caddy/identity/Caddyfile]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp, /config, /data]
+  mem_limit: 96m
+  pids_limit: 64
+  logging:
+    driver: local
+    options: {max-size: 4m, max-file: "2"}
+  volumes:
+    - ./identity:/etc/caddy/identity:ro
+    - ${ISSUER_TLS_DIR:?required}:/tls:ro
+    - ${ISSUER_EGRESS_DIR:?required}:/egress:ro
+  environment:
+    BACKCHANNEL_BIND: ${BACKCHANNEL_BIND:?required}
+    BACKCHANNEL_CERT: ${BACKCHANNEL_CERT:?required}
+    BACKCHANNEL_HOST: ${BACKCHANNEL_HOST:?required}
+    BACKCHANNEL_KEY: ${BACKCHANNEL_KEY:?required}
+    BACKCHANNEL_PORT: ${BACKCHANNEL_PORT:?required}
+    ISSUER_HOST: ${ISSUER_HOST:?required}
+    ISSUER_REALM: ${ISSUER_REALM:?required}
+    ISSUER_SOCKET: ${ISSUER_SOCKET:?required}
+services:
+  icpm-backchannel:
+    <<: *backchannel
+    container_name: ${COMPOSE_PROJECT_NAME}-icpm-backchannel-2.11.9-tls
+    network_mode: container:${ICPM_CONTAINER:?required}
+  pcpm-backchannel:
+    <<: *backchannel
+    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-backchannel-2.11.9-tls
+    network_mode: container:${PCPM_CONTAINER:?required}
