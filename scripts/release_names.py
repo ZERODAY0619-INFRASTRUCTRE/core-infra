@@ -1,5 +1,6 @@
 """Preview or apply a private release plan without recreating containers."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -66,9 +67,11 @@ def docker(*args):
     return subprocess.run(["docker", *args], capture_output=True, text=True, check=True).stdout
 
 
-def snapshot(identifier):
+def snapshot(identifier, *, prepare=False):
     item, = json.loads(docker("container", "inspect", identifier))
     state = item["State"]
+    if prepare and item["Id"] == identifier and state.get("Status") == "created":
+        return item
     if item["Id"] != identifier or not state["Running"] or state.get("Paused") or state.get("Restarting"):
         raise ValueError("Expected the specified running container")
     if state.get("Health", {}).get("Status", "healthy") != "healthy":
@@ -83,7 +86,7 @@ def identity(item):
             {k: (v["EndpointID"], v["IPAddress"], v.get("GlobalIPv6Address")) for k, v in networks.items()})
 
 
-def plan_entries(plan):
+def plan_entries(plan, *, prepare=False):
     if not isinstance(plan, list) or not plan:
         raise ValueError("Supply a nonempty list")
     occupied = set(docker("ps", "-a", "--format", "{{.Names}}").splitlines())
@@ -96,13 +99,15 @@ def plan_entries(plan):
         keep = row.get("keep_name", False)
         if not re.fullmatch("[0-9a-f]{64}", cid) or not isinstance(keep, bool):
             raise ValueError("Expected a full container ID and a boolean keep_name")
-        item = snapshot(cid)
+        item = snapshot(cid, prepare=prepare)
         rule = display_rule(item, name, tag, keep)
         old = item["Name"][1:]
         if cid in seen or name in names or (name != old and name in occupied):
             raise ValueError("Duplicate target or occupied name")
         if iid != item["Image"] or tags.setdefault(tag, iid) != iid:
             raise ValueError("The reviewed image identity does not match the requested alias")
+        if prepare and not keep and old != name:
+            raise ValueError("Set container_name in Compose before preparing the display")
         if not keep and old != name:
             for endpoint in item["NetworkSettings"]["Networks"].values():
                 if old in (endpoint.get("DNSNames") or []) and old not in (endpoint.get("Aliases") or []):
@@ -140,17 +145,50 @@ def check_tag(tag, iid):
     return True
 
 
-def verify(entries, template):
-    lines = docker("ps", "--no-trunc", "--format", template).splitlines()[1:]
-    rendered = {line.split()[0]: line.split() for line in lines}
+def verify(entries, template=None):
+    # A created container must be visible before the first application process starts.
+    prepared = any(item["State"].get("Status") == "created" for item, _, _ in entries)
+    flags = ["--all"] if prepared else []
+    if template is not None:
+        flags += ["--no-trunc", "--format", template]
+    lines = docker("ps", *flags).splitlines()[1:]
+    rendered = {row[0]: row for line in lines if (row := line.split())}
     for original, name, (_, tag, display) in entries:
-        current = snapshot(original["Id"])
+        current = snapshot(original["Id"], prepare=prepared)
         if identity(current) != identity(original) or current["Name"] != "/" + name:
             raise ValueError("Runtime identity or name changed")
         expected = [display, "(" + name + ")"] if display else [name]
-        row = rendered[original["Id"]]
-        if row[1] != tag or row[-len(expected):] != expected:
+        identifier = original["Id"] if template is not None else original["Id"][:12]
+        row = rendered.get(identifier, [])
+        if len(row) < 3 or row[1] != tag or row[-len(expected):] != expected:
             raise ValueError("Docker cannot verify the requested display")
+
+
+def replace_settings(path, previous, updated):
+    """Do not overwrite a concurrent CLI edit when installing or reverting the display."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            if updated is not None:
+                output.write(updated)
+                output.flush()
+                os.fsync(output.fileno())
+            if (path.read_bytes() if path.exists() else None) != previous:
+                raise ValueError("CLI settings changed during the update")
+            if updated is None:
+                path.unlink()
+            else:
+                os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def check_coverage(entries):
+    active = set(docker("ps", "--quiet", "--no-trunc").splitlines())
+    planned = {item["Id"] for item, _, _ in entries}
+    if active != planned:
+        raise ValueError("The plan must cover every running container")
 
 
 def apply(entries, template, path, previous, settings):
@@ -169,19 +207,13 @@ def apply(entries, template, path, previous, settings):
                 docker("rename", cid, name)
                 renamed.append((cid, name, original["Name"][1:]))
         verify(entries, template)
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        output = tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False)
-        temporary = Path(output.name)
+        updated = json.dumps({**settings, "psFormat": template}, indent=2).encode()
+        replace_settings(path, previous, updated)
         try:
-            with output:
-                json.dump({**settings, "psFormat": template}, output, indent=2)
-                output.flush()
-                os.fsync(output.fileno())
-            if (path.read_bytes() if path.exists() else None) != previous:
-                raise ValueError("CLI settings changed during the update")
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+            verify(entries)
+        except (Exception, KeyboardInterrupt):
+            replace_settings(path, updated, previous)
+            raise
     except (Exception, KeyboardInterrupt):
         failed = 0
         for cid, name, old in reversed(renamed):
@@ -210,11 +242,17 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--compose", metavar="PROJECT", help="Emit a names-only override for this project")
     action.add_argument("--apply", action="store_true", help="Install aliases, names and the CLI display")
+    action.add_argument("--prepare", action="store_true", help="Install verified aliases before starting created containers")
+    action.add_argument("--verify", action="store_true", help="Check running identities, aliases and the default docker ps output")
+    action.add_argument("--verify-all", action="store_true", help="Also require every running container in the plan")
+    parser.add_argument("--previous-format", help="SHA-256 of the reviewed psFormat to replace")
     args = parser.parse_args()
+    if args.previous_format and not (args.apply or args.prepare):
+        parser.error("--previous-format requires --apply or --prepare")
     plan = private_path(args.plan)
     if plan.stat().st_mode & 0o077:
         raise ValueError("Restrict plan permissions to the owner")
-    entries = plan_entries(json.loads(plan.read_bytes()))
+    entries = plan_entries(json.loads(plan.read_bytes()), prepare=args.prepare)
     if args.compose:
         print(json.dumps(compose_names(entries, args.compose), indent=2))
         return
@@ -223,14 +261,28 @@ def main():
     path = private_path(config / "config.json")
     previous = path.read_bytes() if path.exists() else None
     settings = json.loads(previous) if previous is not None else {}
-    if not isinstance(settings, dict) or settings.get("psFormat") not in (None, "", template):
-        raise ValueError("Review the existing psFormat before replacing it")
+    if not isinstance(settings, dict) or not isinstance(settings.get("psFormat", ""), str):
+        raise ValueError("Invalid Docker CLI settings")
+    existing = settings.get("psFormat", "")
+    verify_only = args.verify or args.verify_all
+    if args.verify_all:
+        check_coverage(entries)
+    if verify_only:
+        verify(entries)
+    elif args.previous_format is not None or existing and existing != template:
+        digest = hashlib.sha256(existing.encode()).hexdigest()
+        if args.previous_format != digest:
+            raise ValueError(f"Review the existing psFormat before replacing it (SHA-256 {digest})")
     for item, _, (_, tag, _) in entries:
-        check_tag(tag, item["Image"])
-    if args.apply:
+        if not check_tag(tag, item["Image"]) and verify_only:
+            raise ValueError("The requested local alias is missing")
+    if args.apply or args.prepare:
         apply(entries, template, path, previous, settings)
     count = sum(item["Name"] != "/" + name for item, name, _ in entries)
-    print(f"{'Applied' if args.apply else 'Preview'} containers={len(entries)} renames={count}")
+    action = "Verified" if verify_only else "Preview"
+    if args.apply or args.prepare:
+        action = "Prepared" if args.prepare else "Applied"
+    print(f"{action} containers={len(entries)} renames={count}")
 
 
 if __name__ == "__main__":

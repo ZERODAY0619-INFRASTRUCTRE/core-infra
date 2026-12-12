@@ -36,16 +36,16 @@ class ReleaseNames(unittest.TestCase):
     def test_project_prefix_and_override_follow_the_tag(self):
         base = render("cpm", "compose.yaml", "compose.release.yaml")
         check_names(base)
-        other = render("secondary", "compose.yaml", settings={"CPM_WEB_TAG": "2.12.0-oidc-r2"})
+        other = render("secondary", "compose.yaml", settings={"CPM_WEB_TAG": "2.13.0-oidc-r2"})
         check_names(other)
         for project, model in [("cpm", base), ("secondary", other)]:
             self.assertEqual(model["name"], project)
             for key, volume in model["volumes"].items():
                 self.assertEqual(volume["name"], project + "_" + key)
         for name in ("icpm-web", "pcpm-web"):
-            self.assertEqual(other["services"][name]["container_name"], "secondary-" + name + "-2.12.0-oidc-r2")
-            self.assertEqual(other["services"][name]["image"], "localhost/tomori/ingressi:2.12.0-oidc-r2")
-        wrong = render("cpm", "compose.yaml", settings={"CPM_WEB_IMAGE": "example.invalid/web:2.12.0-oidc-r2"})
+            self.assertEqual(other["services"][name]["container_name"], "secondary-" + name + "-2.13.0-oidc-r2")
+            self.assertEqual(other["services"][name]["image"], "localhost/tomori/ingressi:2.13.0-oidc-r2")
+        wrong = render("cpm", "compose.yaml", settings={"CPM_WEB_IMAGE": "example.invalid/web:2.13.0-oidc-r2"})
         with self.assertRaisesRegex(ValueError, "version-flavor"):
             check_names(wrong)
 
@@ -75,3 +75,35 @@ class ReleaseNames(unittest.TestCase):
                 for name in names:
                     self.assertTrue(name.startswith(path.parent.name + "-"))
                     self.assertRegex(name, "-" + TAG.pattern + "$")
+
+    def test_release_overlays_restrict_privileges(self):
+        initializers = {"mongo", "feed-requests-postgres-db", "feed-requests-redis-cache"}
+        for stack in ("monitorss", "thelounge", "matrix"):
+            path = "deployment/matrix/compose.images.yaml" if stack == "matrix" else (
+                f"deployment/vps/{stack}/compose.images.yml"
+            )
+            for role, service in render(stack, path)["services"].items():
+                with self.subTest(stack=stack, role=role):
+                    self.assertIn("no-new-privileges:true", service.get("security_opt", []))
+                    if stack != "matrix" or role == "postgres":
+                        self.assertIn("ALL", service.get("cap_drop", []))
+                    # Database entrypoints adjust ownership before switching to the service user.
+                    allowed = {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"} if role in initializers else set()
+                    self.assertLessEqual(set(service.get("cap_add", [])), allowed)
+                    if role == "rabbitmq-broker":
+                        self.assertEqual(service.get("user"), "rabbitmq")
+
+    def test_matrix_origin_resolves_peers_by_service_alias(self):
+        path = "deployment/matrix/compose.images.yaml"
+        services = render("matrix", path)["services"]
+        origin = services["origin"]
+        self.assertEqual(origin["container_name"], "synapse")
+        peers = origin.get("environment", {})
+        self.assertEqual(peers.get("MATRIX_PCPM_PEER"), "pcpm-caddy-namespace")
+        self.assertEqual(peers.get("MATRIX_BRIDGE_PEER"), "bridge")
+        self.assertIn(peers["MATRIX_BRIDGE_PEER"], services)
+        self.assertIn(peers["MATRIX_PCPM_PEER"], render("cpm", "compose.yaml")["services"])
+        custom = {"MATRIX_PCPM_PEER": "access-proxy", "MATRIX_BRIDGE_PEER": "chat-bridge"}
+        configured = render("matrix", path, settings=custom)["services"]["origin"]["environment"]
+        for key, alias in custom.items():
+            self.assertEqual(configured[key], alias)

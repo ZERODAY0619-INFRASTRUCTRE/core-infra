@@ -9,8 +9,8 @@ image="${1:-$(python3 "$root_directory/scripts/images.py" web)}"
 # Security dependency pins are included in the exported source patch series.
 docker build --network "${CPM_BUILD_NETWORK:-host}" \
   --label "org.opencontainers.image.revision=$revision" \
-  --label "org.opencontainers.image.version=${APP_VERSION:-2.12.0+tomori.$revision}" \
-  --build-arg "APP_VERSION=${APP_VERSION:-2.12.0+tomori.$revision}" \
+  --label "org.opencontainers.image.version=${APP_VERSION:-2.13.0+tomori.$revision}" \
+  --build-arg "APP_VERSION=${APP_VERSION:-2.13.0+tomori.$revision}" \
   -f "$source_directory/docker/web/Dockerfile" \
   -t "$image-base" "$source_directory"
 docker build --network "${CPM_BUILD_NETWORK:-host}" \

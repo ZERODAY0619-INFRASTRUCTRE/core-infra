@@ -7,7 +7,7 @@ security_source_directory="$script_directory/caddy-go-security"
 python3 "$root_directory/scripts/app-source.py" check
 revision=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["patched_tree"][:12])' "$root_directory/patches/caddy-proxy-manager/upstream.json")
 caddy_tree=$(git -C "$source_directory" rev-parse 'HEAD:docker/caddy')
-if [ "$caddy_tree" != "e63cb42e0ac864c8ebb9a79dc8df4e7ebb8a5332" ]; then
+if [ "$caddy_tree" != "aebcdafc89a1096bb859928b51b03ae98a9c9ab4" ]; then
   echo "Review the Caddy security overrides against the changed docker/caddy source before building." >&2
   exit 1
 fi
@@ -25,8 +25,8 @@ for file in Dockerfile build.sh go.mod go.sum; do
 done
 docker build --network "${CPM_BUILD_NETWORK:-host}" \
   --label "org.opencontainers.image.revision=$revision" \
-  --label "org.opencontainers.image.version=${APP_VERSION:-2.12.0+tomori.$revision}" \
-  --build-arg "APP_VERSION=${APP_VERSION:-2.12.0+tomori.$revision}" \
+  --label "org.opencontainers.image.version=${APP_VERSION:-2.13.0+tomori.$revision}" \
+  --build-arg "APP_VERSION=${APP_VERSION:-2.13.0+tomori.$revision}" \
   -f "$temporary_source_directory/docker/caddy/Dockerfile" \
   -t "$image-base" "$temporary_source_directory"
 docker build --network "${CPM_BUILD_NETWORK:-host}" \

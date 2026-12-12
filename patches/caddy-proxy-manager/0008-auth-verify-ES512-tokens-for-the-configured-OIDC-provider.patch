@@ -1,8 +1,10 @@
-From 70c8edf83d1891dde28c34c7a28a7775c6e84ada Mon Sep 17 00:00:00 2001
-From: Codex <codex@localhost>
+From 05831e048f7a6479aeeb6091ba74a4fe8d7ed99c Mon Sep 17 00:00:00 2001
+From: zeroday0619 <escha@zeroday0619.dev>
 Date: Sat, 12 Dec 2026 05:06:53 +0900
-Subject: [PATCH 8/9] auth: verify ES512 tokens for the configured OIDC
+Subject: [PATCH 08/11] auth: verify ES512 tokens for the configured OIDC
  provider
+
+From: Codex <codex@localhost>
 
 A rebuild from the pinned source loses the deployed ID-token verifier.
 Bind the selected provider to its issuer, client and key set. Check the
@@ -41,7 +43,7 @@ index 77e0f5e72a17eb7ed95cf2536fdab26055359b8e..8dfd397b33fb0dc61d2b5b14d2f5e005
  
  export async function POST(request: Request) {
 diff --git a/docker/web/Dockerfile b/docker/web/Dockerfile
-index 073009f0a9a3cf93ff385a80e2be493e55d2a8a2..1fc0fcb8a952a754b8ef380732e2897912b0590d 100644
+index fd42a5c88c2c8dd40c6e0239f46f84d1eaf297ef..6d39e82bc9ed1cf10ba9e98dd15cdd823a4179c4 100644
 --- a/docker/web/Dockerfile
 +++ b/docker/web/Dockerfile
 @@ -104,6 +104,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle

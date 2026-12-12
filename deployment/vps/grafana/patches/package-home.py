@@ -19,22 +19,32 @@ def integrity(content):
                     for name in ('sha384', 'sha512'))
 
 
+def asset(directory, prefix):
+    # Hashes change between builds. Refuse to guess if the bundle is split or missing.
+    matches = list(directory.glob(f'{prefix}.*.js'))
+    if len(matches) != 1 or len(matches[0].name.split('.')) != 3:
+        raise ValueError(f'Expected one bundle for {prefix}')
+    return matches[0]
+
+
 def package(directory):
     replacements = {}
-    for filename, prefix, module in (
-        ('56591.a0aa7fa32cd1074d.js', '56591', load_patcher('home_patch', 'patch-home.py')),
-        ('18631.ceb2a2734f477243.js', '18631', load_patcher('core_patch', 'patch-core.py')),
+    for prefix, module in (
+        ('99947', load_patcher('home_patch', 'patch-home.py')),
+        ('56092', load_patcher('core_patch', 'patch-core.py')),
     ):
-        original = directory / filename
+        original = asset(directory, prefix)
+        filename = original.name
         content = module.patch(original.read_text()).split('//# sourceMappingURL=')[0]
         digest = hashlib.sha256(content.encode()).hexdigest()[:20]
         updated_name = f'{prefix}.{digest}.js'
         original.write_text(content)
         (directory / updated_name).write_text(content)
         replacements[filename] = (updated_name, content)
-    runtime = directory / 'runtime.f6bd22711abefe1a.js'
+    runtime = asset(directory, 'runtime')
     content = runtime.read_text().split('//# sourceMappingURL=')[0]
-    if content.count('a0aa7fa32cd1074d') != 1:
+    home, core = replacements
+    if content.count(home.split('.')[1]) != 1:
         raise ValueError('Unexpected homepage reference in the runtime bundle.')
     for original, (updated, _) in replacements.items():
         content = content.replace(original.split('.')[1], updated.split('.')[1])
@@ -60,7 +70,10 @@ def package(directory):
         return value
 
     manifest_path = directory / 'assets-manifest.json'
-    manifest = rewrite(json.loads(manifest_path.read_text()))
+    raw = manifest_path.read_text()
+    if core not in raw or runtime.name not in raw:
+        raise ValueError('Missing application entry points in the asset manifest.')
+    manifest = rewrite(json.loads(raw))
     manifest_path.write_text(json.dumps(manifest))
     for record in manifest.values():
         if isinstance(record, dict) and Path(record.get('src', '')).name in {

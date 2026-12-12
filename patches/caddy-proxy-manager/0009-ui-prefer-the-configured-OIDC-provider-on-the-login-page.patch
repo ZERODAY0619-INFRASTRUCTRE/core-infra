@@ -1,7 +1,10 @@
-From 95a202c09edc7b5d78cbec28a0df5290abc8aa46 Mon Sep 17 00:00:00 2001
-From: Codex <codex@localhost>
+From ba41176b3189c6f408f94907314d8c4e3bac1afa Mon Sep 17 00:00:00 2001
+From: zeroday0619 <escha@zeroday0619.dev>
 Date: Sat, 12 Dec 2026 05:07:34 +0900
-Subject: [PATCH 9/9] ui: prefer the configured OIDC provider on the login page
+Subject: [PATCH 09/11] ui: prefer the configured OIDC provider on the login
+ page
+
+From: Codex <codex@localhost>
 
 The login page uses the database order even when the operator selects
 a verified OIDC provider. Move that enabled provider to the first

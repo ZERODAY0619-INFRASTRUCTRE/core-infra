@@ -17,7 +17,7 @@ Reference: https://cdn.kernel.org/doc/html/latest/process/submitting-patches.htm
 
 Applied patches, in order:
 
-1. Preserve the deployment customizations on Ingressi 2.12.0
+1. Carry forward the 2.12.0 deployment customizations onto Ingressi 2.13.0
 2. Adapt the management workspace to its available space
 3. Apply Fluent materials to navigation and floating controls
 4. Apply acrylic to error and maintenance pages
@@ -26,6 +26,8 @@ Applied patches, in order:
 7. Apply acrylic to the Anubis protection panel
 8. Verify ES512 tokens for the configured OIDC provider
 9. Prefer the configured OIDC provider on the login page
+10. Update dependencies and isolate XML parser versions for SAML signatures
+11. Pin the web and Anubis images to Bun 1.4.5
 
 Each patch records its own author. The series maintainer is recorded in
 `upstream.json`.

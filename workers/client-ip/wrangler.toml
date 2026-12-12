@@ -1,0 +1,13 @@
+name = "client-ip-local"
+main = "build/index.js"
+compatibility_date = "2026-12-08"
+workers_dev = false
+preview_urls = false
+
+[build]
+command = "worker-build --release -- --locked"
+
+[[rules]]
+type = "CompiledWasm"
+globs = ["**/*.wasm"]
+fallthrough = true

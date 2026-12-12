@@ -1,0 +1,15 @@
+# Only the loopback fixture can supply the simulated Cloudflare headers.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static 127.0.0.1/32
+		trusted_proxies_strict
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+http://:{$LAB_PROXY_PORT} {
+	bind 127.0.0.1
+	respond "{http.vars.client_ip}"
+}

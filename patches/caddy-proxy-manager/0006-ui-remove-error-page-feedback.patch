@@ -1,7 +1,7 @@
-From f5323d535e90fcf6337bcc59586112b56fbcbee4 Mon Sep 17 00:00:00 2001
+From cf1e6ac7c6f492f92f1a49c4cef53285c325e05f Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 6/9] ui: remove error page feedback
+Subject: [PATCH 06/11] ui: remove error page feedback
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
 
@@ -65,7 +65,7 @@ index 27d4314b3c6c0551220472389da7fe58b31ad3eb..00000000000000000000000000000000
 -  return NextResponse.json({last30Days:feedbackSummary()},{headers});
 -}
 diff --git a/docker/web/Dockerfile b/docker/web/Dockerfile
-index 85f851203691b6a3c210074a163724eae72dc7da..073009f0a9a3cf93ff385a80e2be493e55d2a8a2 100644
+index 52650efafe44cb539a4195e101b93e4cfa40c5ec..fd42a5c88c2c8dd40c6e0239f46f84d1eaf297ef 100644
 --- a/docker/web/Dockerfile
 +++ b/docker/web/Dockerfile
 @@ -107,7 +107,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/db-tools ./db-tools
@@ -115,7 +115,7 @@ index a7fdca23fd24c5577069e2d0ba29d34e554c4631..4fd2c13a48f852f45a63457ceae9c372
 -  ],terminal:true};
 -}
 diff --git a/src/lib/caddy.ts b/src/lib/caddy.ts
-index c02a3d925a33b921ae6b86f923702b389d9ecfc0..02cda99e0a6c799700fd6445d8bb20411a264e65 100644
+index ac53fb00d7a347467ac7858f88c356a34c1e5487..d14344fd2fa0d9a4b664429517c8d8432fe15351 100644
 --- a/src/lib/caddy.ts
 +++ b/src/lib/caddy.ts
 @@ -1,5 +1,5 @@
@@ -125,7 +125,7 @@ index c02a3d925a33b921ae6b86f923702b389d9ecfc0..02cda99e0a6c799700fd6445d8bb2041
  import { maintenanceEnabled, upstreamErrorResponses } from "./status-pages";
  import { getAnubisStatus } from "./anubis-settings";
  import { buildAnubisGate } from "./caddy-anubis";
-@@ -3559,8 +3559,6 @@ async function buildCaddyDocumentFromDatabase() {
+@@ -3615,8 +3615,6 @@ async function buildCaddyDocumentFromDatabase() {
      {handler:"log_append", key:"request_id", value:"{http.request.uuid}"},
      {handler:"headers", response:{set:{"X-Request-ID":["{http.request.uuid}"]}}},
    ]}];

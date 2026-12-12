@@ -1,7 +1,7 @@
-From 339a5f523b8a81989c05447e6e1bd95a3d6f1419 Mon Sep 17 00:00:00 2001
+From efcc623dae8c0aecf9d38623d1ae59d965bafe20 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 7/9] ui: apply acrylic to the Anubis protection panel
+Subject: [PATCH 07/11] ui: apply acrylic to the Anubis protection panel
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
 

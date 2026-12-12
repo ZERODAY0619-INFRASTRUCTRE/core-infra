@@ -52,7 +52,7 @@ services:
       database: {ipv4_address: "${SSO_DB_ADDRESS:?required}"}
   postgres:
     <<: *restricted
-    image: docker.io/library/postgres@sha256:c69207a837b37339d626d730b7fe0cdd5445733fa1a9f61a65c0297a525e761f
+    image: docker.io/library/postgres@sha256:b344e3ec34a1d978294daa8d242008c9ecfcebed771c70ded973b66f36d340c9
     user: "70:70"
     network_mode: service:postgres-guard
     depends_on:

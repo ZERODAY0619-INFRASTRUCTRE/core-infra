@@ -16,6 +16,8 @@ Compose, Caddyfile, SQL, systemd 단위 파일은 각 프로그램이 읽는 형
 | 발송 허용과 중복 방지 | `domains/delivery.rs` |
 | 인증서 발급·교체 기준 | `domains/certificates.rs` |
 | SMTP 대화, HTTPS, Cloudflare 응답, 파일 저장 | 같은 서비스의 `src/infrastructure/` |
+| 방문자 IP 선택과 외부 전달 헤더 제거 | `workers/client-ip/src/domain/` |
+| Worker의 원본 요청과 Caddy의 인증·앱 전달 | `workers/client-ip/src/infrastructure/origin.rs`, `workers/client-ip/origin.caddy` |
 | 이미지 식별, 소스 선택, 공개할 패키지 필드 | `tools/sbom/src/domains/` |
 | Git, Docker, Syft 실행과 출력 파일 권한 | `tools/sbom/src/infrastructure/`와 각 수집 모듈 |
 

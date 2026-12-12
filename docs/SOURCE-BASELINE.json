@@ -1,12 +1,12 @@
 {
   "internal_base": "f6ff473ac19c5fdb7ab85d5c74588b7263330ff9",
   "public_base": "f125793470bf99f19439018edf2a272ebffc4b65",
-  "app_commit": "95a202c09edc7b5d78cbec28a0df5290abc8aa46",
+  "app_commit": "768de8501fc70d06c29c4f14769f6feb60d47826",
   "previous_patchset": "20260911T051300701713Z",
   "production_modified": false,
-  "previous_app_commit": "339a5f523b8a81989c05447e6e1bd95a3d6f1419",
-  "upstream_release": "v2.12.0",
-  "upstream_commit": "5a95dc27dcf38edb1a72c222359d6581f4a3d720",
+  "previous_app_commit": "95a202c09edc7b5d78cbec28a0df5290abc8aa46",
+  "upstream_release": "v2.13.0",
+  "upstream_commit": "1418a542db5be4c6bab8c3c7f1543e04eef99d08",
   "upstream_repository": "https://github.com/ingres-si/ingressi.git",
-  "patched_tree": "0eec7a084bca23ce1d928acb4e4aac052d3f3482"
+  "patched_tree": "81ea6bd577084ef5e10d482baec3a8da5d8a714c"
 }
