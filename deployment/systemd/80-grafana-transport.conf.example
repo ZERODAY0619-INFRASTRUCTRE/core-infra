@@ -1,0 +1,4 @@
+[Service]
+# The web process joins the transport's network namespace on every boot.
+EnvironmentFile=/etc/tomori-container-names/grafana-transport.env
+ExecStartPre=/usr/bin/docker container start -- ${GRAFANA_TRANSPORT_ID}

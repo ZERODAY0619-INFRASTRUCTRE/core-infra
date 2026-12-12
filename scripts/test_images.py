@@ -77,7 +77,7 @@ class ReleaseNames(unittest.TestCase):
                     self.assertRegex(name, "-" + TAG.pattern + "$")
 
     def test_release_overlays_restrict_privileges(self):
-        initializers = {"mongo", "rabbitmq-broker", "feed-requests-postgres-db", "feed-requests-redis-cache"}
+        initializers = {"mongo", "feed-requests-postgres-db", "feed-requests-redis-cache"}
         for stack in ("monitorss", "thelounge", "matrix"):
             path = "deployment/matrix/compose.images.yaml" if stack == "matrix" else (
                 f"deployment/vps/{stack}/compose.images.yml"
@@ -90,6 +90,8 @@ class ReleaseNames(unittest.TestCase):
                     # Database entrypoints adjust ownership before switching to the service user.
                     allowed = {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"} if role in initializers else set()
                     self.assertLessEqual(set(service.get("cap_add", [])), allowed)
+                    if role == "rabbitmq-broker":
+                        self.assertEqual(service.get("user"), "rabbitmq")
 
     def test_matrix_origin_resolves_peers_by_service_alias(self):
         path = "deployment/matrix/compose.images.yaml"

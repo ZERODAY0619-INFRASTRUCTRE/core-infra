@@ -1,4 +1,5 @@
 """Exercise private release plans with synthetic identities and optional local Docker."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ import unittest
 from unittest.mock import patch
 import uuid
 
-from release_names import (ROOT, apply, check_tag, compose_names, display_rule, docker,
+from release_names import (ROOT, apply, check_coverage, check_tag, compose_names, display_rule, docker,
                            identity, plan_entries, private_path, ps_format, snapshot)
 
 
@@ -87,6 +88,26 @@ class ReleasePlan(unittest.TestCase):
             self.assertEqual(".Label" in condition, expected)
             self.assertIn(self.item["Config"]["Image"], condition)
 
+    def test_coverage_rejects_an_unplanned_container(self):
+        entries = self.plan(self.row)
+        with patch("release_names.docker", return_value=self.item["Id"] + "\n"):
+            check_coverage(entries)
+        with patch("release_names.docker", return_value=self.item["Id"] + "\n" + "c" * 64):
+            with self.assertRaisesRegex(ValueError, "every running"):
+                check_coverage(entries)
+
+    def test_default_display_failure_restores_previous_settings(self):
+        entries = self.plan(self.row | {"keep_name": True})
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.json"
+            previous = b'{"detachKeys":"ctrl-e,e"}'
+            path.write_bytes(previous)
+            with patch("release_names.check_tag", return_value=True), \
+                    patch("release_names.verify", side_effect=[None, ValueError("default display")]):
+                with self.assertRaisesRegex(ValueError, "default display"):
+                    apply(entries, "table", path, previous, json.loads(previous))
+            self.assertEqual(path.read_bytes(), previous)
+
     def test_failed_check_restores_name_without_writing_config(self):
         entries = self.plan(self.row)
         with tempfile.TemporaryDirectory() as directory:
@@ -144,3 +165,44 @@ class DockerRelease(unittest.TestCase):
             self.assertIn(other["Name"][1:], output)
             self.assertEqual(snapshot(first["Id"])["Name"], "/" + rows[0]["name"])
             self.assertEqual(snapshot(stable["Id"])["Name"], stable["Name"])
+
+    def test_prepare_pinned_alias_before_start_and_verify_default_output(self):
+        image = os.environ["RELEASE_TEST_IMAGE"]
+        iid = docker("image", "inspect", "--format", "{{.Id}}", image).strip()
+        prefix = "prepare" + uuid.uuid4().hex[:12]
+        name = prefix + "-web-1.2.3-test"
+        alias = "localhost/tomori/" + prefix + ":1.2.3-test"
+        cid = docker("create", "--name", name, "--pull=never", "--network", "none", "--read-only",
+                     "--cap-drop=ALL", "--entrypoint", "python3", iid, "-c", "import time; time.sleep(90)").strip()
+        self.addCleanup(docker, "rm", "-fv", cid)
+        with tempfile.TemporaryDirectory() as folder:
+            env = dict(os.environ, DOCKER_CONFIG=folder)
+            env["DOCKER_HOST"] = docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}").strip()
+            env.pop("DOCKER_CONTEXT", None)
+            path = Path(folder) / "config.json"
+            previous = {"detachKeys": "ctrl-e,e", "psFormat": "table {{.Names}}"}
+            path.write_text(json.dumps(previous))
+            plan = Path(folder) / "plan.json"
+            plan.write_text(json.dumps([{"id": cid, "image_id": iid, "name": name, "tag": alias}]))
+            plan.chmod(0o600)
+            command = ["python3", str(ROOT / "scripts/release_names.py"), str(plan)]
+
+            def invoke(*args):
+                return subprocess.run([*command, *args], text=True, env=env, capture_output=True)
+
+            self.assertNotEqual(invoke("--apply").returncode, 0)
+            self.assertNotEqual(invoke("--prepare").returncode, 0)
+            self.assertEqual(json.loads(path.read_text()), previous)
+            review = hashlib.sha256(previous["psFormat"].encode()).hexdigest()
+            prepared = invoke("--prepare", "--previous-format", review)
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            self.addCleanup(docker, "image", "rm", alias)
+            self.assertEqual(docker("inspect", "--format", "{{.State.Status}}", cid).strip(), "created")
+            self.assertEqual(json.loads(path.read_text())["detachKeys"], previous["detachKeys"])
+            self.assertIn(alias, subprocess.check_output(["docker", "ps", "-a"], text=True, env=env))
+            docker("start", cid)
+            self.assertIn(alias, subprocess.check_output(["docker", "ps"], text=True, env=env))
+            self.assertEqual(invoke("--verify").returncode, 0)
+            path.write_text(json.dumps(previous))
+            self.assertNotEqual(invoke("--verify").returncode, 0)
+            self.assertEqual(json.loads(path.read_text()), previous)

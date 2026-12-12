@@ -43,6 +43,7 @@ container-release*.json
 /apps/
 
 # Keep Worker bindings and compiled portal settings local.
+/.wrangler/
 /workers/keycloak-sso/target/
 /workers/keycloak-sso/build/
 /workers/keycloak-sso/.wrangler/
