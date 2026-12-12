@@ -1,0 +1,36 @@
+From 5c7e479e8085c384792038defd40aaff9b29c574 Mon Sep 17 00:00:00 2001
+From: zeroday0619 <escha@zeroday0619.dev>
+Date: Sun, 13 Dec 2026 05:01:30 +0900
+Subject: [PATCH 11/11] build: pin the web and Anubis images to Bun 1.4.5
+
+From: CPM Patch Builder <cpm-patch-builder@localhost>
+
+Use the same verified multi-platform image for both build contexts. Keep dependency installation locked and lifecycle scripts disabled.
+---
+ docker/anubis/Dockerfile | 2 +-
+ docker/web/Dockerfile    | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/docker/anubis/Dockerfile b/docker/anubis/Dockerfile
+index 9a9db99642949683ec38e69fdde420ec03ec71b0..02fb302db0d546e0dbd09fba0d040f14175d75d3 100644
+--- a/docker/anubis/Dockerfile
++++ b/docker/anubis/Dockerfile
+@@ -1,5 +1,5 @@
+ FROM ghcr.io/techarohq/anubis@sha256:cb7de96564da9b3f9de363af9f931ac7cb4cbc02243befc58387e31745b96e27 AS anubis
+-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
++FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
+ COPY --from=anubis /ko-app/anubis /ko-app/anubis
+ WORKDIR /supervisor/docker/anubis
+ COPY docker/anubis/supervisor.ts ./supervisor.ts
+diff --git a/docker/web/Dockerfile b/docker/web/Dockerfile
+index 6d39e82bc9ed1cf10ba9e98dd15cdd823a4179c4..01f11b7b174c648daf30b9f36bcf382d99692fc7 100644
+--- a/docker/web/Dockerfile
++++ b/docker/web/Dockerfile
+@@ -1,6 +1,6 @@
+ # syntax=docker/dockerfile:1.6
+ 
+-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS base
++FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS base
+ WORKDIR /app
+ 
+ FROM base AS deps

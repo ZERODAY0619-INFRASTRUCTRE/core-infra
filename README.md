@@ -1,7 +1,7 @@
 # ICPM / PCPM Infrastructure
 
 공개 배포 설정과 Caddy Proxy Manager 패치, Keycloak, 메일 중계기, 서비스별 Caddy 설정을 관리한다.
-앱 원본은 공개 저장소의 **Ingressi v2.12.0 커밋**에 고정하고, 빌드 전에 패치를 적용한다.
+앱 원본은 공개 저장소의 **Ingressi v2.13.0 커밋**에 고정하고, 빌드 전에 패치를 적용한다.
 CPM은 루트 `.env`를 읽는다. 다른 서비스의 설정과 키는 저장소 밖에 둔다.
 새 서비스, 도구와 자동화 스크립트는 Rust로 작성하고 도메인별로 나눈다.
 
@@ -45,8 +45,8 @@ cp -n .env.example .env
 
 | 구성 요소 | 로컬 이미지 | 컨테이너 예시 |
 | --- | --- | --- |
-| 관리 웹 | `localhost/tomori/ingressi:2.12.0-oidc-r1` | `cpm-icpm-web-2.12.0-oidc-r1` |
-| Caddy | `localhost/tomori/caddy:2.11.9-coraza-r1` | `cpm-pcpm-caddy-2.11.9-coraza-r1` |
+| 관리 웹 | `localhost/tomori/ingressi:2.13.0-oidc-r1` | `cpm-icpm-web-2.13.0-oidc-r1` |
+| Caddy | `localhost/tomori/caddy:2.11.9-coraza-r2` | `cpm-pcpm-caddy-2.11.9-coraza-r2` |
 | Keycloak | `localhost/tomori/keycloak:26.8.2-jdk25-uds` | `sso-keycloak-26.8.2-jdk25-uds` |
 
 `python3 scripts/images.py web`는 공개 Compose 기본값에서 웹 이미지 이름을 읽는다.
@@ -64,8 +64,8 @@ DNS에서 쓰는 이름은 표시 이름 옆에 괄호로 병기할 수 있다.
 ## 보안 이미지
 
 `scripts/build.sh`는 보안 의존성 갱신이 포함된 앱 패치 시리즈를 검증한 뒤
-웹 이미지를 빌드한다. 별도 보안 패치를 다시 적용하지 않는다. Bun 1.4.4와 갱신된 잠금 파일을 사용한다.
-Caddy는 Go 1.27.3, Coraza 3.8.1 및 x/net 0.60.0으로 다시 빌드한다. Anubis는 공식 1.28.2 실행 파일과 Bun 1.4.4를 사용하고 Debian 패키지를 갱신한다. 의존성 변경은 원본 앱 패치 시리즈에 포함된다.
+웹 이미지를 빌드한다. 별도 보안 패치를 다시 적용하지 않는다. Bun 1.4.5와 갱신된 잠금 파일을 사용한다.
+Caddy는 Go 1.27.5, Coraza 3.8.1 및 x/net 0.65.0으로 다시 빌드한다. Anubis는 공식 1.29.0 실행 파일과 Bun 1.4.5를 사용하고 Debian 패키지를 갱신한다. 의존성 변경은 원본 앱 패치 시리즈에 포함된다.
 
 `deployment/brotli/build-brotli-images.sh`는 공식 Alpine APK의 SHA-256을 검사한 뒤,
 GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpine 패키지를 갱신한다. ClickHouse는 `deployment/brotli/clickhouse-secure.Dockerfile`로 기존 서버 버전을 유지하며 빌드한다.
@@ -115,7 +115,7 @@ Push, Pull Request 및 Actions의 수동 실행에서 다음 검사를 수행한
 
 1. 고정한 원본에 패치 적용, 해시·소스 트리 검증, Compose 계약 검사
 2. 배포 도구·패치 관리 테스트와 업로드 파일 및 Git 이력의 크레덴셜 패턴 검사
-3. Node 24 / Bun 1.4.4에서 패치 시리즈에 포함된 잠금 파일로 앱 테스트, 커스텀 테스트, TypeScript 검사
+3. Node 24 / Bun 1.4.5에서 패치 시리즈에 포함된 잠금 파일로 앱 테스트, 커스텀 테스트, TypeScript 검사
 4. web(Next.js 프로덕션 빌드 포함), Caddy, Anubis, netguard Docker 이미지 빌드 및 실행 파일 검사
 5. 격리된 실제 Anubis에서 세부 설정 적용·거부·재시작 후 유지 검사
 
@@ -123,7 +123,7 @@ Push, Pull Request 및 Actions의 수동 실행에서 다음 검사를 수행한
 실제 `.env`나 GitHub Secrets 없이 공개 원본과 `.env.example`을 사용한다.
 이미지 게시·운영 배포는 수행하지 않으며, 브라우저 E2E나 운영 서비스 연결은 검증 범위에 포함하지 않는다.
 
-## Ingressi 2.12.0 및 Origin CA
+## Ingressi 2.13.0 및 Origin CA
 
 원본은 `ingres-si/ingressi`의 `5a95dc27dcf38edb1a72c222359d6581f4a3d720`에 고정한다.
 ICPM과 PCPM은 인증·Anubis 코드와 반응형 관리 화면을 공유한다.
@@ -149,7 +149,7 @@ Caddy가 보내는 기본 오류 응답은 필요한 스타일을 HTML에 포함
 
 ## 2026-12-04 운영 버전
 
-엣지에는 Caddy 2.11.9, ClickHouse 26.9.45.22, Synapse 1.166.0 및 PostgreSQL 17.12를 배포했다. 엣지와 VPS는 Tailscale 1.106.3 및 Docker Compose 5.8.1을 사용한다. 두 서버의 Docker 버전은 29.10.1이다.
+이 릴리스는 Caddy 2.11.9, ClickHouse 26.9.54.4, Synapse 1.167.0, PostgreSQL 17.12와 18.7, Tailscale 1.106.5를 기준으로 한다. 운영 호스트에서 실제로 실행 중인 이미지와 버전은 별도 배포 목록으로 확인한다.
 
 | VPS 서비스 | 배포 버전 |
 | --- | --- |

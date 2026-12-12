@@ -1,37 +1,65 @@
 services:
   monolith:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-monolith-7.5.1-discord
     image: ghcr.io/synzen/monitorss-monolith@sha256:102b02ef157d548d42ad8dae8630678e4c13081f3300d9ea99dbea1172768cc0
   schedule-emitter-service:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-scheduler-7.5.1-emitter
     image: ghcr.io/synzen/monitorss-monolith@sha256:102b02ef157d548d42ad8dae8630678e4c13081f3300d9ea99dbea1172768cc0
   bot-presence-service:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-bot-presence-7.5.1-discord
     image: ghcr.io/synzen/monitorss-bot-presence@sha256:232732f776a512ebbe0d0c8e57220c37fdeb414c5eb1271bd3082eaa225aaaf8
   user-feeds-service:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-user-feeds-7.5.1-api
     image: ghcr.io/synzen/monitorss-user-feeds@sha256:8a8731e454502e7328f85d9389f90c39deae7061f50222a91f50032606d0af89
   user-feeds-postgres-migration:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-user-feeds-migrate-7.5.1-migration
     image: ghcr.io/synzen/monitorss-user-feeds@sha256:8a8731e454502e7328f85d9389f90c39deae7061f50222a91f50032606d0af89
   feed-requests-service:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-feed-requests-7.5.1-hardened
     image: localhost/tomori/monitorss-feed-requests:7.5.1-hardened
   feed-requests-postgres-migration:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-feed-requests-migrate-7.5.1-hardened
     image: localhost/tomori/monitorss-feed-requests:7.5.1-hardened
   discord-rest-listener-service:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     container_name: ${COMPOSE_PROJECT_NAME}-discord-listener-7.5.1-rest
     image: ghcr.io/synzen/monitorss-discord-rest-listener@sha256:12b95d37acb062742842f5d6cd7c9c3302dcf791a25cb39b264018e5bb9cc2ed
   mongo:
-    container_name: ${COMPOSE_PROJECT_NAME}-mongo-9.0.8-database
-    image: mongo@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    container_name: ${COMPOSE_PROJECT_NAME}-mongo-9.0.9-database
+    image: mongo@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5
   rabbitmq-broker:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     container_name: ${COMPOSE_PROJECT_NAME}-rabbitmq-broker-4.4.1-management-alpine
-    image: rabbitmq@sha256:ad4bab5e9f3a2651ef2e0533721e5a52864e884e27986c4e02967ebd7e96f387
+    image: rabbitmq@sha256:e9c134e8b52728c318298028ece105cee663df795de370155869843fcdd04a1a
   feed-requests-postgres-db:
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     container_name: ${COMPOSE_PROJECT_NAME}-postgres-18.7-alpine
-    image: postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    image: postgres@sha256:ac1095d3d8f13389d89c7e136adc59e9052b550bb5be1cd5f32348e81502a35a
   feed-requests-redis-cache:
-    container_name: ${COMPOSE_PROJECT_NAME}-redis-8.12.0-alpine
-    image: redis@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    container_name: ${COMPOSE_PROJECT_NAME}-redis-8.12.2-alpine
+    image: redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2

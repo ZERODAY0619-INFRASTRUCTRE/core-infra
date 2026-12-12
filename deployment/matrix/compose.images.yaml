@@ -2,18 +2,23 @@
 name: mautrix-discord
 services:
   origin:
+    security_opt: [no-new-privileges:true]
     container_name: synapse
-    image: localhost/tomori/caddy:2.11.9-coraza-r1
+    image: localhost/tomori/caddy:2.11.9-coraza-r2
     pull_policy: never
   homeserver:
-    container_name: ${COMPOSE_PROJECT_NAME}-homeserver-1.166.0-oidc
-    image: localhost/tomori/synapse:1.166.0-oidc
+    security_opt: [no-new-privileges:true]
+    container_name: ${COMPOSE_PROJECT_NAME}-homeserver-1.167.0-oidc
+    image: localhost/tomori/synapse:1.167.0-oidc
     pull_policy: never
   bridge:
-    container_name: ${COMPOSE_PROJECT_NAME}-bridge-0.7.7-go-hardened
-    image: localhost/tomori/mautrix-discord:0.7.7-go-hardened
+    security_opt: [no-new-privileges:true]
+    container_name: ${COMPOSE_PROJECT_NAME}-bridge-0.7.7-go-hardened-r2
+    image: localhost/tomori/mautrix-discord:0.7.7-go-hardened-r2
     pull_policy: never
   postgres:
-    container_name: ${COMPOSE_PROJECT_NAME}-postgres-17.12-alpine-hardened
-    image: localhost/tomori/postgres:17.12-alpine-hardened
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres-17.12-alpine-hardened-r2
+    image: localhost/tomori/postgres:17.12-alpine-hardened-r2
     pull_policy: never

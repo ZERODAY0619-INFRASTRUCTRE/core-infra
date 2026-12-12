@@ -1,7 +1,8 @@
-From 2d0ee8d23c98a9ba70858a85ee7767505cec10b4 Mon Sep 17 00:00:00 2001
+From 8285b121e61b3067f492d73e3519ebbdd8eb6187 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 2/9] ui: adapt the management workspace to its available space
+Subject: [PATCH 02/11] ui: adapt the management workspace to its available
+ space
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
 
@@ -1633,7 +1634,7 @@ index 69ea73643bcbb2eaa54a134e46a53daf83a6a60f..f2666cc5a0e821e663ec0d2f37c39ec3
        </section>
  
 diff --git a/package.json b/package.json
-index 7ab40c007b99d43c059b4556747eaac74f52eb77..a4389ea9f98400e504c2a9b4530090c673835965 100644
+index 84d69777e4a38d953de37b85fa0849c88ff87c90..9a8dca24c36cf7f04582486b7a7820169c0dc447 100644
 --- a/package.json
 +++ b/package.json
 @@ -24,6 +24,7 @@

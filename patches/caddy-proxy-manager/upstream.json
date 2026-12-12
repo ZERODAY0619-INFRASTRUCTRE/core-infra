@@ -1,49 +1,57 @@
 {
   "repository": "https://github.com/ingres-si/ingressi.git",
-  "version": "2.12.0",
-  "commit": "5a95dc27dcf38edb1a72c222359d6581f4a3d720",
+  "version": "2.13.0",
+  "commit": "1418a542db5be4c6bab8c3c7f1543e04eef99d08",
   "format": "git-format-patch",
   "revision": 1,
   "author": "zeroday0619 <escha@zeroday0619.dev>",
   "patches": [
     {
       "file": "0001-infra-preserve-TOMORI-deployment-behavior-on-Ingressi-2.12.0.patch",
-      "sha256": "c31bc41aa9a314bf388419f9f4703da917a60b92660bd8671e1e1d9b4b561ee3"
+      "sha256": "ccd6548f02d50b1b7641866c597e1a0f545b9958ce18f5fe234d90dfe3f0e7ad"
     },
     {
       "file": "0002-ui-adapt-the-management-workspace-to-its-available-space.patch",
-      "sha256": "4a4c63f22bc73ad979f4ebd8f97c46931c63b991566ec70b35967bd9caed9ec8"
+      "sha256": "df3f5b4970853c420baf9a2814ce0c3e5e853775c7fce9969a1c0e61a4dc8b02"
     },
     {
       "file": "0003-ui-apply-Fluent-materials-to-navigation-and-floating-controls.patch",
-      "sha256": "2b98018068228cbd961c50ddcebb9570469d25f97c241e1393d461d4c181ff13"
+      "sha256": "29bf44e4882dd45c833768b1c86c8175c79ffd9bd4447d6f21f2a5f86e7cd51d"
     },
     {
       "file": "0004-ui-apply-acrylic-to-error-and-maintenance-pages.patch",
-      "sha256": "732343f6d6530c415e78a4fb85bfd61aeecc677e4a54304490c5765725616656"
+      "sha256": "8bbc861ddbba98945f618e349abaede2b05b6d0af4884a818388c45250eb0772"
     },
     {
       "file": "0005-ui-refine-mobile-error-acrylic.patch",
-      "sha256": "9b6e6c003b531e95f01a57f0a3286929789baf12bd2b501deb46007403861d5a"
+      "sha256": "dd2bdd1882c0966d973be0651b9e286fb0649dcdec09ed5584b02bab576cca88"
     },
     {
       "file": "0006-ui-remove-error-page-feedback.patch",
-      "sha256": "500ced9915df608f43754602e4292b451ae50d2d2b1159e40a944ebb12b73563"
+      "sha256": "a54785ca81891a692480b0350d91f28b4329e2ff13c70ef04107d9ca12a265b8"
     },
     {
       "file": "0007-ui-apply-acrylic-to-the-Anubis-protection-panel.patch",
-      "sha256": "6bf43645a7eaf4f8f359c83b7838760851550731a9f04b2ba1e075959b645372"
+      "sha256": "924e34b3435ccb107d0af354b9a680cf2cae24600a7fd44ee7144480a889c7c6"
     },
     {
       "file": "0008-auth-verify-ES512-tokens-for-the-configured-OIDC-provider.patch",
-      "sha256": "444febb52c0f128b21f0db31ca3ca85f91ae2e3f786cf511c29d0ce4a83abcf1"
+      "sha256": "6440ea5a558295e66e12f207e443c81eff1ff3c2536eb37ec2e52853c682d467"
     },
     {
       "file": "0009-ui-prefer-the-configured-OIDC-provider-on-the-login-page.patch",
-      "sha256": "32d88bf0d127932908d5ca3dae7945479c45929d4c0367eb8ee9c436ba1add40"
+      "sha256": "f3e081da4733d2cf81df093cb0a92f1a20d289bc13dbca13cdf03e7986c32aac"
+    },
+    {
+      "file": "0010-build-refresh-application-packages-and-isolate-XML-parser-versions.patch",
+      "sha256": "3992c2e25d26561e4c8beaaebfb3cf9a6f4b32b5417812fa12aada79d1cd4941"
+    },
+    {
+      "file": "0011-build-pin-the-web-and-Anubis-images-to-Bun-1.4.5.patch",
+      "sha256": "a0cf31ba7abc176c08fc58aacaf843ce875a4a79bf275ab222cfec7887f1196b"
     }
   ],
   "cover_letter": "0000-cover-letter.patch",
-  "cover_letter_sha256": "34315c16568a49557a825f8d21a6ef2a4aa9629d9326c1e88080a4cae8c0f5d3",
-  "patched_tree": "0eec7a084bca23ce1d928acb4e4aac052d3f3482"
+  "cover_letter_sha256": "121a2ed3be278b951947dedcd0715103cd39fb45022e2418e05d012aff39a357",
+  "patched_tree": "81ea6bd577084ef5e10d482baec3a8da5d8a714c"
 }

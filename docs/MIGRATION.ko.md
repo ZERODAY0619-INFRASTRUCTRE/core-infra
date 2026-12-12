@@ -44,7 +44,7 @@ Compose의 `environment`는 `.env`의 접두사 변수를 각 서비스가 기�
 3. 기존 `.env`의 `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, `CPM_ANUBIS_IMAGE`를 확인한다.
    기본 빌드를 사용하면 이 세 항목을 비운다. 다른 저장소의 이미지를 사용하면 전체 참조와
    일치하는 `CPM_WEB_TAG`, `CPM_CADDY_TAG`, `CPM_ANUBIS_TAG`를 각각 지정한다.
-   예를 들어 웹의 태그가 `2.12.0-oidc-r2`라면 `CPM_WEB_TAG=2.12.0-oidc-r2`로 설정한다.
+   예를 들어 웹의 태그가 `2.13.0-oidc-r2`라면 `CPM_WEB_TAG=2.13.0-oidc-r2`로 설정한다.
 4. `docker compose --env-file .env --profile "*" config --images`로 이미지 목록을 확인한다.
    버전과 플래버를 바꾸면 Compose가 컨테이너를 다시 만든다. 같은 네트워크 네임스페이스를 쓰는
    서비스는 함께 전환한다. 외부 스크립트는 컨테이너 이름 대신 `docker compose ps -q icpm-web`처럼

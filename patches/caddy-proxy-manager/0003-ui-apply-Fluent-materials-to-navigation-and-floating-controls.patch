@@ -1,7 +1,7 @@
-From f0d5747f0b97644065cc77bc303978b1f64f4c13 Mon Sep 17 00:00:00 2001
+From 06412858fb45541dce84c36e3cbf8c911e93e51d Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 3/9] ui: apply Fluent materials to navigation and floating
+Subject: [PATCH 03/11] ui: apply Fluent materials to navigation and floating
  controls
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>

@@ -41,4 +41,4 @@ sudo -n docker build --network host \
 
 sudo -n docker build --network host \
     --file "$script_directory/mautrix-discord-go-secure.Dockerfile" \
-    --tag localhost/tomori/mautrix-discord:0.7.7-go-hardened "$script_directory"
+    --tag localhost/tomori/mautrix-discord:0.7.7-go-hardened-r2 "$script_directory"
