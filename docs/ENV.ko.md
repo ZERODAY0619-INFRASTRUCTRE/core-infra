@@ -99,4 +99,4 @@ CI에서는 로컬 비밀 파일이 없으므로 알려진 실제 값과의 대�
 
 ## Anubis 콘솔 설정
 
-`CPM_ANUBIS_IMAGE`는 전용 실행기가 포함된 Anubis 이미지 태그다. `ANUBIS_PRIVATE_KEY_HEX`는 계속 루트 `.env`에서 관리한다. 챌린지·쿠키 유지시간·언어 등의 비밀이 아닌 운영 옵션은 [CPM Settings](ANUBIS.ko.md)에서 관리한다.
+Anubis 기본 이미지는 전용 실행기를 포함한다. 이미지 재정의는 [이름 변경 절차](MIGRATION.ko.md#이미지와-컨테이너-이름-변경)를 따른다. `ANUBIS_PRIVATE_KEY_HEX`는 계속 루트 `.env`에서 관리한다. 챌린지·쿠키 유지시간·언어 등의 비밀이 아닌 운영 옵션은 [CPM Settings](ANUBIS.ko.md)에서 관리한다.

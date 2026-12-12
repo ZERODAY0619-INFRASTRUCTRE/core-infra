@@ -2,6 +2,7 @@
 set -eu
 
 script_directory=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+geoip_image=$(python3 "$script_directory/../../scripts/images.py" geoipupdate)
 package_directory=$(mktemp -d)
 trap 'rm -rf "$package_directory"' EXIT HUP INT TERM
 
@@ -20,24 +21,24 @@ printf '%s  %s\n' \
 
 sudo -n docker build --network none \
     --file "$script_directory/geoipupdate.Dockerfile" \
-    --tag cpm-geoipupdate:8.0.0-brotli-1.2.1-r0 "$package_directory"
+    --tag localhost/tomori/geoipupdate:8.0.0-brotli-base "$package_directory"
 sudo -n docker build --network none \
     --file "$script_directory/mautrix-discord.Dockerfile" \
-    --tag mautrix-discord:sha065405ca-brotli-1.2.1-r0 "$package_directory"
+    --tag localhost/tomori/mautrix-discord:0.7.7-brotli-base "$package_directory"
 
 sudo -n docker build --network host \
-    --build-arg BASE_IMAGE=cpm-geoipupdate:8.0.0-brotli-1.2.1-r0 \
+    --build-arg BASE_IMAGE=localhost/tomori/geoipupdate:8.0.0-brotli-base \
     --file "$script_directory/alpine-secure.Dockerfile" \
-    --tag cpm-geoipupdate:8.0.0-security-20261024 "$script_directory"
+    --tag localhost/tomori/geoipupdate:8.0.0-alpine-base "$script_directory"
 sudo -n docker build --network host \
-    --build-arg BASE_IMAGE=mautrix-discord:sha065405ca-brotli-1.2.1-r0 \
+    --build-arg BASE_IMAGE=localhost/tomori/mautrix-discord:0.7.7-brotli-base \
     --file "$script_directory/alpine-secure.Dockerfile" \
-    --tag mautrix-discord:security-20261024 "$script_directory"
+    --tag localhost/tomori/mautrix-discord:0.7.7-alpine-base "$script_directory"
 
 sudo -n docker build --network host \
     --file "$script_directory/geoipupdate-go-secure.Dockerfile" \
-    --tag cpm-geoipupdate:8.0.0-security-go-20261024 "$script_directory"
+    --tag "$geoip_image" "$script_directory"
 
 sudo -n docker build --network host \
     --file "$script_directory/mautrix-discord-go-secure.Dockerfile" \
-    --tag mautrix-discord:security-go-20261024 "$script_directory"
+    --tag localhost/tomori/mautrix-discord:0.7.7-go-hardened "$script_directory"

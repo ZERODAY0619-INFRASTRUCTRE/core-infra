@@ -1,13 +1,19 @@
 services:
   prometheus:
+    container_name: ${COMPOSE_PROJECT_NAME}-prometheus-3.16.0-metrics
     image: prom/prometheus:v3.16.0
   otel-collector:
+    container_name: ${COMPOSE_PROJECT_NAME}-otel-collector-0.166.0-contrib
     image: otel/opentelemetry-collector-contrib:0.166.0
   source-nginx:
+    container_name: ${COMPOSE_PROJECT_NAME}-source-nginx-1.31.10-proxy
     image: nginx:1.31.10
   telemetry-gateway:
+    container_name: ${COMPOSE_PROJECT_NAME}-telemetry-gateway-1.31.10-nginx
     image: nginx:1.31.10
   loki:
+    container_name: ${COMPOSE_PROJECT_NAME}-loki-3.7.11-logs
     image: grafana/loki:3.7.11
   grafana:
-    image: infra-update-20261101/grafana-home-guard:13.3.2
+    container_name: ${COMPOSE_PROJECT_NAME}-web-13.3.2-home-guard
+    image: localhost/tomori/grafana:13.3.2-home-guard

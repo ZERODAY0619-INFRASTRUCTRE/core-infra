@@ -34,9 +34,29 @@ Compose의 `environment`는 `.env`의 접두사 변수를 각 서비스가 기�
 `python3 scripts/render-config.py`가 방화벽·Caddy·Anubis 템플릿에 같은 환경값을 적용한다.
 운영 전환은 [NetGuard 인스턴스 설치 절차](../README.md)를 따른다.
 
+## 이미지와 컨테이너 이름 변경
+
+1. 기존 프로젝트 이름과 볼륨 연결을 먼저 기록한다. CPM 운영 유닛은 `-p cpm`을 사용한다.
+   컨테이너 이름을 바꾸려고 프로젝트 이름을 변경하면 다른 볼륨을 사용할 수 있다.
+2. `./scripts/build.sh all`로 관리 웹, Caddy, Anubis, NetGuard와 ClickHouse를 빌드한다.
+   GeoIPUpdate를 사용하는 환경은 `deployment/brotli/build-brotli-images.sh`도 실행한다.
+   `python3 scripts/images.py web`처럼 구성 요소별 기본 빌드 태그를 확인한다.
+3. 기존 `.env`의 `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, `CPM_ANUBIS_IMAGE`를 확인한다.
+   기본 빌드를 사용하면 이 세 항목을 비운다. 다른 저장소의 이미지를 사용하면 전체 참조와
+   일치하는 `CPM_WEB_TAG`, `CPM_CADDY_TAG`, `CPM_ANUBIS_TAG`를 각각 지정한다.
+   예를 들어 웹의 태그가 `2.12.0-oidc-r2`라면 `CPM_WEB_TAG=2.12.0-oidc-r2`로 설정한다.
+4. `docker compose --env-file .env --profile "*" config --images`로 이미지 목록을 확인한다.
+   버전과 플래버를 바꾸면 Compose가 컨테이너를 다시 만든다. 같은 네트워크 네임스페이스를 쓰는
+   서비스는 함께 전환한다. 외부 스크립트는 컨테이너 이름 대신 `docker compose ps -q icpm-web`처럼
+   서비스 이름으로 조회한다. 고정된 컨테이너 이름은 단일 인스턴스용이다.
+5. VPS용 `compose.images.yml`을 병합할 때도 기존 프로젝트 이름을 사용한다.
+   Keycloak은 별도 프로젝트다. `deployment/keycloak/compose.names.yaml`을 단독으로 실행하지 않는다.
+   비공개 기본 파일과 병합한 결과에서 실제 이미지 버전, 기존 네트워크, DB 경로를 확인한다.
+   새 프로젝트로 이전할 때는 먼저 격리된 복구 시험을 마친 뒤 한쪽 DB에서만 쓰기를 허용한다.
+
 ## 전환 시점
 
-- 공통 web·Caddy 및 Anubis 실행기 이미지를 빌드하고 `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, `CPM_ANUBIS_IMAGE`에 빌드 태그를 설정한다.
+- 위에서 확인한 이미지 태그와 실제 실행할 이미지 ID를 대조한다.
 - 운영 DB·볼륨과 기존 환경설정 백업을 준비하고 기존 이미지 ID/태그를 기록한다.
 - 기존 Compose 프로젝트 이름 `cpm`과 볼륨이 맞는지 확인한다. 운영 유닛은 `-p cpm`을 지정해 기존 `cpm_*` 볼륨을 사용한다.
 - 기존 서비스 관리 방식과 systemd 타이머를 함께 전환한다. 같은 서버에서 두 구성을 동시에 올리지 않는다.

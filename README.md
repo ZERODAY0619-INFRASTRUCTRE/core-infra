@@ -23,7 +23,7 @@ cp -n .env.example .env
 - `config/templates/`: 환경값으로 생성할 방화벽·Caddy·Anubis 정책
 - `deployment/`, `scripts/`: 배포 및 검증 도구
 
-두 인스턴스는 같은 앱 소스와 이미지를 사용한다. 기본 프로젝트 이름은 `cpm-preview`이며,
+두 인스턴스는 같은 앱 소스와 이미지를 사용한다. 새 설치의 기본 프로젝트 이름은 `core-infra`다.
 운영 전환 전 [이전 안내](docs/MIGRATION.ko.md)를 따른다. 같은 호스트에서 고정 네트워크와
 공개 포트가 겹치는 구성을 병렬 실행하지 않는다.
 
@@ -32,7 +32,26 @@ cp -n .env.example .env
 실제 `.env`, DB, 키, 로그, 생성 소스와 백업은 업로드하지 않는다.
 기존 운영 디렉터리와 과거 앱 저장소는 이전·복구용으로 보존하며 새 업로드 대상은 이 저장소다.
 
-## 2026-10 보안 이미지
+## 이미지와 컨테이너 이름
+
+직접 빌드하는 이미지는 `localhost/tomori/<구성 요소>:<버전>-<플래버>[-r번호]`, 컨테이너는 `<프로젝트>-<역할>-<버전>-<플래버>[-r번호]` 형식으로 표기한다.
+플래버는 이미지의 용도나 런타임을 나타낸다. 같은 버전에서 패치만 바뀌면 마지막 빌드 번호를 올린다.
+
+| 구성 요소 | 로컬 이미지 | 컨테이너 예시 |
+| --- | --- | --- |
+| 관리 웹 | `localhost/tomori/ingressi:2.12.0-oidc-r1` | `cpm-icpm-web-2.12.0-oidc-r1` |
+| Caddy | `localhost/tomori/caddy:2.11.9-coraza-r1` | `cpm-pcpm-caddy-2.11.9-coraza-r1` |
+| Keycloak | `localhost/tomori/keycloak:26.8.2-jdk25-uds` | `sso-keycloak-26.8.2-jdk25-uds` |
+
+`python3 scripts/images.py web`는 공개 Compose 기본값에서 웹 이미지 이름을 읽는다.
+빌드와 CI도 이 도구로 같은 태그를 사용한다. 원본 소스 식별자는 패치 명세와 이미지의 OCI revision 레이블에서 확인한다.
+다이제스트로 고정한 외부 이미지는 원래 참조를 유지한다.
+
+기존 배포에서는 [이전 절차](docs/MIGRATION.ko.md#이미지와-컨테이너-이름-변경)를 먼저 확인한다.
+[Keycloak 이름 설정](deployment/keycloak/compose.names.yaml)은 별도 SSO 프로젝트의
+비공개 서비스 정의 위에 적용하는 파일이다. 사용자 DB, 인증서, 정책과 접속 주소는 포함하지 않는다.
+
+## 보안 이미지
 
 `scripts/build.sh`는 보안 의존성 갱신이 포함된 앱 패치 시리즈를 검증한 뒤
 웹 이미지를 빌드한다. 별도 보안 패치를 다시 적용하지 않는다. Bun 1.4.4와 갱신된 잠금 파일을 사용한다.
@@ -44,7 +63,7 @@ GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpin
 검사한 뒤 Bun만 교체하는 긴급 복구용 빌드다. 새 앱 빌드에는 `scripts/build.sh`를 사용한다.
 
 Compose의 웹 서비스에는 자동 빌드 설정이 없다. 배포 전 보안 이미지를 빌드하고,
-`.env`의 이미지 태그를 확인한다. 이미지가 없으면 배포를 중단한다.
+`docker compose --env-file .env --profile "*" config --images`로 적용할 태그를 확인한다. 이미지가 없으면 배포를 중단한다.
 
 ### Keycloak을 기본 로그인으로 설정하기
 

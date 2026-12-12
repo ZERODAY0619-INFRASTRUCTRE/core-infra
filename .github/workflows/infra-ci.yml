@@ -33,6 +33,7 @@ jobs:
           python3 -m unittest discover -s deployment -p 'test_observe_tailnet.py'
           python3 -m unittest discover -s scripts -p 'test_site_config.py'
           python3 -m unittest discover -s scripts -p 'test_app_source.py'
+          python3 -m unittest discover -s scripts -p 'test_images.py'
       - name: Scan publishable files and Git history for credentials
         run: python3 scripts/scan-publish.py
 
@@ -84,29 +85,27 @@ jobs:
       - name: Build production image
         env:
           COMPONENT: ${{ matrix.component }}
-        run: |
-          if [ "$COMPONENT" = netguard ]; then
-            docker build --tag cpm-netguard:ci deployment/netguard
-          else
-            ./scripts/build.sh "$COMPONENT"
-          fi
+        run: ./scripts/build.sh "$COMPONENT"
       - name: Smoke test image runtime
         env:
           COMPONENT: ${{ matrix.component }}
         run: |
-          if [ "$COMPONENT" = netguard ]; then
-            docker run --rm --network none --entrypoint python3 cpm-netguard:ci --version
-            docker run --rm --network none --entrypoint nft cpm-netguard:ci --version
-          else
-            REV=$(python3 -c 'import json; print(json.load(open("patches/caddy-proxy-manager/upstream.json"))["patched_tree"][:12])')
-            if [ "$COMPONENT" = web ]; then
-              docker run --rm --network none --entrypoint bun "cpm-web:$REV" --version
-            elif [ "$COMPONENT" = anubis ]; then
-              docker run --rm --network none --entrypoint /ko-app/anubis "cpm-anubis:$REV" --version
-              docker run --rm --network none --entrypoint bun "cpm-anubis:$REV" --version
-              python3 scripts/test-anubis-runtime.py --image "cpm-anubis:$REV"
-            else
-              docker run --rm --network none --entrypoint caddy "cpm-caddy:$REV" version
-              docker run --rm --network none --entrypoint caddy "cpm-caddy:$REV" list-modules
-            fi
-          fi
+          image=$(python3 scripts/images.py "$COMPONENT")
+          case "$COMPONENT" in
+            netguard)
+              docker run --rm --network none --entrypoint python3 "$image" --version
+              docker run --rm --network none --entrypoint nft "$image" --version
+              ;;
+            web)
+              docker run --rm --network none --entrypoint bun "$image" --version
+              ;;
+            anubis)
+              docker run --rm --network none --entrypoint /ko-app/anubis "$image" --version
+              docker run --rm --network none --entrypoint bun "$image" --version
+              python3 scripts/test-anubis-runtime.py --image "$image"
+              ;;
+            caddy)
+              docker run --rm --network none --entrypoint caddy "$image" version
+              docker run --rm --network none --entrypoint caddy "$image" list-modules
+              ;;
+          esac

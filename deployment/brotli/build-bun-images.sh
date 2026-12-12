@@ -21,10 +21,10 @@ build_image() {
 
 build_image cpm-web:a93ba568bc8b-arm64 \
     sha256:3cd33dea9062239463ac703b8db42b6b24611a8c5a1ce5c9fba5cb186ef9eee1 \
-    cpm-web:bun-1.4.4-a93ba568bc8b
+    localhost/tomori/bun:1.4.4-web-recovery
 build_image cpm-web:grafana-proxy-20260922 \
     sha256:6ae978b3878d22edec35d56ab5525e905ea6fffa1d60b334a629dc4958f3b322 \
-    cpm-web:bun-1.4.4-grafana-proxy-20260922
+    localhost/tomori/bun:1.4.4-grafana-proxy-recovery
 build_image cpm-anubis:a93ba568bc8b-arm64 \
     sha256:6f49536950ab1683e494bb50f108bdd15d962fab7a145c71addc3c445a84bf86 \
-    cpm-anubis:bun-1.4.4-a93ba568bc8b
+    localhost/tomori/bun:1.4.4-anubis-recovery

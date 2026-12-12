@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
 """Offline repository/Compose contract checks; no daemon calls or secret resolution."""
-import json, subprocess, pathlib, re, os, tempfile
+import json, subprocess, pathlib, tempfile
+from images import check_names, compose
 from site_config import settings, render, KEYS
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-
-def compose(*overlays):
-    files = [arg for name in ("compose.yaml", *overlays) for arg in ("-f", str(ROOT / name))]
-    return json.loads(subprocess.check_output([
-        "docker", "compose", "--env-file", str(ROOT / ".env.example"), *files,
-        "--profile", "*", "config", "--no-env-resolution", "--format", "json"
-    ], cwd=ROOT, text=True, env={k:v for k,v in os.environ.items() if k not in {line.split("=", 1)[0] for line in (ROOT / ".env.example").read_text().splitlines() if "=" in line and not line.startswith("#")}}))
 
 def contract(config):
     keys = ("init", "network_mode", "networks", "ports", "cap_add", "cap_drop", "security_opt",
@@ -31,6 +25,7 @@ def contract(config):
 def main():
     site = settings(ROOT / ".env.example", environ={})
     c = compose()
+    check_names(c)
     assert contract(c) == json.loads((ROOT / "config/common/deployment-contract.json").read_text()), "Deployment network/volume contract changed"
     keycloak = compose("compose.keycloak.yaml")
     dependencies = keycloak["services"]["pcpm-web"]["depends_on"]

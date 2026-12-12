@@ -59,7 +59,7 @@ python3 scripts/app-source.py prepare
 ./scripts/build.sh
 ```
 
-빌드 출력에 맞춰 루트 `.env`의 `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, `CPM_ANUBIS_IMAGE`를 설정한다.
+기본 빌드는 Compose의 태그를 사용한다. 다른 이미지는 [이전 절차](MIGRATION.ko.md#이미지와-컨테이너-이름-변경)에 맞춰 설정한다.
 기존 `ANUBIS_PRIVATE_KEY_HEX`는 그대로 유지한다. 기존 배포에서 최초 반영 전 DB와 설정을 백업한다. 다음 명령은 운영 CPM 전체를 재시작하므로 점검 시간에 실행한다.
 
 ```sh
@@ -93,7 +93,7 @@ User-Agent 검증과 authentik 인증은 유지한다. 유효한 쿠키가 탈�
 사용하는 다른 IP에서도 재사용될 수 있다. User-Agent는 인증 자격 증명이 아니다.
 추가 허용 호스트 외의 IP 제한과 SSO의 비인증 요청에 대한 챌린지는 유지한다.
 
-ICPM과 PCPM은 루트 `.env`의 `CPM_WEB_IMAGE`로 지정한 웹 이미지를 함께 사용한다.
+ICPM과 PCPM은 Compose에 지정한 웹 이미지를 함께 사용한다.
 
 `deployment/anubis/test-relay.ts`는 Bun, Caddy 2.11.4, Anubis 1.27.0을 사용한 격리 검사다.
 IP 변경, WebSocket 메시지, POST 본문 보존, 잘못된 쿠키, 다른 호스트의 IP 제한을 검증한다.

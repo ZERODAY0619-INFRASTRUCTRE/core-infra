@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from images import check_names
+
 ROOT = Path(__file__).resolve().parent.parent
 RELAY = "pcpm-authentik-relay"
 OIDC_SETTINGS = ("PROVIDER_ID", "ISSUER", "AUDIENCE", "JWKS_URI")
@@ -16,8 +18,10 @@ WAIT = ["--wait", "--wait-timeout", "240"]
 def keycloak_configured(compose):
     # Read the resolved service environment without printing site configuration.
     model = subprocess.check_output([*compose, "config", "--no-env-resolution",
-                                     "--format", "json", "pcpm-web"])
-    environment = json.loads(model)["services"]["pcpm-web"]["environment"]
+                                     "--format", "json"])
+    config = json.loads(model)
+    check_names(config)
+    environment = config["services"]["pcpm-web"]["environment"]
     return all((environment.get("INGRESSI_VERIFIED_OIDC_" + key) or "").strip()
                for key in OIDC_SETTINGS)
 
@@ -55,5 +59,7 @@ if __name__ == "__main__":
     separator = sys.argv.index("--")
     try:
         run(sys.argv[1:separator], sys.argv[separator + 1:])
+    except ValueError as error:
+        sys.exit(str(error))
     except subprocess.CalledProcessError as error:
         sys.exit(error.returncode)

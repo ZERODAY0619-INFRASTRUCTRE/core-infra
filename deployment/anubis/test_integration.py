@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise real Caddy + Anubis in disposable containers; no production state.
-Requires Docker, openssl and the locally built Caddy/Bun dependency images.
+Requires Docker, openssl and the locally built Caddy and web images.
 """
 import gzip
 import base64
@@ -29,19 +29,19 @@ def main():
     caddy = f'cpm-anubis-test-caddy-{os.getpid()}'
     anubis = f'cpm-anubis-test-filter-{os.getpid()}'
     websocket = f'cpm-anubis-test-ws-{os.getpid()}'
+    web_image = run('python3', str(ROOT / 'scripts/images.py'), 'web')
+    caddy_image = run('python3', str(ROOT / 'scripts/images.py'), 'caddy')
     with tempfile.TemporaryDirectory(prefix='cpm-anubis-test-') as tmp:
         work = Path(tmp)
         work.chmod(0o755)
         run('python3', str(ROOT / 'scripts/render-config.py'), '--use-policy-templates', '--env-file', str(ROOT / '.env.example'), '--output', str(work / 'generated'))
-        module = ROOT / 'apps/caddy-proxy-manager/src/lib/caddy-anubis.ts'
+        modules = ROOT / 'apps/caddy-proxy-manager/src/lib'
         gate = json.loads(run('docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'bun',
-            '-v', f'{module}:/tmp/gate.ts:ro', 'cpm-icpm-deps:local', '-e',
-            f'import {{buildAnubisGate}} from "/tmp/gate.ts"; console.log(JSON.stringify(buildAnubisGate("{DOMAIN}")))'))
+            '-v', f'{modules}:/tmp/lib:ro', web_image, '-e',
+            f'import {{buildAnubisGate}} from "/tmp/lib/caddy-anubis.ts"; console.log(JSON.stringify(buildAnubisGate("{DOMAIN}")))'))
         run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
             '-subj', f'/CN=dashboard.{DOMAIN}', '-addext', f'subjectAltName=DNS:dashboard.{DOMAIN},DNS:sso.{DOMAIN},DNS:future.{DOMAIN}',
             '-keyout', f'{tmp}/key.pem', '-out', f'{tmp}/cert.pem')
-        # Disposable test key only; the non-root Caddy container must read it.
-        (work / 'key.pem').chmod(0o644)
         config = {
             'admin': {'listen': '127.0.0.1:2019'},
             'apps': {
@@ -59,18 +59,21 @@ def main():
             },
         }
         (work / 'config.json').write_text(json.dumps(config))
+        # Only the disposable fixtures need to be readable by the non-root test containers.
+        for fixture in ('key.pem', 'cert.pem', 'config.json', 'generated/anubis/botPolicies.json'):
+            (work / fixture).chmod(0o644)
         try:
             run('docker', 'run', '-d', '--name', caddy, '-p', '127.0.0.1::8443', '-p', '127.0.0.1::8080',
-                '-v', f'{tmp}:/test:ro', 'cpm-pcpm-caddy:local', 'caddy', 'run', '--config', '/test/config.json')
+                '-v', f'{tmp}:/test:ro', caddy_image, 'caddy', 'run', '--config', '/test/config.json')
             run('docker', 'run', '-d', '--name', anubis, '--network', f'container:{caddy}',
                 '--read-only', '--tmpfs', '/tmp', '--cap-drop', 'ALL',
-                '-v', f'{work}/generated/anubis/botPolicies.yaml:/policy.yaml:ro',
+                '-v', f'{work}/generated/anubis/botPolicies.json:/policy.json:ro',
                 '-e', 'BIND=127.0.0.1:8923', '-e', 'TARGET=http://127.0.0.1:8924',
-                '-e', 'METRICS_BIND=:8925', '-e', 'POLICY_FNAME=/policy.yaml',
+                '-e', 'METRICS_BIND=:8925', '-e', 'POLICY_FNAME=/policy.json',
                 '-e', 'COOKIE_SECURE=true', '-e', 'COOKIE_PARTITIONED=false',
                 '-e', f'REDIRECT_DOMAINS=*.{DOMAIN}', IMAGE)
             run('docker', 'run', '-d', '--name', websocket, '--network', f'container:{caddy}',
-                '--entrypoint', 'bun', 'cpm-icpm-deps:local', '-e',
+                '--entrypoint', 'bun', web_image, '-e',
                 'Bun.serve({port:8990,hostname:"127.0.0.1",fetch(r,s){if(s.upgrade(r))return;return new Response("upgrade required",{status:400})},websocket:{message(w,m){w.send(m)}}})')
             port = int(run('docker', 'port', caddy, '8443/tcp').rsplit(':', 1)[1])
             plain_port = int(run('docker', 'port', caddy, '8080/tcp').rsplit(':', 1)[1])

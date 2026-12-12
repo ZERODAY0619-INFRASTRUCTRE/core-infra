@@ -1,0 +1,21 @@
+# Apply over the site's private Compose file. Preserve its networks, volumes and upstream digest pins.
+name: sso
+services:
+  front:
+    container_name: ${COMPOSE_PROJECT_NAME}-ingress-2.11.9-caddy-tls
+  front-guard:
+    image: &guard localhost/tomori/netguard:0.2.0-sso
+    container_name: ${COMPOSE_PROJECT_NAME}-front-guard-0.2.0-netguard
+  keycloak:
+    image: localhost/tomori/keycloak:26.8.2-jdk25-uds
+    container_name: ${COMPOSE_PROJECT_NAME}-keycloak-26.8.2-jdk25-uds
+  keycloak-guard:
+    image: *guard
+    container_name: ${COMPOSE_PROJECT_NAME}-keycloak-guard-0.2.0-netguard
+  keycloak-tls:
+    container_name: ${COMPOSE_PROJECT_NAME}-keycloak-proxy-2.11.9-caddy-tls
+  postgres:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres-18.7-alpine
+  postgres-guard:
+    image: *guard
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres-guard-0.2.0-netguard

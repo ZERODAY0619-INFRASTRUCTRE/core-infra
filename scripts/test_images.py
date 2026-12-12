@@ -1,0 +1,67 @@
+"""Verify release names and isolation through the Docker Compose entry point."""
+import json
+import os
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from images import COMPONENTS, ROOT, TAG, check_names, compose
+
+
+def render(project, *files, settings=None, base=None):
+    flags = [part for path in files for part in ("-f", str(path))]
+    env = {key: os.environ[key] for key in ("PATH", "HOME") if key in os.environ}
+    output = subprocess.check_output([
+        "docker", "compose", "--env-file", str(ROOT / ".env.example"), "-p", project,
+        *flags, "--profile", "*", "config", "--no-env-resolution", "--format", "json",
+    ], input=json.dumps(base) if base else None, cwd=ROOT, env={**env, **(settings or {})}, text=True)
+    return json.loads(output)
+
+
+class ReleaseNames(unittest.TestCase):
+    def test_build_ignores_site_settings_and_matches_compose(self):
+        with patch.dict(os.environ, CPM_WEB_IMAGE="example.invalid/web:wrong", CPM_WEB_TAG="wrong"):
+            model = compose()
+        check_names(model)
+        services = model["services"]
+        manifest = json.loads((ROOT / "patches/caddy-proxy-manager/upstream.json").read_text())
+        self.assertTrue(services["icpm-web"]["image"].startswith(
+            "localhost/tomori/ingressi:" + manifest["version"] + "-oidc-"))
+        for component, service in COMPONENTS.items():
+            with self.subTest(component=component):
+                output = subprocess.check_output(["python3", "scripts/images.py", component],
+                                                 text=True, cwd=ROOT)
+                self.assertEqual(output.strip(), services[service]["image"])
+
+    def test_project_prefix_and_override_follow_the_tag(self):
+        base = render("cpm", "compose.yaml", "compose.release.yaml")
+        check_names(base)
+        other = render("secondary", "compose.yaml", settings={"CPM_WEB_TAG": "2.12.0-oidc-r2"})
+        check_names(other)
+        for project, model in [("cpm", base), ("secondary", other)]:
+            self.assertEqual(model["name"], project)
+            for key, volume in model["volumes"].items():
+                self.assertEqual(volume["name"], project + "_" + key)
+        for name in ("icpm-web", "pcpm-web"):
+            self.assertEqual(other["services"][name]["container_name"], "secondary-" + name + "-2.12.0-oidc-r2")
+            self.assertEqual(other["services"][name]["image"], "localhost/tomori/ingressi:2.12.0-oidc-r2")
+        wrong = render("cpm", "compose.yaml", settings={"CPM_WEB_IMAGE": "example.invalid/web:2.12.0-oidc-r2"})
+        with self.assertRaisesRegex(ValueError, "version-flavor"):
+            check_names(wrong)
+
+    def test_overlays_keep_service_keys_and_pinned_images(self):
+        roles = ["front", "front-guard", "keycloak", "keycloak-tls", "keycloak-guard", "postgres", "postgres-guard"]
+        base = {"services": {role: {"image": "example.invalid/base@sha256:" + "a" * 64} for role in roles}}
+        model = render("sso", "-", "deployment/keycloak/compose.names.yaml", base=base)
+        self.assertEqual(set(model["services"]), set(roles))
+        for role in ("front", "keycloak-tls", "postgres"):
+            self.assertEqual(model["services"][role]["image"], base["services"][role]["image"])
+        self.assertEqual(model["services"]["keycloak"]["container_name"], "sso-keycloak-26.8.2-jdk25-uds")
+        for path in (ROOT / "deployment/vps").glob("*/compose.images.yml"):
+            with self.subTest(stack=path.parent.name):
+                services = render(path.parent.name, path)["services"]
+                names = {svc["container_name"] for svc in services.values()}
+                self.assertEqual(len(names), len(services))
+                for name in names:
+                    self.assertTrue(name.startswith(path.parent.name + "-"))
+                    self.assertRegex(name, "-" + TAG.pattern + "$")

@@ -47,6 +47,7 @@ def validate_live_namespaces(services, compose, keycloak_only):
 
 def main():
     sys.path.insert(0, str(ROOT / "scripts"))
+    from images import check_names
     from site_config import settings, render
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
@@ -58,6 +59,7 @@ def main():
     if args.keycloak_only:
         compose.extend(["-f", str(ROOT / "compose.keycloak-only.yaml")])
     config = json.loads(run(*compose, "config", "--format", "json"))
+    check_names(config)
     services = config["services"]
     analytics = {name for name in services if name.endswith("-clickhouse")}
     assert analytics <= {"icpm-clickhouse", "pcpm-clickhouse"}

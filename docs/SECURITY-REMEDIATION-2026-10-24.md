@@ -31,11 +31,9 @@ From the CPM infrastructure repository root:
 ```sh
 ./scripts/build.sh all
 ./deployment/brotli/build-brotli-images.sh
-docker build --network host -f deployment/netguard/Dockerfile -t cpm-netguard:security-20261024 deployment/netguard
-docker build --network host -f deployment/brotli/clickhouse-secure.Dockerfile -t cpm-clickhouse:26.8.2.7-security-20261024 deployment/brotli
 ```
 
-Set the `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, and `CPM_ANUBIS_IMAGE` values printed by `scripts/build.sh` in the local `.env` before recreating CPM services. Preserve the Compose image references for GeoIPUpdate, Netguard, and ClickHouse. The Matrix bridge image uses `build-brotli-images.sh`. Build the CV image from its Dockerfile and deploy it with `compose.cpm.yaml`.
+The build and Compose use the same default tags. Check the resolved images with `docker compose --env-file .env --profile "*" config --images` before recreating services. The Matrix bridge image uses `build-brotli-images.sh`. Build the CV image from its Dockerfile and deploy it with `compose.cpm.yaml`.
 
 Before upgrading Synapse or PostgreSQL, back up the Matrix database and confirm the restore procedure. Store the pre-upgrade SQL backup in a root-owned file with mode 0600. The PostgreSQL data migration was exercised against a consistent `pg_basebackup` copy before the live rollout.
 

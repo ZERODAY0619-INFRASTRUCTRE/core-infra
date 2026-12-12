@@ -11,7 +11,7 @@ if [ "$caddy_tree" != "e63cb42e0ac864c8ebb9a79dc8df4e7ebb8a5332" ]; then
   echo "Review the Caddy security overrides against the changed docker/caddy source before building." >&2
   exit 1
 fi
-image="${1:-cpm-caddy:$revision}"
+image="${1:-$(python3 "$root_directory/scripts/images.py" caddy)}"
 temporary_directory=$(mktemp -d)
 trap 'rm -rf -- "$temporary_directory"' 0
 trap 'exit 1' 1 2 3 15

@@ -1,7 +1,10 @@
 services:
   postgresql:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgresql-18.7-alpine
     image: postgres:18.7-alpine
   server:
-    image: authentik:2026.11.0-os-patch-20261204
+    container_name: ${COMPOSE_PROJECT_NAME}-server-2026.11.0-apt
+    image: localhost/tomori/authentik:2026.11.0-apt
   worker:
-    image: authentik:2026.11.0-os-patch-20261204
+    container_name: ${COMPOSE_PROJECT_NAME}-worker-2026.11.0-apt
+    image: localhost/tomori/authentik:2026.11.0-apt
