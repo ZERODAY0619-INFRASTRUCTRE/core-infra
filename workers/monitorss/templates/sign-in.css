@@ -1,0 +1,147 @@
+:root {
+  color-scheme: light dark;
+  font: 100%/1.5 "Segoe UI Variable", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans CJK KR", system-ui, sans-serif;
+  --surface: #f7fbff;
+  --glass: rgb(247 251 255 / 72%);
+  --rim: rgb(255 255 255 / 86%);
+  --ink: #14233a;
+  --muted: #42516a;
+  --link: #064f97;
+  --action: #0067be;
+  --hover: #005ba8;
+  --on-action: #fff;
+  --control: rgb(255 255 255 / 84%);
+  --base: #d5eaff;
+  --wash: #f6f1ff;
+  --wave: #4284e3;
+  --light: #9af0fc;
+  --tip: #beb8ff;
+}
+* { box-sizing: border-box; }
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(1rem, 4vmin, 3rem);
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 100% 0, var(--tip), transparent 50%),
+    radial-gradient(ellipse at 0 8%, var(--light), transparent 56%),
+    linear-gradient(160deg, var(--wash) 28%, var(--base));
+  color: var(--ink);
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+body::before, body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(135% 104.4% at -6% -14.26%, transparent 77%, var(--light) 77.2%, var(--wave) 86%, var(--tip) 99%);
+}
+body::after {
+  inset: 20% 0 0;
+  background: radial-gradient(109% 132% at 109% 155%, var(--wave) 54%, var(--light) 76%, transparent 76.2%);
+  opacity: .72;
+}
+main {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 26rem);
+  min-width: 0;
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid var(--rim);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: 0 20px 54px rgb(12 39 88 / 16%), 0 2px 7px rgb(12 39 88 / 9%);
+}
+@supports (backdrop-filter: blur(1px)) {
+  main {
+    background: var(--glass);
+    backdrop-filter: saturate(140%) blur(36px);
+  }
+}
+main::before {
+  display: block;
+  content: "";
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 1.25rem;
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at .24rem calc(100% - .24rem), white .21rem, transparent .24rem) 50% 50% / 1.85rem 1.85rem no-repeat,
+    radial-gradient(circle at 0 100%, transparent .66rem, white .69rem .91rem, transparent .94rem 1.37rem, white 1.4rem 1.62rem, transparent 1.65rem) 50% 50% / 1.85rem 1.85rem no-repeat,
+    linear-gradient(150deg,#12adf5,#006ac5 62%,#0051ab);
+  box-shadow: inset 0 1px rgb(255 255 255 / 48%), 0 4px 9px rgb(0 70 158 / 20%);
+}
+h1 {
+  font-size: clamp(1.375rem, 5vw, 1.75rem);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -.03em;
+  margin: 0 0 1.5rem;
+  text-wrap: balance;
+}
+p {
+  margin: 1rem 0;
+  color: var(--muted);
+  font-size: .9375rem;
+  text-wrap: balance;
+}
+p:last-child { margin-bottom: 0; }
+form + form { margin-top: .75rem; }
+form + form + p { margin-top: 1.5rem; font-size: .875rem; line-height: 1.65; }
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+button, h1 + p > a {
+  font: inherit;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: .65rem 1rem;
+  border: 1px solid rgb(0 0 0 / 10%);
+  border-radius: .5rem;
+  color: var(--on-action);
+  background: var(--action);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+  cursor: pointer;
+  text-decoration: none;
+}
+button:hover, h1 + p > a:hover { background: var(--hover); }
+form + form button { background: var(--control); color: var(--ink); }
+form + form button:hover { background: var(--surface); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 4px; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #182435;
+    --glass: rgb(19 31 49 / 81%);
+    --rim: rgb(255 255 255 / 18%);
+    --ink: #f7fbff;
+    --muted: #cfddf0;
+    --link: #99d9ff;
+    --action: #81ceff;
+    --hover: #a2dcff;
+    --on-action: #09213e;
+    --control: #36455b;
+    --base: #091226;
+    --wash: #111e35;
+    --wave: #1542a0;
+    --light: #1e708e;
+    --tip: #524399;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  main { background: var(--surface); backdrop-filter: none; }
+  body::before, body::after { display: none; }
+}
+@media (forced-colors: active) {
+  main::before { display: none; }
+  button, h1 + p > a { border: 1px solid ButtonText; }
+}

@@ -21,6 +21,7 @@ Cloudflare 프록시를 사용하는 한 호스트에서 로그인 화면, 서�
 | `PORTAL_FEED_CHECK_PATH`, `PORTAL_FEED_EDITOR_PATH` | MonitoRSS 편집 링크를 사용할 때만 두 경로를 함께 지정한다. `monitorss` 항목의 확인 경로가 일치하고 요청 경로가 `/feeds`일 때 편집 경로를 사용한다. |
 
 배포 대상, 라우트와 실제 설정은 저장소 밖에서 관리한다. `wrangler.toml`에는 로컬 빌드 예시만 있다.
+[MonitoRSS 연동 절차](../monitorss/README.md)에서 확인 경로와 편집 경로의 설정을 확인한다.
 
 | Worker 바인딩 | 설정 |
 | --- | --- |

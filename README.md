@@ -50,6 +50,9 @@ Compose의 웹 서비스에는 자동 빌드 설정이 없다. 배포 전 보안
 
 서비스 포털과 관리 콘솔을 같은 호스트에 배치할 때는
 [Keycloak SSO Worker](workers/keycloak-sso/README.md)의 설정과 검증 절차를 참고한다.
+MonitoRSS에서 기존 Discord 계정과 피드를 유지하려면
+[MonitoRSS 로그인 Worker](workers/monitorss/README.md)와
+[로그인·피드 편집 API](deployment/vps/monitorss/keycloak/README.md)를 함께 구성한다.
 
 각 관리 앱에 등록한 OIDC 공급자의 ID를 `.env`의 `ICPM_VERIFIED_OIDC_PROVIDER_ID`와
 `PCPM_VERIFIED_OIDC_PROVIDER_ID`에 각각 지정한다. 같은 접두사의 `VERIFIED_OIDC_ISSUER`에는

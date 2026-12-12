@@ -33,3 +33,13 @@ __pycache__/
 /workers/keycloak-sso/.wrangler/
 /workers/keycloak-sso/.dev.vars*
 /workers/keycloak-sso/node_modules/
+
+# The stock MonitoRSS frontend is reconstructed from the pinned image.
+/workers/monitorss/assets/
+/workers/monitorss/target/
+/workers/monitorss/build/
+/workers/monitorss/.wrangler/
+/workers/monitorss/.dev.vars*
+/workers/monitorss/node_modules/
+/deployment/vps/monitorss/keycloak/settings/
+/deployment/vps/monitorss/keycloak/identity/
