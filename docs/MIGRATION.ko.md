@@ -54,6 +54,24 @@ Compose의 `environment`는 `.env`의 접두사 변수를 각 서비스가 기�
    비공개 기본 파일과 병합한 결과에서 실제 이미지 버전, 기존 네트워크, DB 경로를 확인한다.
    새 프로젝트로 이전할 때는 먼저 격리된 복구 시험을 마친 뒤 한쪽 DB에서만 쓰기를 허용한다.
 
+### 서비스 교체와 부팅 검증
+
+- Matrix 프록시의 이름은 `synapse`로 유지한다. 프록시 접근을 허용할 두 대상은
+  `MATRIX_PCPM_PEER`와 `MATRIX_BRIDGE_PEER`로 지정한다. 기본값은 공유 네트워크의
+  서비스 별칭 `pcpm-caddy-namespace`와 `bridge`다. 프록시 안에서 각 별칭이 의도한
+  컨테이너의 주소 하나로만 해석되는지 확인한다. 교체와 재부팅 후에는 브리지 쪽에서
+  Matrix 로그인 목록에 `m.login.sso`가 있는지 확인하고 브리지 준비 상태를 점검한다.
+- 부팅 전후에 호출하는 Compose 명령에 같은 릴리스 설정을 적용한다. 이전 복구 프로필이
+  공용 네트워크 네임스페이스를 다시 만들지 않도록 일반 기동 경로와 분리한다.
+- OpenTelemetry Collector 0.167.0의 Prometheus 내보내기 설정에서 기존에
+  `add_metric_suffixes: false`를 썼다면 `translation_strategy: UnderscoreEscapingWithoutSuffixes`로
+  바꾼다. 두 이미지의 `validate` 명령으로 같은 설정을 검사하고 교체 후 재시작 횟수를 확인한다.
+  [Prometheus exporter 설정](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/prometheusexporter/README.md)을 참고한다.
+- 이미지를 바꾸면 표시 규칙도 새 이미지 ID와 컨테이너 ID로 다시 검증한다.
+  이전 로컬 태그가 다른 이미지를 가리키면 새 빌드 번호를 지정하거나 이전 태그를
+  복구용으로 보존한 뒤 진행한다. 재부팅 후 운영 계정의 `docker ps`와
+  `docker inspect`를 대조해 이름, 태그와 실제 이미지 ID가 모두 일치하는지 확인한다.
+
 ### 실행 중인 이미지 유지
 
 이미지와 볼륨은 그대로 두고 이름만 정리하는 절차다. 먼저 기존 이름을 참조하는 감시 프로그램,

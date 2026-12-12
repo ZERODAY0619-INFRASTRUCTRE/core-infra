@@ -4,6 +4,10 @@ services:
   origin:
     security_opt: [no-new-privileges:true]
     container_name: synapse
+    # Resolve the permitted peers by stable service aliases after a release changes their names.
+    environment:
+      MATRIX_PCPM_PEER: ${MATRIX_PCPM_PEER:-pcpm-caddy-namespace}
+      MATRIX_BRIDGE_PEER: ${MATRIX_BRIDGE_PEER:-bridge}
     image: localhost/tomori/caddy:2.11.9-coraza-r2
     pull_policy: never
   homeserver:

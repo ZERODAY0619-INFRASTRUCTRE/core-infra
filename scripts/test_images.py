@@ -90,3 +90,18 @@ class ReleaseNames(unittest.TestCase):
                     # Database entrypoints adjust ownership before switching to the service user.
                     allowed = {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"} if role in initializers else set()
                     self.assertLessEqual(set(service.get("cap_add", [])), allowed)
+
+    def test_matrix_origin_resolves_peers_by_service_alias(self):
+        path = "deployment/matrix/compose.images.yaml"
+        services = render("matrix", path)["services"]
+        origin = services["origin"]
+        self.assertEqual(origin["container_name"], "synapse")
+        peers = origin.get("environment", {})
+        self.assertEqual(peers.get("MATRIX_PCPM_PEER"), "pcpm-caddy-namespace")
+        self.assertEqual(peers.get("MATRIX_BRIDGE_PEER"), "bridge")
+        self.assertIn(peers["MATRIX_BRIDGE_PEER"], services)
+        self.assertIn(peers["MATRIX_PCPM_PEER"], render("cpm", "compose.yaml")["services"])
+        custom = {"MATRIX_PCPM_PEER": "access-proxy", "MATRIX_BRIDGE_PEER": "chat-bridge"}
+        configured = render("matrix", path, settings=custom)["services"]["origin"]["environment"]
+        for key, alias in custom.items():
+            self.assertEqual(configured[key], alias)
