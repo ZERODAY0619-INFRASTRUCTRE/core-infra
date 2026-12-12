@@ -57,7 +57,25 @@ fn settings(example: &str, work: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
+fn check_origin_authority() {
+    let edge = fs::read_to_string("deployment/caddy/monitorss/edge.Caddyfile").unwrap();
+    let origin = fs::read_to_string("deployment/caddy/monitorss/origin.Caddyfile").unwrap();
+    let transport = edge
+        .split_once("(origin) {")
+        .unwrap()
+        .1
+        .split_once("\n}")
+        .unwrap()
+        .0;
+    assert!(transport.contains("header_up Host {$ORIGIN_TLS_NAME}"));
+    assert!(transport.contains("tls_server_name {$ORIGIN_TLS_NAME}"));
+    assert!(origin.contains("header_up Host {$FEED_HOST}"));
+    assert!(origin.contains("mode require_and_verify"));
+    assert!(!origin.contains("insecure_off"));
+}
+
 fn main() {
+    check_origin_authority();
     let path = env::args()
         .nth(1)
         .expect("new private test directory required");

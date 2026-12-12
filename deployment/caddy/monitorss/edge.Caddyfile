@@ -34,7 +34,8 @@ import ../identity/issuer.caddy
 
 (origin) {
 	header_up -*
-	header_up Host {$FEED_HOST}
+	# The mTLS listener checks Host against SNI. Only the application sees the public host.
+	header_up Host {$ORIGIN_TLS_NAME}
 	header_up X-Forwarded-Proto https
 	header_up Accept application/json
 	header_up Cookie "session={http.request.cookie.session}"
