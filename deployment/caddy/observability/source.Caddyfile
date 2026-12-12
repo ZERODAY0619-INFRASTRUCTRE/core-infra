@@ -1,0 +1,24 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:80 {
+	root * /srv/site
+	file_server
+}
+
+:3000 {
+	@landing path /ops/grafana /ops/grafana/
+	@dashboard path_regexp dashboard ^/ops/grafana/d/{$PREVIOUS_DASHBOARD}(?:/(.*))?$
+	@prefix path_regexp prefix ^/ops/grafana/(.*)$
+	@hasQuery expression {http.request.uri.query} != ""
+	route {
+		redir @landing https://{$DASHBOARD_HOST}/d/{$CURRENT_DASHBOARD} 302
+		vars @hasQuery suffix "?{query}"
+		redir @dashboard https://{$DASHBOARD_HOST}/d/{$CURRENT_DASHBOARD}/{re.dashboard.1}{vars.suffix} 302
+		redir @prefix https://{$DASHBOARD_HOST}/{re.prefix.1}{vars.suffix} 302
+		redir https://{$DASHBOARD_HOST}{uri} 302
+	}
+}

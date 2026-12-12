@@ -1,6 +1,9 @@
-/.env
-/.env.*
-!/.env.example
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!*.env.example
 /deployment/secrets/*
 /deployment/runtime/
 /deployment/backups/
@@ -27,6 +30,14 @@ __pycache__/
 # Local release plans and Docker CLI settings can contain private identifiers.
 container-release*.json
 .docker/
+
+# Inventories can reveal exact deployment fingerprints.
+*.cdx.json
+*.spdx.json
+*.sbom.json
+/sbom/
+/tools/sbom/target/
+/deployment/keycloak/mail-relay/target/
 
 # Reproducible upstream source; only patches are published
 /apps/

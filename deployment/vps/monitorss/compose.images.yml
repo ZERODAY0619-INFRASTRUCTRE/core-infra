@@ -25,13 +25,13 @@ services:
     image: ghcr.io/synzen/monitorss-discord-rest-listener@sha256:12b95d37acb062742842f5d6cd7c9c3302dcf791a25cb39b264018e5bb9cc2ed
   mongo:
     container_name: ${COMPOSE_PROJECT_NAME}-mongo-9.0.8-database
-    image: mongo:9.0.8
+    image: mongo@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
   rabbitmq-broker:
     container_name: ${COMPOSE_PROJECT_NAME}-rabbitmq-broker-4.4.1-management-alpine
-    image: rabbitmq:4.4.1-management-alpine
+    image: rabbitmq@sha256:ad4bab5e9f3a2651ef2e0533721e5a52864e884e27986c4e02967ebd7e96f387
   feed-requests-postgres-db:
     container_name: ${COMPOSE_PROJECT_NAME}-postgres-18.7-alpine
-    image: postgres:18.7-alpine
+    image: postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
   feed-requests-redis-cache:
     container_name: ${COMPOSE_PROJECT_NAME}-redis-8.12.0-alpine
-    image: redis:8.12.0-alpine
+    image: redis@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483

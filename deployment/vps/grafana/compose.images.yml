@@ -1,19 +1,28 @@
 services:
+  postgres:
+    container_name: ${COMPOSE_PROJECT_NAME}-postgres-18.7-alpine
+    image: postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+  transport:
+    container_name: ${COMPOSE_PROJECT_NAME}-transport-2.11.9-tls
+    image: caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+  tempo:
+    container_name: ${COMPOSE_PROJECT_NAME}-tempo-3.1.1-traces
+    image: grafana/tempo@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
   prometheus:
     container_name: ${COMPOSE_PROJECT_NAME}-prometheus-3.16.0-metrics
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
   otel-collector:
     container_name: ${COMPOSE_PROJECT_NAME}-otel-collector-0.166.0-contrib
-    image: otel/opentelemetry-collector-contrib:0.166.0
-  source-nginx:
-    container_name: ${COMPOSE_PROJECT_NAME}-source-nginx-1.31.10-proxy
-    image: nginx:1.31.10
+    image: otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+  source-caddy:
+    container_name: ${COMPOSE_PROJECT_NAME}-source-caddy-2.11.9-tls
+    image: caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
   telemetry-gateway:
-    container_name: ${COMPOSE_PROJECT_NAME}-telemetry-gateway-1.31.10-proxy
-    image: nginx:1.31.10
+    container_name: ${COMPOSE_PROJECT_NAME}-telemetry-gateway-2.11.9-tls
+    image: caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
   loki:
     container_name: ${COMPOSE_PROJECT_NAME}-loki-3.7.11-logs
-    image: grafana/loki:3.7.11
+    image: grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
   grafana:
     container_name: ${COMPOSE_PROJECT_NAME}-web-13.3.2-home-guard
     image: localhost/tomori/grafana:13.3.2-home-guard

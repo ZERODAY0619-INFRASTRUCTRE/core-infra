@@ -1,0 +1,7 @@
+name: cv
+services:
+  cv:
+    init: true
+    container_name: ${COMPOSE_PROJECT_NAME}-web-2026.10.24-no-pip
+    image: localhost/tomori/cv:2026.10.24-no-pip
+    pull_policy: never

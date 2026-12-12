@@ -1,0 +1,101 @@
+name: sso-monitorss-gate
+services:
+  edge:
+    container_name: ${COMPOSE_PROJECT_NAME}-edge-2.11.9-tls
+    network_mode: none
+    image: caddy@sha256:9ee998103a2bc0d4392bbe9738b4069da1562d6920b3cd8088cfd098a8270120
+    user: "101:${GATE_GID:?required}"
+    entrypoint: [caddy, run, --adapter, caddyfile, --config]
+    command: [/etc/caddy/monitorss/edge.Caddyfile]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /config, /data]
+    mem_limit: 96m
+    pids_limit: 64
+    logging:
+      driver: local
+      options: {max-size: 4m, max-file: "2"}
+    volumes:
+      - ./identity:/etc/caddy/identity:ro
+      - ./monitorss:/etc/caddy/monitorss:ro
+      - ${GATE_TLS_DIR:?required}:/tls:ro
+      - ${GATE_EGRESS_DIR:?required}:/egress:ro
+      - ${GATE_INGRESS_DIR:?required}:/ingress
+      - ${GATE_OAUTH_DIR:?required}:/oauth:ro
+      - ${GATE_SITE_DIR:?required}:/site:ro
+    environment:
+      BACKCHANNEL_BIND: ${BACKCHANNEL_BIND:?required}
+      BACKCHANNEL_CERT: ${BACKCHANNEL_CERT:?required}
+      BACKCHANNEL_HOST: ${BACKCHANNEL_HOST:?required}
+      BACKCHANNEL_KEY: ${BACKCHANNEL_KEY:?required}
+      BACKCHANNEL_PORT: ${BACKCHANNEL_PORT:?required}
+      EDITOR_ASSET_DIR: ${EDITOR_ASSET_DIR:?required}
+      FEED_HOST: ${FEED_HOST:?required}
+      FEED_SITE_DIR: ${FEED_SITE_DIR:?required}
+      ISSUER_HOST: ${ISSUER_HOST:?required}
+      ISSUER_REALM: ${ISSUER_REALM:?required}
+      ISSUER_SOCKET: ${ISSUER_SOCKET:?required}
+      OAUTH_SOCKET: ${OAUTH_SOCKET:?required}
+      ORIGIN_CA: ${ORIGIN_CA:?required}
+      ORIGIN_CLIENT_CERT: ${ORIGIN_CLIENT_CERT:?required}
+      ORIGIN_CLIENT_KEY: ${ORIGIN_CLIENT_KEY:?required}
+      ORIGIN_SOCKET: ${ORIGIN_SOCKET:?required}
+      ORIGIN_TLS_NAME: ${ORIGIN_TLS_NAME:?required}
+      SCRIPT_HASH: ${SCRIPT_HASH:?required}
+      WEB_SOCKET: ${WEB_SOCKET:?required}
+  oauth:
+    image: quay.io/oauth2-proxy/oauth2-proxy@sha256:694eee97720cc1f211b3aaeff32e43ea5db9dd2826c00ef8f8fd2ea93ffddd12
+    container_name: ${COMPOSE_PROJECT_NAME}-oauth-7.15.6-oidc
+    user: "65532:${GATE_GID:?required}"
+    network_mode: service:edge
+    depends_on: [edge]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command:
+      - --provider=keycloak-oidc
+      - --client-id=${GATE_CLIENT_ID:?required}
+      - --client-secret-file=/secrets/client-secret
+      - --cookie-secret-file=/secrets/cookie-secret
+      - --authenticated-emails-file=/secrets/allowed-emails
+      - --allowed-role=${GATE_READER_ROLE:?required}
+      - --provider-ca-file=/secrets/issuer-ca.crt
+      - --oidc-issuer-url=https://${ISSUER_HOST:?required}/realms/${ISSUER_REALM:?required}
+      - --skip-oidc-discovery=true
+      - --login-url=https://${ISSUER_HOST:?required}/realms/${ISSUER_REALM:?required}/protocol/openid-connect/auth
+      - --redeem-url=https://${BACKCHANNEL_HOST:?required}:${BACKCHANNEL_PORT:?required}/realms/${ISSUER_REALM:?required}/protocol/openid-connect/token
+      - --oidc-jwks-url=https://${BACKCHANNEL_HOST:?required}:${BACKCHANNEL_PORT:?required}/realms/${ISSUER_REALM:?required}/protocol/openid-connect/certs
+      - --profile-url=https://${BACKCHANNEL_HOST:?required}:${BACKCHANNEL_PORT:?required}/realms/${ISSUER_REALM:?required}/protocol/openid-connect/userinfo
+      - --skip-claims-from-profile-url=true
+      - --oidc-enabled-signing-alg=ES512
+      - --code-challenge-method=S256
+      - --insecure-oidc-allow-unverified-email=false
+      - --insecure-oidc-skip-nonce=false
+      - --scope=openid profile email
+      - --proxy-prefix=/_sso/keycloak/oauth2
+      - --redirect-url=https://${FEED_HOST:?required}/_sso/keycloak/oauth2/callback
+      - --http-address=unix:///oauth/gate.sock,mode=0660
+      - --upstream=static://202
+      - --reverse-proxy=true
+      - --cookie-name=__Secure-monitorss-sso
+      - --cookie-path=/_sso/keycloak/
+      - --cookie-secure=true
+      - --cookie-httponly=true
+      - --cookie-samesite=lax
+      - --cookie-expire=15m
+      - --cookie-csrf-per-request=true
+      - --cookie-csrf-per-request-limit=4
+      - --cookie-csrf-expire=15m
+      - --pass-access-token=false
+      - --pass-basic-auth=false
+      - --pass-user-headers=false
+      - --pass-authorization-header=false
+      - --skip-provider-button=true
+      - --request-logging=false
+      - --auth-logging=false
+      - --standard-logging=false
+      - --show-debug-on-error=false
+    volumes:
+      - ${GATE_OAUTH_DIR:?required}:/oauth
+      - ${GATE_SECRET_DIR:?required}:/secrets:ro

@@ -67,7 +67,9 @@ class ReleaseNames(unittest.TestCase):
                 services = render(path.parent.name, path)["services"]
                 if path.parent.name == "grafana":
                     self.assertEqual(services["telemetry-gateway"]["container_name"],
-                                     "grafana-telemetry-gateway-1.31.10-proxy")
+                                     "grafana-telemetry-gateway-2.11.9-tls")
+                    self.assertEqual(services["source-caddy"]["image"], services["telemetry-gateway"]["image"])
+                    self.assertTrue(services["source-caddy"]["image"].startswith("caddy@sha256:"))
                 names = {svc["container_name"] for svc in services.values()}
                 self.assertEqual(len(names), len(services))
                 for name in names:

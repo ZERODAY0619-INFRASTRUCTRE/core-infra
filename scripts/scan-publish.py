@@ -41,8 +41,8 @@ def env_values(path):
     return result
 
 def runtime_settings(data):
-    """Detect private plans and Docker client files even under a different filename."""
-    if not any(field in data for field in (b'"image_id"', b'"psFormat"', b'"auths"')):
+    """Recognize deployment plans, Docker client files and renamed package inventories."""
+    if not any(field in data for field in (b'"image_id"', b'"psFormat"', b'"auths"', b'"bomFormat"', b'"spdxVersion"')):
         return False
     try:
         value = json.loads(data)
@@ -51,7 +51,10 @@ def runtime_settings(data):
     if isinstance(value, list):
         return any(isinstance(row, dict) and {"id", "image_id", "name", "tag"} <= row.keys()
                    for row in value)
-    return isinstance(value, dict) and ("psFormat" in value or isinstance(value.get("auths"), dict))
+    return isinstance(value, dict) and (
+        "psFormat" in value or isinstance(value.get("auths"), dict)
+        or value.get("bomFormat") == "CycloneDX"
+        or str(value.get("spdxVersion", "")).startswith("SPDX-"))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

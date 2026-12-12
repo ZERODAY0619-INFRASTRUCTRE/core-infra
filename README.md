@@ -1,8 +1,14 @@
 # ICPM / PCPM Infrastructure
 
-이 저장소 하나에 배포 설정과 Caddy Proxy Manager 커스텀 패치를 관리한다.
+공개 배포 설정과 Caddy Proxy Manager 패치, Keycloak, 메일 중계기, 서비스별 Caddy 설정을 관리한다.
 앱 원본은 공개 저장소의 **Ingressi v2.12.0 커밋**에 고정하고, 빌드 전에 패치를 적용한다.
-별도 앱 fork나 submodule은 필요 없다. 실제 환경설정은 루트 `.env` 하나다.
+CPM은 루트 `.env`를 읽는다. 다른 서비스의 설정과 키는 저장소 밖에 둔다.
+새 서비스, 도구와 자동화 스크립트는 Rust로 작성하고 도메인별로 나눈다.
+
+- [개발 원칙과 도메인 구조](docs/DEVELOPMENT.ko.md)
+- [구성 요소, Caddy 전환과 복귀](docs/COMPONENTS.ko.md)
+- [소스와 컨테이너 SBOM 생성](tools/sbom/README.md)
+- [Keycloak과 메일 중계기](deployment/keycloak/README.md)
 
 ```sh
 git clone git@github.com:ZERODAY0619-INFRASTRUCTRE/core-infra.git
@@ -19,7 +25,7 @@ cp -n .env.example .env
 - `patches/caddy-proxy-manager/000N-*.patch`: 기능별 커스텀 변경 (메일 형식)
 - `patches/caddy-proxy-manager/series`: 적용 순서; `0000-cover-letter.patch`는 전체 설명
 - `apps/caddy-proxy-manager/`: 자동 준비된 앱 소스, Git 제외
-- `.env.example`: 모든 서비스 환경설정 예제
+- `.env.example`: CPM 환경설정 예제
 - `config/templates/`: 환경값으로 생성할 방화벽·Caddy·Anubis 정책
 - `deployment/`, `scripts/`: 배포 및 검증 도구
 
@@ -148,7 +154,7 @@ Caddy가 보내는 기본 오류 응답은 필요한 스타일을 HTML에 포함
 | VPS 서비스 | 배포 버전 |
 | --- | --- |
 | 인증 | Authentik 2026.11.0, PostgreSQL 18.7 |
-| 관측 | Grafana 13.3.2, Loki 3.7.11, OpenTelemetry Collector 0.166.0, NGINX 1.31.10 |
+| 관측 | Grafana 13.3.2, Loki 3.7.11, OpenTelemetry Collector 0.166.0, Caddy 2.11.9 |
 | The Lounge | 4.5.2 |
 | MonitoRSS 7.5.1 저장소와 메시지 큐 | MongoDB 9.0.8, PostgreSQL 18.7, RabbitMQ 4.4.1, Redis 8.12.0 |
 

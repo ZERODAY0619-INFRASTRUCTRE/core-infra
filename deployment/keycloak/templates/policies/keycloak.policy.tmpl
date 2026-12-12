@@ -1,0 +1,5 @@
+input default drop
+output default drop
+input allow tcp ${SSO_FRONT_GATEWAY} 8443
+input allow tcp ${SSO_FRONT_ADDRESS} 8443
+output allow tcp ${SSO_DB_ADDRESS} 5432

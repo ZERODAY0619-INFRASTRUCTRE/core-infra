@@ -61,7 +61,8 @@ class ReleasePlan(unittest.TestCase):
 
     def test_publish_scan_blocks_renamed_private_files(self):
         scan = runpy.run_path(str(ROOT / "scripts/scan-publish.py"))["runtime_settings"]
-        for settings in ([self.row], {"psFormat": "table"}, {"auths": {}}):
+        for settings in ([self.row], {"psFormat": "table"}, {"auths": {}},
+                         {"bomFormat": "CycloneDX"}, {"spdxVersion": "SPDX-2.3"}):
             self.assertTrue(scan(json.dumps(settings).encode()))
         self.assertFalse(scan(b'{"services": {}}'))
         self.assertFalse(scan(b'Example field "psFormat"'))

@@ -1,0 +1,212 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1 h2
+	}
+}
+
+import ../identity/issuer.caddy
+
+(gate_headers) {
+	header_up -*
+	header_up Host {$FEED_HOST}
+	header_up X-Forwarded-Host {$FEED_HOST}
+	header_up X-Forwarded-Proto https
+	header_up Cookie {vars.gate}
+	header_down -Cache-Control
+}
+
+(require_editor) {
+	forward_auth unix/{$OAUTH_SOCKET} {
+		uri /_sso/keycloak/oauth2/auth?allowed_groups=role%3Amonitorss%3Afeed-editor
+		import gate_headers
+	}
+}
+
+(require_reader) {
+	forward_auth unix/{$OAUTH_SOCKET} {
+		uri /_sso/keycloak/oauth2/auth?
+		import gate_headers
+	}
+}
+
+(origin) {
+	header_up -*
+	header_up Host {$FEED_HOST}
+	header_up X-Forwarded-Proto https
+	header_up Accept application/json
+	header_up Cookie "session={http.request.cookie.session}"
+	header_down -Cache-Control
+	transport http {
+		tls
+		tls_server_name {$ORIGIN_TLS_NAME}
+		tls_curves x25519mlkem768 secp521r1
+		tls_trust_pool file {$ORIGIN_CA}
+		tls_client_auth {$ORIGIN_CLIENT_CERT} {$ORIGIN_CLIENT_KEY}
+		dial_timeout 5s
+		response_header_timeout 45s
+		versions 1.1
+	}
+}
+
+(read_session) {
+	import origin
+	method GET
+	header_down -Set-Cookie
+}
+
+(discord) {
+	reverse_proxy unix/{$ORIGIN_SOCKET} {
+		import origin
+		method GET
+		header_up X-MonitoRSS-Subject {http.request.header.X-MonitoRSS-Subject}
+	}
+}
+
+http:// {
+	bind unix/{$WEB_SOCKET}|0660
+	@wrongHost not host {$FEED_HOST}
+	@gateCookies header_regexp gateCookies Cookie ^(__Secure-monitorss-sso(?:_[A-Za-z0-9_-]+)?=[^;[:space:]]+(?:;[[:space:]]*__Secure-monitorss-sso(?:_[A-Za-z0-9_-]+)?=[^;[:space:]]+)*)(?:;|$)
+	@notGet not method GET
+	@oauth path /_sso/keycloak/oauth2/start /_sso/keycloak/oauth2/callback /_sso/keycloak/oauth2/sign_out
+	@edit {
+		path /_sso/keycloak/check
+		method GET HEAD POST PUT PATCH DELETE
+		query flow=editor-request
+	}
+	@asset {
+		path /_sso/keycloak/check
+		method GET HEAD
+		query flow=editor-asset
+	}
+	@invalidAsset not header_regexp X-MonitoRSS-Target ^/assets/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{6,}\.(js|css|ico)$
+	@editorIdentity query flow=editor-identity
+	@readerIdentity query flow=discord-identity
+	@owner query flow=discord-owner-start
+	@start query flow=discord-start
+	@callback query state=*
+	@validOffset query offset=*
+	@invalidOffset not expression {query.offset}.matches("^(0|[1-9][0-9]{0,7})$")
+	route {
+		respond @wrongHost 404
+		header {
+			>Cache-Control "private, no-store"
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Content-Security-Policy "default-src 'none'; script-src 'sha256-{$SCRIPT_HASH}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+			X-MonitoRSS-Gate keycloak-arm-v1
+		}
+		vars @gateCookies gate {re.gateCookies.1}
+		handle @edit {
+			route {
+				request_body {
+					max_size 1MiB
+				}
+				import require_editor
+				rewrite * /migration/editor?
+				reverse_proxy unix/{$ORIGIN_SOCKET} {
+					import origin
+					header_up X-MonitoRSS-Subject {http.request.header.X-MonitoRSS-Subject}
+					header_up X-MonitoRSS-Target {http.request.header.X-MonitoRSS-Target}
+					header_up Accept {http.request.header.Accept}
+					header_up Accept-Language {http.request.header.Accept-Language}
+					header_up Origin {http.request.header.Origin}
+					header_up Sec-Fetch-Site {http.request.header.Sec-Fetch-Site}
+					header_up Content-Type {http.request.header.Content-Type}
+					header_up Range {http.request.header.Range}
+					header_up If-Match {http.request.header.If-Match}
+					header_up If-None-Match {http.request.header.If-None-Match}
+					header_up If-Modified-Since {http.request.header.If-Modified-Since}
+					header_up If-Unmodified-Since {http.request.header.If-Unmodified-Since}
+				}
+			}
+		}
+		handle @asset {
+			route {
+				respond @invalidAsset 404
+				import require_editor
+				rewrite * {http.request.header.X-MonitoRSS-Target}?
+				uri strip_prefix /assets
+				root * {$EDITOR_ASSET_DIR}
+				file_server
+			}
+		}
+		respond @notGet 405
+		handle @oauth {
+			reverse_proxy unix/{$OAUTH_SOCKET} {
+				import gate_headers
+			}
+		}
+		handle /_sso/keycloak/check {
+			route {
+				handle @editorIdentity {
+					import require_editor
+					rewrite * /_sso/keycloak/oauth2/userinfo?
+					reverse_proxy unix/{$OAUTH_SOCKET} {
+						import gate_headers
+					}
+				}
+				handle @readerIdentity {
+					import require_reader
+					rewrite * /_sso/keycloak/oauth2/userinfo?
+					reverse_proxy unix/{$OAUTH_SOCKET} {
+						import gate_headers
+					}
+				}
+				handle @owner {
+					import require_reader
+					rewrite * /migration/discord/owner-start?
+					import discord
+				}
+				handle @start {
+					import require_reader
+					rewrite * /migration/discord/start?
+					import discord
+				}
+				handle @callback {
+					import require_reader
+					rewrite * /migration/discord/callback
+					import discord
+				}
+				forward_auth unix/{$OAUTH_SOCKET} {
+					uri /_sso/keycloak/oauth2/auth?
+					import gate_headers
+					@login status 401
+					handle_response @login {
+						redir * /_sso/keycloak/oauth2/start?rd=/_sso/keycloak/check 302
+					}
+				}
+				root * {$FEED_SITE_DIR}
+				rewrite * /discord-owner.html
+				file_server
+			}
+		}
+		handle /_sso/keycloak/profile {
+			import require_reader
+			rewrite * /api/v1/users/@me?
+			reverse_proxy unix/{$ORIGIN_SOCKET} {
+				import read_session
+			}
+		}
+		handle /_sso/keycloak/feeds {
+			route {
+				vars offset 0
+				handle @validOffset {
+					route {
+						respond @invalidOffset 400
+						vars offset {query.offset}
+					}
+				}
+				import require_reader
+				rewrite * /api/v1/user-feeds?limit=25&offset={vars.offset}
+				reverse_proxy unix/{$ORIGIN_SOCKET} {
+					import read_session
+				}
+			}
+		}
+		respond 404
+	}
+}
