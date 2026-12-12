@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only Compose contract and nft syntax checks; never print secrets."""
+import argparse
 import json
 from pathlib import Path
 import re
@@ -11,13 +12,20 @@ ROOT = Path(__file__).resolve().parent.parent
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
 
-def validate_live_namespaces(services):
+def validate_live_namespaces(services, compose, keycloak_only):
     """Catch healthy sidecars still attached to a replaced guard container."""
-    ids = run("docker", "compose", "-f", str(ROOT / "compose.yaml"),
-              "ps", "--all", "--quiet").split()
+    ids = run(*compose, "ps", "--all", "--quiet").split()
     assert ids, "No deployed containers found"
     containers = json.loads(run("docker", "inspect", *ids))
     deployed = {c["Config"]["Labels"]["com.docker.compose.service"]: c for c in containers}
+    if keycloak_only:
+        assert "pcpm-authentik-relay" not in deployed, "The project still has an Authentik relay"
+        for name in ("icpm-web", "pcpm-web"):
+            live = dict(item.split("=", 1) for item in deployed[name]["Config"]["Env"] if "=" in item)
+            assert not any(live.get(key) for key in ("OAUTH_ISSUER", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET"))
+            for field in ("PROVIDER_ID", "AUDIENCE", "ISSUER", "JWKS_URI"):
+                key = "INGRESSI_VERIFIED_OIDC_" + field
+                assert live.get(key) == services[name]["environment"][key], f"Unexpected {name} {field}"
     for name, service in services.items():
         target = service.get("network_mode", "")
         if not target.startswith("service:"):
@@ -40,20 +48,33 @@ def validate_live_namespaces(services):
 def main():
     sys.path.insert(0, str(ROOT / "scripts"))
     from site_config import settings, render
-    site = settings(ROOT / ".env")
-    render(site, ROOT / "deployment/generated")
-    config = json.loads(run("docker", "compose", "-f", str(ROOT / "compose.yaml"),
-                            "config", "--format", "json"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true")
+    parser.add_argument("--keycloak-only", action="store_true", help="Validate the deployment without the recovery relay.")
+    args = parser.parse_args()
+    site = settings(ROOT / ".env", keycloak_only=args.keycloak_only)
+    render(site, ROOT / "deployment/generated", keycloak_only=args.keycloak_only)
+    compose = ["docker", "compose", "--env-file", str(ROOT / ".env"), "-f", str(ROOT / "compose.yaml")]
+    if args.keycloak_only:
+        compose.extend(["-f", str(ROOT / "compose.keycloak-only.yaml")])
+    config = json.loads(run(*compose, "config", "--format", "json"))
     services = config["services"]
     analytics = {name for name in services if name.endswith("-clickhouse")}
     assert analytics <= {"icpm-clickhouse", "pcpm-clickhouse"}
     geoip = {name for name in services if name.endswith("-geoipupdate")}
     assert geoip <= {"icpm-geoipupdate", "pcpm-geoipupdate"}
-    assert len(services) == 14 + len(analytics) + len(geoip), "Unexpected service count"
+    required = 13 if args.keycloak_only else 14
+    assert len(services) == required + len(analytics) + len(geoip), "Unexpected service count"
+    assert ("pcpm-authentik-relay" in services) == (not args.keycloak_only)
     # Public SSO issuer and the two narrowly scoped TLS paths must move together.
     sso_host = site["SSO_HOST"]
     for prefix, address in (("icpm", site["PUBLIC_BIND_IP"]), ("pcpm", "172.30.81.2")):
-        assert services[prefix + "-web"]["environment"]["OAUTH_ISSUER"] == f"https://{sso_host}/application/o/{prefix}/"
+        environment = services[prefix + "-web"]["environment"]
+        if args.keycloak_only:
+            assert environment["INGRESSI_VERIFIED_OIDC_ISSUER"].startswith(f"https://{sso_host}/")
+            assert not any(key in environment for key in ("OAUTH_ISSUER", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET"))
+        else:
+            assert environment["OAUTH_ISSUER"] == f"https://{sso_host}/application/o/{prefix}/"
         assert f"{sso_host}={address}" in services[prefix + "-web-net"]["extra_hosts"]
         policy = (ROOT / "deployment/generated/policy" / f"{prefix}-web.nft").read_text()
         assert f"ip daddr {address} tcp dport 443 accept" in policy
@@ -182,8 +203,8 @@ def main():
         rules = policy / (name.removesuffix("-net") + ".nft")
         run("nft", "--check", "--file", str(rules))
         print(f"PASS: nft syntax {name}")
-    if "--live" in sys.argv:
-        validate_live_namespaces(services)
+    if args.live:
+        validate_live_namespaces(services, compose, args.keycloak_only)
         print("Live namespaces and ClickHouse connectivity verified; authenticated API behavior and tailnet ACLs are not checked here.")
     else:
         print("Static checks only; use --live after deployment to check namespace attachment and ClickHouse connectivity.")

@@ -1,0 +1,488 @@
+/* Light and dark surfaces share the same foreground hierarchy. */
+:root {
+    color-scheme: light dark;
+    font: 100%/1.5 Inter, "Segoe UI Variable", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans CJK KR", system-ui, sans-serif;
+    --ink: #172033;
+    --secondary: #47576c;
+    --accent: #075eac;
+    --focus: #0b4e98;
+    --base: #e7f2fd;
+    --panel: #f7faff;
+    --frost: rgb(246 250 255 / 69%);
+    --rim: rgb(255 255 255 / 84%);
+    --shade: rgb(28 49 94 / 16%);
+    --control: rgb(255 255 255 / 78%);
+    --control-hover: #fff;
+    --stroke: rgb(40 56 84 / 14%);
+    --button: #0067bf;
+    --button-hover: #005aa8;
+    --button-ink: white;
+}
+
+* { box-sizing: border-box; }
+body {
+    --outer: clamp(1rem, 5vmin, 3rem);
+    --available: max(17rem, 100dvh - 2 * var(--outer));
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: var(--outer);
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+    background: var(--base);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.wallpaper {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 90% 0%, #fde4fb 0%, transparent 51%),
+        radial-gradient(ellipse at 18% 2%, #effdff, transparent 55%),
+        linear-gradient(134deg, #b5e4fa, #86bbff 45%, #b6a2ff 88%);
+}
+
+/* Reflected edges and translucent layers form a locally rendered backdrop. */
+.wallpaper i {
+    display: block;
+    position: absolute;
+    height: 115vmax;
+    width: 172vmax;
+    border-radius: 50%;
+    box-shadow: inset 0 2px 4px rgb(255 255 255 / 80%), inset 0 3vmax 7vmax rgb(246 253 255 / 45%);
+}
+.wallpaper i:first-child {
+    left: -100vmax;
+    top: 33%;
+    transform: rotate(28deg);
+    background: linear-gradient(168deg, #d9ffff 10%, #73c5ff 23%, #157ee9 40%, #4767da 60%);
+}
+.wallpaper i:nth-child(2) {
+    right: -103vmax;
+    bottom: -82vmax;
+    transform: rotate(-48deg);
+    background: linear-gradient(167deg, #eae3ff 6%, #9b8ffa 22%, #595add 34%, #9684f9 51%);
+}
+.wallpaper i:last-child {
+    bottom: -105vmax;
+    left: -35vmax;
+    transform: rotate(-21deg);
+    background: linear-gradient(178deg, rgb(235 246 255 / 78%) 1%, rgb(133 168 255 / 62%) 9%, #3775e5 27%);
+}
+
+main {
+    position: relative;
+    width: min(26.5rem, 100%);
+    min-width: 0;
+    text-align: center;
+    border: 1px solid var(--rim);
+    border-radius: 1.375rem;
+    background-color: var(--panel);
+    box-shadow: 0 24px 64px -12px var(--shade), 0 3px 10px rgb(23 39 75 / 6%),
+                inset 0 1px rgb(255 255 255 / 28%);
+}
+main:not(.directory) {
+    padding: 2.75rem clamp(1.25rem, 6vw, 2.5rem) 2.5rem;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    main {
+        background: linear-gradient(145deg, rgb(255 255 255 / 10%), transparent 70%), var(--frost);
+        -webkit-backdrop-filter: blur(36px) saturate(135%);
+        backdrop-filter: blur(36px) saturate(135%);
+    }
+}
+h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 6vw, 1.875rem);
+    line-height: 1.35;
+    font-weight: 650;
+    letter-spacing: -.04em;
+    text-wrap: balance;
+}
+.signed-out h1 { font-size: 1.4375rem; }
+.site, #status {
+    margin: .4375rem auto 0;
+    font-size: .9375rem;
+    color: var(--secondary);
+}
+#status:empty, #apps:empty { display: none; }
+.emblem {
+    position: relative;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: 0 auto 1.5rem;
+    filter: drop-shadow(0 .45rem .55rem rgb(1 86 180 / 19%));
+}
+.emblem span, .emblem::before, .emblem::after {
+    position: absolute;
+    display: block;
+    content: "";
+}
+.lock::before {
+    inset: 0 1rem 1.4rem;
+    border: .5rem solid #1d72cb;
+    border-radius: 2rem 2rem 0 0;
+    box-shadow: inset 0 2px 3px #024a9e, 0 1px 2px #297adb;
+    border-top-color: #4d9cf4;
+}
+.lock span, .check span {
+    inset: 1.625rem .25rem 0;
+    border-radius: .875rem;
+    background: radial-gradient(ellipse at 96% 100%, #4244cd, transparent 75%),
+                linear-gradient(140deg,#5fe3ff, #0082ed 59%, #055ad2);
+    box-shadow: inset 0 1px 2px #baf3ff, inset 0 -2px 4px rgb(0 39 126 / 36%);
+}
+.lock::after {
+    inset: 2.4rem 1.85rem auto;
+    height: 1.375rem;
+    background: radial-gradient(circle at center .3875rem, white .37rem, transparent .4rem),
+                linear-gradient(white,white) center bottom / .3125rem 70% no-repeat;
+    filter: drop-shadow(0 1px 1px #125cb9);
+}
+.grid, .check { width: 3.5rem; height: 3.5rem; }
+.grid span {
+    inset: 0 56% 56% 0;
+    border-radius: .4rem;
+    background: linear-gradient(135deg, #4dd3ff, #0775e4);
+    box-shadow: 1.96rem 0 #645bdc, 0 1.96rem #168de0, 1.96rem 1.96rem #2870cf;
+}
+.check span { inset: 0; border-radius: 50%; }
+.check::after {
+    inset: 1rem 1rem auto;
+    height: .8rem;
+    border: solid white;
+    border-width: 0 0 .26rem .26rem;
+    transform: rotate(-45deg);
+}
+.actions, #apps {
+    margin: 2rem 0 0;
+    display: grid;
+    gap: .75rem;
+    padding: 0;
+    list-style: none;
+}
+a, button {
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.actions a, #apps a, .account-actions > :not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    min-height: 3.125rem;
+    padding: .625rem 1.125rem;
+    font-size: .96875rem;
+    letter-spacing: -.015em;
+    font-weight: 550;
+    border-radius: .625rem;
+    background: var(--control);
+    border: 1px solid var(--stroke);
+    box-shadow: 0 1px 2px rgb(30 43 74 / 8%);
+}
+.actions a:hover, #apps a:hover, .account-actions > :hover { background: var(--control-hover); }
+.actions a.primary {
+    background: linear-gradient(180deg, rgb(255 255 255 / 6%), transparent), var(--button);
+    color: var(--button-ink);
+    border-color: transparent;
+    box-shadow: inset 0 1px rgb(255 255 255 / 15%), 0 2px 5px rgb(3 65 147 / 14%);
+}
+.actions a.primary:hover { background: var(--button-hover); }
+#apps {
+    gap: .5rem;
+    min-height: 0;
+    grid-auto-rows: max-content;
+    align-content: start;
+    /* Keep the focus outline inside the measured list bounds. */
+    padding: .375rem;
+    margin: 1.125rem -.375rem -.375rem;
+}
+#apps.filled { grid-auto-rows: auto; align-content: stretch; }
+.directory:has(#apps.tall-row) { height: auto; max-height: none; }
+#apps a { text-align: left; justify-content: space-between; }
+#apps a::after {
+    content: "";
+    flex: 0 0 .45rem;
+    height: .45rem;
+    border: solid var(--secondary);
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+}
+.directory {
+    --inset: clamp(1.25rem, 6vw, 2.5rem);
+}
+.directory:has(nav:not([hidden])) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    max-height: var(--available);
+}
+.directory:has(nav:not([hidden]) .list-footer:not([hidden])) {
+    /* Keep the search field still when filtering changes the number of rows. */
+    height: min(49rem, var(--available));
+}
+.directory > * { padding-inline: var(--inset); min-width: 0; }
+.directory header { padding-top: 2rem; }
+.directory:has(#logout[hidden]) header { padding-bottom: 2rem; }
+.directory nav:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.directory h2, .app-mark { display: none; }
+.directory .emblem { margin-bottom: 1rem; }
+.directory h1 { font-size: 1.625rem; letter-spacing: .04em; }
+.directory h1 span {
+    display: block;
+    margin-top: .125rem;
+    color: var(--secondary);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    letter-spacing: -.01em;
+}
+.account-actions {
+    display: grid;
+    gap: .5rem;
+    padding-block: 1.125rem 2rem;
+}
+.account-actions:has(#logout[hidden]) { display: none; }
+.account-actions > :not([hidden]) {
+    justify-content: flex-start;
+    gap: .625rem;
+    text-align: left;
+}
+#admin-console { color: var(--accent); }
+.account-actions svg { flex: none; }
+#admin-console svg:last-child { margin-inline-start: auto; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.directory-heading, .list-footer:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    flex: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: .625rem;
+}
+.search:not([hidden]) {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin-top: 1rem;
+    padding-inline: .75rem;
+    gap: .5rem;
+    border: 1px solid var(--stroke);
+    border-radius: .625rem;
+    color: var(--secondary);
+    background-color: var(--control);
+}
+.search:focus-within { outline: 2px solid var(--focus); }
+#query {
+    color: var(--ink);
+    background: transparent;
+    font: inherit;
+    min-width: 0;
+    flex: 1;
+    height: 2.625rem;
+    border: 0;
+    padding: 0;
+    outline: none;
+}
+#query::placeholder { color: var(--secondary); opacity: 1; }
+.directory nav:has(.list-footer:not([hidden])) #apps { margin-top: .625rem; flex: 1 1 auto; }
+#no-results { margin-block: auto; color: var(--secondary); text-align: center; }
+.list-footer:not([hidden]) {
+    margin-top: .75rem;
+    min-height: 2.75rem;
+    color: var(--secondary);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+}
+.pages:not([hidden]) { display: flex; gap: .5rem; }
+.pages button {
+    width: 2.75rem;
+    height: 2.75rem;
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+    border: 1px solid var(--stroke);
+    background: var(--control);
+    border-radius: .625rem;
+}
+.pages button:hover:enabled { background: var(--control-hover); }
+.pages button:disabled { opacity: .45; cursor: default; }
+
+@media (min-width: 54rem) {
+    .directory:has(nav:not([hidden])) {
+        --inset: clamp(1rem, 2vw, 1.5rem);
+        /* Keep the account controls on one line near the compact breakpoint. */
+        grid-template-columns: max(15.75rem, 27%) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        width: min(70rem, 100%);
+    }
+    .directory:has(nav.expanded) { width: min(88rem, 100%); }
+    .directory:has(nav:not([hidden]) .list-footer:not([hidden])) {
+        height: clamp(23rem, 76dvh, 47rem);
+    }
+    .directory header { align-self: center; }
+    .directory nav {
+        grid-area: 1 / 2 / 3 / 3;
+        justify-content: center;
+        padding: clamp(1.75rem, 3.25vw, 2.875rem);
+        border-inline-start: 1px solid var(--stroke);
+        border-radius: 0 1.3125rem 1.3125rem 0;
+        background: linear-gradient(115deg, rgb(255 255 255 / 8%), transparent);
+        text-align: left;
+    }
+    .directory h2 {
+        display: block;
+        margin: 0;
+        font-size: 1.375rem;
+        font-weight: 600;
+        letter-spacing: -.025em;
+    }
+    .search:not([hidden]) {
+        margin-top: 0;
+        width: min(54%, 19rem);
+    }
+    #apps {
+        margin-top: 1rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+    #apps a {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-content: space-between;
+        height: 100%;
+        min-height: clamp(7.5rem, 11vw, 9.25rem);
+        padding: clamp(1rem, 1.75vw, 1.5rem);
+        border-radius: .875rem;
+        font-size: 1.125rem;
+        font-weight: 600;
+    }
+    #apps a::after { width: .45rem; }
+    .app-mark {
+        grid-column: 1 / -1;
+        display: grid;
+        place-items: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: .75rem;
+        color: white;
+        font: 650 1.375rem/1 "Segoe UI Variable", Inter, system-ui, sans-serif;
+        background: linear-gradient(145deg, #23b5f1, #0062cf 80%);
+        box-shadow: inset 0 1px 1px rgb(255 255 255 / 55%), 0 3px 7px rgb(14 51 104 / 16%);
+    }
+    .app-mark::before { content: attr(data-initial); }
+    .app-mark[data-tint="1"] { background: linear-gradient(145deg, #ffac45, #d64d14 80%); }
+    .app-mark[data-tint="2"] { background: linear-gradient(145deg, #20c6be, #00767f 80%); }
+    .app-mark[data-tint="3"] { background: linear-gradient(145deg, #a389ff, #6144cc 80%); }
+    .expanded #apps {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+        gap: .75rem;
+    }
+    .expanded #apps a {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-content: center;
+        padding: .875rem 1rem;
+        min-height: 5rem;
+        font-size: 1rem;
+    }
+    .expanded .app-mark {
+        grid-column: auto;
+        width: 2.25rem;
+        height: 2.25rem;
+        font-size: 1.125rem;
+        border-radius: .625rem;
+    }
+    .account-actions { padding-top: 2rem; }
+    .account-actions > :not([hidden]) {
+        padding-inline: .875rem;
+        gap: .5rem;
+        font-size: .9375rem;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ink: #f6f8ff;
+        --secondary: #c4cee1;
+        --accent: #8bd2ff;
+        --focus: #7dd7fd;
+        --base: #101729;
+        --panel: #222d42;
+        --frost: rgb(22 30 48 / 80%);
+        --rim: rgb(225 236 255 / 18%);
+        --shade: rgb(3 8 25 / 50%);
+        --control: rgb(238 244 255 / 9%);
+        --control-hover: rgb(238 244 255 / 16%);
+        --stroke: rgb(222 235 255 / 12%);
+        --button: #78caff;
+        --button-hover: #99d7ff;
+        --button-ink: #071d32;
+    }
+    .wallpaper {
+        background: radial-gradient(ellipse at 13% 34%, #163c71, transparent 57%),
+                    radial-gradient(ellipse at 92% 67%, #412b82, transparent 62%), #0e142e;
+    }
+    .wallpaper i { box-shadow: inset 0 2px 3px rgb(149 218 255 / 45%), inset 0 2vmax 6vmax rgb(98 174 255 / 18%); }
+    .wallpaper i:first-child { background: linear-gradient(168deg, #0c96ce, #0e51a8 26%, #0e234e 49%); }
+    .wallpaper i:nth-child(2) { background: linear-gradient(167deg, #8c50ce, #443399 24%, #1c1e53 40%); }
+    .wallpaper i:last-child { background: linear-gradient(178deg, rgb(120 157 255 / 40%), #182f73 17%); }
+    main {
+        box-shadow: 0 24px 68px -10px var(--shade), inset 0 1px rgb(255 255 255 / 7%);
+    }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    .wallpaper { display: none; }
+    main, .directory nav,
+    .actions a, #apps a, .account-actions > :not([hidden]), .search, .pages button {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: var(--panel);
+        box-shadow: none;
+        border-color: currentColor;
+    }
+}
+@media (forced-colors: active) {
+    .emblem { display: none; }
+    .actions a.primary, a, button, #admin-console { color: LinkText; border-color: currentColor; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .actions a, #apps a, .account-actions > * { transition: background-color .15s ease, transform .15s ease; }
+    .actions a:active, #apps a:active, .account-actions > :active { transform: scale(.985); }
+}
+@media (max-height: 34rem) {
+    body:has(.directory) { --outer: .5rem; }
+    main:not(.directory) { padding-block: 1.375rem; }
+    .directory header { padding-top: .75rem; }
+    .directory .emblem { display: none; }
+    .directory h1 { font-size: 1.25rem; }
+    .directory nav { padding-block: .75rem; }
+    .account-actions { padding-block: .5rem 1rem; }
+    .emblem { margin-bottom: 1rem; }
+}
+@media (max-height: 34rem) and (width < 54rem) {
+    .directory nav { padding-block: 0; }
+    .directory h1 span { font-size: .875rem; }
+    .directory .search:not([hidden]), .list-footer:not([hidden]) { margin-top: .5rem; }
+    .directory nav:has(.list-footer:not([hidden])) #apps { margin-top: .125rem; }
+    .account-actions { padding-block: .5rem .75rem; }
+    .account-actions > :not([hidden]) { min-height: 2.75rem; }
+}
+@media (max-height: 34rem) and (32rem <= width < 54rem) {
+    .directory:has(nav:not([hidden])) { width: min(36rem, 100%); }
+    #apps, .account-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #apps a { height: 100%; min-height: 2.75rem; padding: .5rem .75rem; }
+    .account-actions > :not([hidden]) {
+        padding-inline: .75rem;
+        gap: .5rem;
+        font-size: .9375rem;
+    }
+}

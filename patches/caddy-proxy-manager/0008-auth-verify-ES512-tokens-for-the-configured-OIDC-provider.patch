@@ -1,0 +1,351 @@
+From 70c8edf83d1891dde28c34c7a28a7775c6e84ada Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Sat, 12 Dec 2026 05:06:53 +0900
+Subject: [PATCH 8/9] auth: verify ES512 tokens for the configured OIDC
+ provider
+
+A rebuild from the pinned source loses the deployed ID-token verifier.
+Bind the selected provider to its issuer, client and key set. Check the
+signature, nonce and userinfo subject during the code exchange.
+
+Ship the read-only handoff tool with the web image so a pending login
+can finish within its original lifetime. Cover provider selection,
+unconfigured installations and a mismatched client in the unit tests.
+---
+ app/api/auth/[...all]/route.ts             |   4 +-
+ docker/web/Dockerfile                      |   1 +
+ scripts/db/cpm-pending-oidc.mjs            |  31 +++++
+ src/lib/auth-server.ts                     |  23 +++-
+ src/lib/verified-oidc.ts                   | 130 +++++++++++++++++++++
+ tests/unit/oidc-provider-selection.test.ts |  47 ++++++++
+ 6 files changed, 229 insertions(+), 7 deletions(-)
+ create mode 100644 scripts/db/cpm-pending-oidc.mjs
+ create mode 100644 src/lib/verified-oidc.ts
+ create mode 100644 tests/unit/oidc-provider-selection.test.ts
+
+diff --git a/app/api/auth/[...all]/route.ts b/app/api/auth/[...all]/route.ts
+index 77e0f5e72a17eb7ed95cf2536fdab26055359b8e..8dfd397b33fb0dc61d2b5b14d2f5e005119ddca1 100644
+--- a/app/api/auth/[...all]/route.ts
++++ b/app/api/auth/[...all]/route.ts
+@@ -1,10 +1,10 @@
+-import { getAuth } from "@/src/lib/auth-server";
++import { getAuth, getCallbackAuth } from "@/src/lib/auth-server";
+ import { toNextJsHandler } from "better-auth/next-js";
+ 
+ export const dynamic = "force-dynamic";
+ 
+ export async function GET(request: Request) {
+-  return toNextJsHandler(getAuth()).GET(request);
++  return toNextJsHandler(await getCallbackAuth(request)).GET(request);
+ }
+ 
+ export async function POST(request: Request) {
+diff --git a/docker/web/Dockerfile b/docker/web/Dockerfile
+index 073009f0a9a3cf93ff385a80e2be493e55d2a8a2..1fc0fcb8a952a754b8ef380732e2897912b0590d 100644
+--- a/docker/web/Dockerfile
++++ b/docker/web/Dockerfile
+@@ -104,6 +104,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
+ COPY --from=builder --chown=nextjs:nodejs /app/drizzle-pg ./drizzle-pg
+ COPY --from=builder --chown=nextjs:nodejs /app/ha-dist/supervisor.js ./ha/supervisor.js
+ COPY --from=builder --chown=nextjs:nodejs /app/db-tools ./db-tools
++COPY --from=builder --chown=nextjs:nodejs /app/scripts/db/cpm-pending-oidc.mjs ./db-tools/cpm-pending-oidc.mjs
+ COPY --from=litestream /opt/litestream/litestream /usr/local/bin/litestream
+ COPY --from=litestream /opt/litestream/LICENSE /usr/share/doc/litestream/LICENSE
+ 
+diff --git a/scripts/db/cpm-pending-oidc.mjs b/scripts/db/cpm-pending-oidc.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f938e30ac21e07ac6250f7f5e37e94ff5e75c5a4
+--- /dev/null
++++ b/scripts/db/cpm-pending-oidc.mjs
+@@ -0,0 +1,31 @@
++import { Database } from "bun:sqlite";
++import { createHash } from "node:crypto";
++import { existsSync } from "node:fs";
++
++const path = process.argv[2];
++const providerId = process.env.INGRESSI_VERIFIED_OIDC_PROVIDER_ID;
++if (!path || !providerId) throw new Error("The manager database and configured provider are required.");
++const capturedAt = Date.now();
++const states = Object.create(null);
++if (existsSync(path)) {
++  const db = new Database(path, { readonly: true });
++  try {
++    const hasTable = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'verifications'").get();
++    if (hasTable) {
++      const query = db.query("SELECT identifier, value FROM verifications WHERE identifier LIKE 'auth-state:%'");
++      for (const row of query.iterate()) {
++        const state = JSON.parse(row.value);
++        if (typeof state.oauthState !== "string" || !/^[a-zA-Z0-9_-]{32}$/.test(state.oauthState) ||
++            row.identifier !== "auth-state:" + state.oauthState || typeof state.codeVerifier !== "string" ||
++            state.codeVerifier.length !== 128 || state.idTokenNonce !== undefined || state.link ||
++            state.serverContext || state.requestSignUp || !Number.isSafeInteger(state.expiresAt) ||
++            state.expiresAt <= capturedAt || state.expiresAt > capturedAt + 600_000) continue;
++        states[createHash("sha256").update(state.oauthState).digest("hex")] = state.expiresAt;
++      }
++    }
++  } finally {
++    db.close();
++  }
++}
++// The launcher captures stdout privately. Raw browser state, PKCE verifiers and credential material stay in SQLite.
++process.stdout.write(JSON.stringify({ providerId, capturedAt, states }));
+diff --git a/src/lib/auth-server.ts b/src/lib/auth-server.ts
+index aeb5b5d2f37ec21cdb643ef4590f02f99039fc4e..f19f1ca030500fa1e87e3c42866c6cdec45f7fac 100644
+--- a/src/lib/auth-server.ts
++++ b/src/lib/auth-server.ts
+@@ -12,6 +12,7 @@ import { and, eq } from "drizzle-orm";
+ import { config } from "./config";
+ import { decryptSecret, encryptSecret, isEncryptedSecret } from "./secret";
+ import type { OAuthProvider } from "./models/oauth-providers";
++import { pendingAuthorization, selectVerifiedProvider, verifiedCodeFlow, type PendingAuthorization } from "./verified-oidc";
+ import type { GenericOAuthConfig } from "better-auth/plugins";
+ import {
+   CREDENTIAL_ACCOUNT_ISSUER,
+@@ -47,6 +48,7 @@ import { syncOAuthRoleFromClaims } from "./services/oauth-role-sync";
+ 
+ /** The enabled OAuth/OIDC providers, as Better Auth is built with them. */
+ type LoadedProviders = {
++  verification?: ReturnType<typeof selectVerifiedProvider>["policy"];
+   /** SHA-256 of the provider rows: a change to any of them rebuilds Better Auth. */
+   fingerprint: string;
+   configs: GenericOAuthConfig[];
+@@ -143,10 +145,12 @@ async function readProviders(): Promise<LoadedProviders> {
+     createdAt: row.createdAt,
+     updatedAt: row.updatedAt,
+   }));
++  const selected = selectVerifiedProvider(providers);
+   return {
+     fingerprint: createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
+-    configs: providers.map(mapOAuthProvider),
+-    trustedProviderIds: providers.filter((p) => p.autoLink).map((p) => p.id),
++    configs: selected.providers.map(mapOAuthProvider),
++    trustedProviderIds: selected.providers.filter((p) => p.autoLink).map((p) => p.id),
++    verification: selected.policy,
+   };
+ }
+ 
+@@ -314,9 +318,10 @@ function authOptions<Options extends Omit<BetterAuthOptions, "database">>(option
+ }
+ 
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-function createAuth(providers: LoadedProviders): any {
+-  const oauthConfigs = providers.configs;
+-  const trustedProviderIds = [...providers.trustedProviderIds];
++function createAuth(providers: LoadedProviders, pending?: PendingAuthorization): any {
++  const oauthConfigs = pending ? providers.configs.map((config) => config.providerId === providers.verification?.providerId
++    ? { ...config, disableSignUp: true, disableImplicitSignUp: true } : config) : providers.configs;
++  const trustedProviderIds = providers.trustedProviderIds.filter((id) => !pending || id !== providers.verification?.providerId);
+   // One instance: directory sign-in (ee/ldap) reuses its second-factor hook.
+   const twoFactorPlugin = createTwoFactorPlugin();
+ 
+@@ -688,6 +693,7 @@ function createAuth(providers: LoadedProviders): any {
+         usernameValidator: isValidLoginUsername,
+       }) as unknown as BetterAuthPlugin,
+       genericOAuth({ config: oauthConfigs }),
++      ...(providers.verification ? [verifiedCodeFlow(providers.verification, pending)] : []),
+       // LDAP / Active Directory sign-in (ee/ldap): POST /sign-in/ldap, with
+       // the same second-factor step as password sign-in.
+       ldapSignInPlugin({ twoFactorPlugin }),
+@@ -727,6 +733,13 @@ export function getAuth(): ReturnType<typeof betterAuth> {
+   return cachedAuth;
+ }
+ 
++/** A verified pre-upgrade browser callback uses a request-local handler; every new authorization uses the cached strict one. */
++export async function getCallbackAuth(request: Request): Promise<ReturnType<typeof betterAuth>> {
++  const providers = providerCache.current();
++  const pending = await pendingAuthorization(request, providers.verification);
++  return pending ? createAuth(providers, pending) : getAuth();
++}
++
+ /** After an OAuth provider changed: reads the providers again; the next getAuth() uses them. */
+ export async function reloadOAuthProviders(): Promise<void> {
+   await providerCache.changed();
+diff --git a/src/lib/verified-oidc.ts b/src/lib/verified-oidc.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b6ab09318bdc2836a0d9efc9bd945408ab1ca80
+--- /dev/null
++++ b/src/lib/verified-oidc.ts
+@@ -0,0 +1,130 @@
++import type { BetterAuthPlugin } from "better-auth";
++import { getOAuthState } from "better-auth/api";
++import { and, eq } from "drizzle-orm";
++import { appDb } from "./db";
++import { first } from "./db/ops";
++import { accounts } from "./db/schema";
++import { verifyProviderIdToken } from "better-auth/oauth2";
++import { createRemoteJWKSet, decodeJwt } from "jose";
++import type { OAuthProvider } from "./models/oauth-providers";
++
++type VerificationPolicy = {
++  providerId: string;
++  issuer: string;
++  audience: string;
++  jwks: URL;
++};
++
++function httpsUrl(value: string | undefined | null): URL | undefined {
++  if (!value || !URL.canParse(value)) return;
++  const url = new URL(value);
++  if (url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash) return url;
++}
++
++export function selectVerifiedProvider(providers: OAuthProvider[]): {
++  providers: OAuthProvider[];
++  policy?: VerificationPolicy;
++} {
++  const providerId = process.env.INGRESSI_VERIFIED_OIDC_PROVIDER_ID;
++  const selected = providers.find((provider) => provider.id === providerId);
++  if (!selected || !providerId) return { providers };
++  const issuer = httpsUrl(process.env.INGRESSI_VERIFIED_OIDC_ISSUER);
++  const audience = process.env.INGRESSI_VERIFIED_OIDC_AUDIENCE;
++  const jwks = httpsUrl(process.env.INGRESSI_VERIFIED_OIDC_JWKS_URI);
++  if (!issuer || !audience || !jwks || selected.type !== "oidc" ||
++      selected.issuer !== issuer.href || selected.clientId !== audience ||
++      !selected.scopes.split(/[\s,]+/).includes("openid") ||
++      httpsUrl(selected.authorizationUrl)?.origin !== issuer.origin ||
++      httpsUrl(selected.tokenUrl)?.origin !== jwks.origin ||
++      httpsUrl(selected.userinfoUrl)?.origin !== jwks.origin) {
++    console.error("The selected OIDC provider does not match its verification policy.");
++    return { providers: providers.filter((provider) => provider !== selected) };
++  }
++  return { providers, policy: { providerId, issuer: issuer.href, audience, jwks } };
++}
++
++export type PendingAuthorization = { fingerprint: string; expiresAt: number };
++type Handoff = { providerId: string; capturedAt: number; states: Record<string, number> };
++
++async function fingerprint(state: string): Promise<string> {
++  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(state));
++  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
++}
++
++export async function pendingAuthorization(request: Request, policy: VerificationPolicy | undefined): Promise<PendingAuthorization | undefined> {
++  const snapshot = process.env.INGRESSI_OIDC_HANDOFF;
++  if (!policy || !snapshot || request.method !== "GET") return;
++  const url = new URL(request.url);
++  if (url.pathname !== "/api/auth/callback/" + policy.providerId ||
++      url.searchParams.get("iss") !== policy.issuer || !url.searchParams.get("code") || url.searchParams.has("error")) return;
++  const state = url.searchParams.get("state");
++  if (!state || !/^[a-zA-Z0-9_-]{32}$/.test(state)) return;
++  try {
++    const saved: Handoff = JSON.parse(snapshot);
++    const now = Date.now();
++    if (saved.providerId !== policy.providerId || !Number.isSafeInteger(saved.capturedAt) ||
++        saved.capturedAt > now || now >= saved.capturedAt + 600_000) return;
++    const key = await fingerprint(state);
++    const expiresAt = saved.states[key];
++    if (Number.isSafeInteger(expiresAt) && now < expiresAt && expiresAt <= saved.capturedAt + 600_000)
++      return { fingerprint: key, expiresAt };
++  } catch {
++    return;
++  }
++}
++
++export function verifiedCodeFlow(policy: VerificationPolicy, pending?: PendingAuthorization): BetterAuthPlugin {
++  return {
++    id: "verified-oidc-code-flow",
++    init(context) {
++      const provider = context.socialProviders.find((item) => item.id === policy.providerId);
++      if (!provider) return;
++      const verifier = {
++        id: provider.id,
++        idToken: {
++          issuer: policy.issuer,
++          audience: policy.audience,
++          algorithms: ["ES512"],
++          jwks: createRemoteJWKSet(policy.jwks),
++          verifyClaims: (claims: Record<string, unknown>) =>
++            typeof claims.sub === "string" && claims.sub.length > 0 &&
++            (claims.azp === undefined || claims.azp === policy.audience) &&
++            (!Array.isArray(claims.aud) || claims.aud.length === 1 || claims.azp === policy.audience),
++        },
++      };
++      // Keep the verifier local to code exchange so client-submitted ID tokens do not enable a new login method.
++      provider.issuer = policy.issuer;
++      provider.requiresIdTokenNonce = !pending;
++      const readProfile = provider.getUserInfo.bind(provider);
++      provider.getUserInfo = async (tokens) => {
++        const { idToken, expectedIdTokenNonce } = tokens;
++        if (!idToken) return null;
++        if (!expectedIdTokenNonce) {
++          // Better Auth has checked the browser's signed state cookie, consumed the original state and exchanged its PKCE code.
++          // Only a still-live state in the server's pre-cutover snapshot is eligible for the older code flow.
++          const state = pending && await getOAuthState();
++          if (!pending || !state || state.idTokenNonce !== undefined || state.link || state.requestSignUp ||
++              state.serverContext || typeof state.oauthState !== "string" || await fingerprint(state.oauthState) !== pending.fingerprint ||
++              state.expiresAt !== pending.expiresAt || Date.now() >= pending.expiresAt) return null;
++        }
++        if (!await verifyProviderIdToken(verifier, idToken, expectedIdTokenNonce)) {
++          context.logger.error("The OIDC code exchange did not return a verified ES512 ID token.");
++          return null;
++        }
++        const subject = decodeJwt(idToken).sub;
++        if (pending) {
++          // Only the pre-existing identity for this exact issuer and provider may finish an interrupted sign-in.
++          const known = subject && await first(appDb.select({ id: accounts.id }).from(accounts).where(and(
++            eq(accounts.providerId, policy.providerId), eq(accounts.issuer, policy.issuer), eq(accounts.accountId, subject),
++          )).limit(1));
++          if (!known) return null;
++        }
++        const info = await readProfile(tokens);
++        const data = info?.data;
++        if (!data || typeof data !== "object" || !("sub" in data) || data.sub !== subject) return null;
++        return info;
++      };
++      provider.accountSubject = ({ profile }) => "sub" in profile && typeof profile.sub === "string" ? profile.sub : "";
++    },
++  };
++}
+diff --git a/tests/unit/oidc-provider-selection.test.ts b/tests/unit/oidc-provider-selection.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..3b3b59070b15434b01c30ebe623683003a3ecbdd
+--- /dev/null
++++ b/tests/unit/oidc-provider-selection.test.ts
+@@ -0,0 +1,47 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import type { OAuthProvider } from '@/src/lib/models/oauth-providers';
++import { selectVerifiedProvider } from '@/src/lib/verified-oidc';
++
++const issuer = 'https://id.example.test/realms/test';
++const backend = 'https://oidc.example.test';
++const provider: OAuthProvider = {
++  id: 'primary', name: 'Primary', type: 'oidc', issuer, clientId: 'console',
++  clientSecret: '', scopes: 'openid profile', autoLink: false, enabled: true,
++  authorizationUrl: issuer + '/protocol/openid-connect/auth',
++  tokenUrl: backend + '/token', userinfoUrl: backend + '/userinfo',
++  source: 'manual', createdAt: '', updatedAt: '',
++};
++const fallback = { ...provider, id: 'fallback' };
++const providers = [fallback, provider];
++
++beforeEach(() => {
++  vi.stubEnv('INGRESSI_VERIFIED_OIDC_PROVIDER_ID', provider.id);
++  vi.stubEnv('INGRESSI_VERIFIED_OIDC_ISSUER', issuer);
++  vi.stubEnv('INGRESSI_VERIFIED_OIDC_AUDIENCE', provider.clientId);
++  vi.stubEnv('INGRESSI_VERIFIED_OIDC_JWKS_URI', backend + '/keys');
++});
++afterEach(() => {
++  vi.unstubAllEnvs();
++  vi.restoreAllMocks();
++});
++
++describe('OIDC provider selection', () => {
++  it('binds the selected provider to its configured issuer, client and keys', () => {
++    const result = selectVerifiedProvider(providers);
++    expect(result.providers).toBe(providers);
++    expect(result.policy).toEqual({
++      providerId: provider.id, issuer, audience: provider.clientId, jwks: new URL(backend + '/keys'),
++    });
++  });
++
++  it('retains the existing provider list when verification is unconfigured', () => {
++    vi.stubEnv('INGRESSI_VERIFIED_OIDC_PROVIDER_ID', '');
++    expect(selectVerifiedProvider(providers)).toEqual({ providers });
++  });
++
++  it('keeps the fallback available when the selected client configuration disagrees', () => {
++    vi.stubEnv('INGRESSI_VERIFIED_OIDC_AUDIENCE', 'another-client');
++    vi.spyOn(console, 'error').mockImplementation(() => {});
++    expect(selectVerifiedProvider(providers)).toEqual({ providers: [fallback] });
++  });
++});

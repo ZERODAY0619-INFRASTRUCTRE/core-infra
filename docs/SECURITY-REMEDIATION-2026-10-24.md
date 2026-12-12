@@ -2,7 +2,7 @@
 
 ## Scope and result
 
-This record covers the Debian host and the CPM, Matrix, and CV containers inspected on 2026-10-24. Passwordless sudo is intentional and excluded at the operator's request. The image scans use Trivy 0.76.1 and its 2026-10-24 vulnerability database. A complete source-level repository audit was unavailable because the Codex Security standard-scan tool was not installed in this environment.
+This record covers the Debian host and the CPM, Matrix, and CV containers inspected on 2026-10-24. The image scans use Trivy 0.76.1 and its 2026-10-24 vulnerability database. A complete source-level repository audit was unavailable because the Codex Security standard-scan tool was not installed in this environment.
 
 | Component | Deployed remediation | High or critical image findings after deployment |
 | --- | --- | ---: |
@@ -35,9 +35,9 @@ docker build --network host -f deployment/netguard/Dockerfile -t cpm-netguard:se
 docker build --network host -f deployment/brotli/clickhouse-secure.Dockerfile -t cpm-clickhouse:26.8.2.7-security-20261024 deployment/brotli
 ```
 
-Set the `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, and `CPM_ANUBIS_IMAGE` values printed by `scripts/build.sh` in the local `.env` before recreating CPM services. Preserve the Compose image references for GeoIPUpdate, Netguard, and ClickHouse. The Matrix image build commands are in `/opt/debian.kr/mautrix-discord/security/README.md`; its bridge image comes from `build-brotli-images.sh`. The CV image is built from `/home/debian/cv.zeroday0619.dev/Dockerfile` and deployed with `compose.cpm.yaml` under project `cv`.
+Set the `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, and `CPM_ANUBIS_IMAGE` values printed by `scripts/build.sh` in the local `.env` before recreating CPM services. Preserve the Compose image references for GeoIPUpdate, Netguard, and ClickHouse. The Matrix bridge image uses `build-brotli-images.sh`. Build the CV image from its Dockerfile and deploy it with `compose.cpm.yaml`.
 
-Before upgrading Synapse or PostgreSQL, back up the Matrix database and confirm the restore procedure. The pre-upgrade SQL backup is `/opt/debian.kr/mautrix-discord/backups/postgres-pre-security-upgrade-20261024.sql`, owned by root with mode 0600. The PostgreSQL data migration was exercised against a consistent `pg_basebackup` copy before the live rollout.
+Before upgrading Synapse or PostgreSQL, back up the Matrix database and confirm the restore procedure. Store the pre-upgrade SQL backup in a root-owned file with mode 0600. The PostgreSQL data migration was exercised against a consistent `pg_basebackup` copy before the live rollout.
 
 ## Validation
 

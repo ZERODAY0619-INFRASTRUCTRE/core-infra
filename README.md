@@ -46,6 +46,37 @@ GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpin
 Compose의 웹 서비스에는 자동 빌드 설정이 없다. 배포 전 보안 이미지를 빌드하고,
 `.env`의 이미지 태그를 확인한다. 이미지가 없으면 배포를 중단한다.
 
+### Keycloak을 기본 로그인으로 설정하기
+
+서비스 포털과 관리 콘솔을 같은 호스트에 배치할 때는
+[Keycloak SSO Worker](workers/keycloak-sso/README.md)의 설정과 검증 절차를 참고한다.
+
+각 관리 앱에 등록한 OIDC 공급자의 ID를 `.env`의 `ICPM_VERIFIED_OIDC_PROVIDER_ID`와
+`PCPM_VERIFIED_OIDC_PROVIDER_ID`에 각각 지정한다. 같은 접두사의 `VERIFIED_OIDC_ISSUER`에는
+ID 토큰의 `iss`와 일치하는 HTTPS 발급자 주소를, `VERIFIED_OIDC_AUDIENCE`에는 그 앱의
+클라이언트 ID를, `VERIFIED_OIDC_JWKS_URI`에는 앱에서 접근할 수 있는 HTTPS 서명 키 주소를 넣는다.
+브라우저용 인증 URL은 발급자와 같은 origin이어야 한다. 토큰·사용자 정보 URL은 서명 키 주소와
+같은 origin이어야 한다. 네 값은 사이트의 비공개 배포 설정에 보관한다.
+
+선택한 공급자는 로그인 화면의 첫 번째 버튼이 된다. 앱은 인증 코드 교환에서 받은 ES512 ID
+토큰의 서명과 nonce를 검증하고 사용자 정보의 `sub`를 대조한다. 공급자 ID를 비워 두면
+기존 로그인 순서를 사용한다. 기존 OAuth 설정은 예비 공급자에 계속 적용된다.
+
+PCPM의 네 값이 모두 있으면 `netguard-compose@cpm.service`는 Authentik 릴레이를 먼저
+기동하고 나머지 서비스의 준비 상태를 기다린다. 릴레이 이미지가 없거나 원격 outpost가
+응답하지 않아도 PCPM은 기동한다. 다른 필수 서비스가 실패하면 기동도 실패한다.
+기동 후 릴레이를 한 번 더 시도한다. 릴레이 상태는 `docker compose -p cpm ps --all pcpm-authentik-relay`로
+확인한다. outpost가 복구되면 기존 Authentik 보호 경로가 다시 요청을 처리한다.
+PCPM 값을 비워 둔 배포에서는 기존과 같이 릴레이가 정상이어야 PCPM이 기동한다.
+
+### Authentik을 사용하지 않는 별도 배포
+
+기존 로그인과 계정 복구에 outpost가 필요한 동안은 위 구성을 유지한다.
+두 관리 앱에 Keycloak 공급자를 등록했고 기존 경로가 모두 이전된 배포에서만
+[`--keycloak-only` 절차](docs/ENV.ko.md#keycloak-단독-구성)를 사용한다.
+이 구성은 릴레이, 기존 OAuth 환경변수와 Authentik 전용 Anubis 예외를 제외한다.
+기존 계정이나 데이터베이스에 등록된 공급자를 삭제하지 않는다.
+
 ## GitHub Actions 검증
 
 Push, Pull Request 및 Actions의 수동 실행에서 다음 검사를 수행한다.
@@ -64,7 +95,8 @@ Push, Pull Request 및 Actions의 수동 실행에서 다음 검사를 수행한
 
 원본은 `ingres-si/ingressi`의 `5a95dc27dcf38edb1a72c222359d6581f4a3d720`에 고정한다.
 ICPM과 PCPM은 인증·Anubis 코드와 반응형 관리 화면을 공유한다.
-패치 시리즈를 적용한 앱의 Git 트리는 `82a1d083c1ee4be86b62dd0fe0dc7ffe705b92d4`다.
+패치 적용 후 검증할 Git 트리는 `upstream.json`의 `patched_tree`에 기록한다.
+Caddy 빌드는 보안 오버라이드를 검토한 `docker/caddy` 소스 트리도 별도로 대조한다. [앱 소스와 패치 해시](patches/caddy-proxy-manager/upstream.json)
 
 프록시 호스트, 인증서, WAF 목록은 콘텐츠 폭에 따라 표와 카드 사이를 전환한다.
 좁은 화면에서는 탐색과 추가 필터를 버튼으로 열 수 있다. 보고서 인쇄 미리보기에서는 넓은 표만 가로로 스크롤할 수 있다.

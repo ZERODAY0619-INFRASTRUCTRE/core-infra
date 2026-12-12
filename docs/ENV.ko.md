@@ -49,6 +49,35 @@ Compose는 마운트 파일의 내용을 치환하지 않는다. `scripts/render
 `config`를 값 출력 옵션으로 실행하면 비밀번호가 표시될 수 있다. 공유할 검증 결과에는
 `config --quiet`와 `scripts/validate.sh`를 사용한다. 비밀값을 빌드 인자나 Dockerfile에 넣지 않는다.
 
+## Keycloak 단독 구성
+
+기존 SSO 로그인, 복구와 보호 경로가 모두 이전됐고 두 앱에서 Keycloak 로그인이
+확인된 경우에만 별도 배포 디렉터리에서 준비한다. 운영 중인 프로젝트에 겹쳐서 기동하지 않는다.
+이전 디렉터리와 생성 파일, 복구용 설정은 별도로 보관한다.
+
+1. 각 앱의 DB에 등록한 Keycloak 공급자를 활성화한다. 다른 공급자는 앱에서 비활성화한다.
+   각 앱의 `VERIFIED_OIDC_` 항목 네 개를 모두 입력한다. 발급자 호스트는 `SSO_HOST`와 일치해야 한다.
+2. 새 환경 파일에는 `AUTHENTIK_UPSTREAM_IP`, `AUTHENTIK_UPSTREAM_PORT`,
+   `AUTHENTIK_TLS_INSECURE`와 기존 앱별 `OAUTH_CLIENT_*` 값을 넣지 않는다.
+   이전 릴레이 설정이 남아 있거나 생성 경로에 릴레이 Caddyfile이 있으면 렌더링을 중단한다.
+3. 아래 검사를 실행한다. NetGuard 정책과 두 관리 앱의 인증 설정을 점검한다.
+
+```sh
+sudo python3 scripts/init-netguard-policies.py --keycloak-only
+sudo python3 scripts/render-config.py --keycloak-only
+sudo python3 deployment/validate.py --keycloak-only
+sudo docker compose -p cpm --env-file .env -f compose.yaml -f compose.release.yaml \
+    -f compose.keycloak-only.yaml config --quiet
+```
+
+미리보기는 `scripts/compose.sh --keycloak-only config --services`로 확인한다.
+운영 기동에는 `deployment/systemd/60-cpm-keycloak-only.conf.example`을 인스턴스의
+단일 `60-cpm.conf`로 설치한다. 두 파일을 함께 설치하면 안 된다. 기동과 정지 모두
+`compose.keycloak-only.yaml`을 사용한다. 배포 후 프로젝트 이름을 맞춘 환경에서
+`sudo python3 deployment/validate.py --keycloak-only --live`를 실행하고
+각 앱의 실제 로그인과 복구 계정을 확인한다. 검증기는 DB에 저장된 공급자나
+외부 서비스의 이전 여부를 판단하지 않는다.
+
 ## 공개 전 검사
 
 ```sh

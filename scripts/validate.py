@@ -7,9 +7,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
-def compose():
+def compose(*overlays):
+    files = [arg for name in ("compose.yaml", *overlays) for arg in ("-f", str(ROOT / name))]
     return json.loads(subprocess.check_output([
-        "docker", "compose", "--env-file", str(ROOT / ".env.example"), "-f", str(ROOT / "compose.yaml"),
+        "docker", "compose", "--env-file", str(ROOT / ".env.example"), *files,
         "--profile", "*", "config", "--no-env-resolution", "--format", "json"
     ], cwd=ROOT, text=True, env={k:v for k,v in os.environ.items() if k not in {line.split("=", 1)[0] for line in (ROOT / ".env.example").read_text().splitlines() if "=" in line and not line.startswith("#")}}))
 
@@ -31,6 +32,11 @@ def main():
     site = settings(ROOT / ".env.example", environ={})
     c = compose()
     assert contract(c) == json.loads((ROOT / "config/common/deployment-contract.json").read_text()), "Deployment network/volume contract changed"
+    keycloak = compose("compose.keycloak.yaml")
+    dependencies = keycloak["services"]["pcpm-web"]["depends_on"]
+    assert "pcpm-authentik-relay" not in dependencies
+    dependencies["pcpm-authentik-relay"] = c["services"]["pcpm-web"]["depends_on"]["pcpm-authentik-relay"]
+    assert keycloak == c, "Keycloak startup changed another service or dependency"
     app = ROOT / "apps/caddy-proxy-manager"
     subprocess.run(["python3", str(ROOT / "scripts/app-source.py"), "check"], check=True)
     assert not git("ls-files", "apps/caddy-proxy-manager"), "Generated app source must not be tracked"

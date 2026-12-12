@@ -26,3 +26,10 @@ __pycache__/
 
 # Reproducible upstream source; only patches are published
 /apps/
+
+# Keep Worker bindings and compiled portal settings local.
+/workers/keycloak-sso/target/
+/workers/keycloak-sso/build/
+/workers/keycloak-sso/.wrangler/
+/workers/keycloak-sso/.dev.vars*
+/workers/keycloak-sso/node_modules/

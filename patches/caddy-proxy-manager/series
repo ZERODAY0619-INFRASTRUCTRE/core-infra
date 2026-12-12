@@ -5,3 +5,5 @@
 0005-ui-refine-mobile-error-acrylic.patch
 0006-ui-remove-error-page-feedback.patch
 0007-ui-apply-acrylic-to-the-Anubis-protection-panel.patch
+0008-auth-verify-ES512-tokens-for-the-configured-OIDC-provider.patch
+0009-ui-prefer-the-configured-OIDC-provider-on-the-login-page.patch

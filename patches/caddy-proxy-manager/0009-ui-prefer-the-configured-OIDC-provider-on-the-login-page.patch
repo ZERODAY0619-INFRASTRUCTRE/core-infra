@@ -1,0 +1,106 @@
+From 95a202c09edc7b5d78cbec28a0df5290abc8aa46 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Sat, 12 Dec 2026 05:07:34 +0900
+Subject: [PATCH 9/9] ui: prefer the configured OIDC provider on the login page
+
+The login page uses the database order even when the operator selects
+a verified OIDC provider. Move that enabled provider to the first
+button and apply the primary button style. Preserve the relative order
+of the remaining providers and keep the local login available.
+
+Exercise the page with an enabled, absent and unconfigured preference.
+---
+ app/(auth)/login/LoginClient.tsx        |  4 +--
+ app/(auth)/login/page.tsx               | 10 ++++++-
+ tests/unit/login-preferred-oidc.test.ts | 36 +++++++++++++++++++++++++
+ 3 files changed, 47 insertions(+), 3 deletions(-)
+ create mode 100644 tests/unit/login-preferred-oidc.test.ts
+
+diff --git a/app/(auth)/login/LoginClient.tsx b/app/(auth)/login/LoginClient.tsx
+index 3f6438048bd092403a487a33931f164d77764c5f..6794d0f70134326e55605db1ba30ac86e83ee85c 100644
+--- a/app/(auth)/login/LoginClient.tsx
++++ b/app/(auth)/login/LoginClient.tsx
+@@ -47,7 +47,7 @@ type SignInMethod = "local" | number;
+ /** The second sign-in step: a code from the authenticator app, or the account's passkey. */
+ type Challenge = { kind: "code" | "passkey"; username: string } | null;
+ 
+-type Provider = { id: string; name: string; host?: string | null };
++type Provider = { id: string; name: string; host?: string | null; preferred?: boolean };
+ type SamlProvider = { id: number; name: string; host?: string | null };
+ 
+ interface LoginClientProps {
+@@ -387,7 +387,7 @@ export default function LoginClient({
+                 return (
+                   <Button
+                     key={provider.id}
+-                    variant={ssoFirst ? "default" : "outline"}
++                    variant={provider.preferred || ssoFirst ? "default" : "outline"}
+                     className={providerButtonClass}
+                     onClick={() => handleOAuthSignIn(provider.id)}
+                     disabled={disabled}
+diff --git a/app/(auth)/login/page.tsx b/app/(auth)/login/page.tsx
+index 4ed731e611e8827ebf8f5d5850bd23a2baf205ee..bdacb86a687ad7e3880de2cf0f87bf0971238342 100644
+--- a/app/(auth)/login/page.tsx
++++ b/app/(auth)/login/page.tsx
+@@ -37,10 +37,18 @@ export default async function LoginPage({ searchParams }: LoginPageProps = {}) {
+   const oauthHosts = await safely(oauthProviderHosts, new Map<string, string>());
+   const samlHosts = await safely(samlProviderHosts, new Map<number, string>());
+   const enforcement = await loginPageEnforcement(appDb);
++  const preferredId = process.env.INGRESSI_VERIFIED_OIDC_PROVIDER_ID;
++  const providers = enabledProviders.map((provider) => ({
++    ...provider,
++    host: oauthHosts.get(provider.id) ?? null,
++    preferred: provider.id === preferredId,
++  }));
++  // A stable sort keeps the configured display order of all remaining providers.
++  providers.sort((left, right) => Number(right.preferred) - Number(left.preferred));
+ 
+   return (
+     <LoginClient
+-      enabledProviders={enabledProviders.map((provider) => ({ ...provider, host: oauthHosts.get(provider.id) ?? null }))}
++      enabledProviders={providers}
+       ssoEnforced={enforcement.enforced}
+       breakGlassSignIn={enforcement.breakGlass}
+       directories={await listLoginDirectories(appDb)}
+diff --git a/tests/unit/login-preferred-oidc.test.ts b/tests/unit/login-preferred-oidc.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8c541b49eb0af997a94e8ebba5e973823aa4577
+--- /dev/null
++++ b/tests/unit/login-preferred-oidc.test.ts
+@@ -0,0 +1,36 @@
++import { afterEach, expect, it, vi } from 'vitest';
++
++vi.mock('@/src/lib/auth', () => ({ auth: async () => null }));
++vi.mock('@/src/lib/models/oauth-providers', () => ({
++  getProviderDisplayList: async () => ['first', 'second', 'selected'].map(id => ({ id, name: id })),
++}));
++vi.mock('@/src/lib/login-providers', () => ({
++  oauthProviderHosts: async () => new Map([['selected', 'id.example.test']]),
++  samlProviderHosts: async () => new Map(),
++}));
++vi.mock('@/src/lib/db', () => ({ appDb: {} }));
++vi.mock('@/src/lib/mfa', () => ({ MFA_SETUP_PATH: '/mfa/setup', mfaEnrolmentRequired: vi.fn() }));
++vi.mock('@/src/lib/passkeys', () => ({ anyPasskeyExists: async () => false }));
++vi.mock('@/ee/sso/sign-in', () => ({ loginPageEnforcement: async () => ({ enforced: false, breakGlass: false }) }));
++vi.mock('@/ee/ldap/sso', () => ({ listLoginDirectories: async () => [] }));
++vi.mock('@/ee/saml/store', () => ({ listLoginSamlProviders: async () => [] }));
++vi.mock('@/app/(auth)/login/LoginClient', () => ({ default: () => null }));
++
++import LoginPage from '@/app/(auth)/login/page';
++
++afterEach(() => vi.unstubAllEnvs());
++
++it('leads with the selected provider and keeps the order of the other buttons', async () => {
++  vi.stubEnv('INGRESSI_VERIFIED_OIDC_PROVIDER_ID', 'selected');
++  const { enabledProviders } = (await LoginPage()).props;
++  expect(enabledProviders.map((p: { id: string }) => p.id)).toEqual(['selected', 'first', 'second']);
++  expect(enabledProviders[0]).toMatchObject({ preferred: true, host: 'id.example.test' });
++  expect(enabledProviders.slice(1).every((p: { preferred?: boolean }) => !p.preferred)).toBe(true);
++});
++
++it.each(['', 'removed'])('keeps the configured order without an enabled match (%j)', async id => {
++  vi.stubEnv('INGRESSI_VERIFIED_OIDC_PROVIDER_ID', id);
++  const { enabledProviders } = (await LoginPage()).props;
++  expect(enabledProviders.map((p: { id: string }) => p.id)).toEqual(['first', 'second', 'selected']);
++  expect(enabledProviders.every((p: { preferred?: boolean }) => !p.preferred)).toBe(true);
++});
