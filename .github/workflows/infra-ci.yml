@@ -35,9 +35,9 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_app_source.py'
           python3 -m unittest discover -s scripts -p 'test_images.py'
           python3 -m unittest discover -s scripts -p 'test_release_names.py'
-      - name: Test mail and inventory domains
+      - name: Test mail, inventory and optional visitor IP handling
         run: |
-          for manifest in deployment/keycloak/mail-relay/Cargo.toml tools/sbom/Cargo.toml; do
+          for manifest in deployment/keycloak/mail-relay/Cargo.toml tools/sbom/Cargo.toml workers/client-ip/Cargo.toml; do
             cargo fmt --manifest-path "$manifest" --check
             cargo clippy --manifest-path "$manifest" --locked --all-targets -- -D warnings
             cargo test --manifest-path "$manifest" --locked

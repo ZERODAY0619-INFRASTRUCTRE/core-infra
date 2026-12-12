@@ -1,0 +1,26 @@
+# Import only on the authenticated listener. The first argument is the local
+# upstream. Remaining arguments must match the trusted peers on that listener.
+@worker {
+	remote_ip {args[1:]}
+	not client_ip {args[1:]}
+	header X-Tomori-Edge-Auth {env.CLIENT_IP_ORIGIN_TOKEN}
+	header_regexp proof X-Tomori-Edge-Auth ^[a-fA-F0-9]{64}$
+	header_regexp visitor X-Tomori-Client-IP ^[0-9a-fA-F:.]+$
+}
+handle @worker {
+	request_header -X-Tomori-Edge-Auth
+	reverse_proxy {args[0]} {
+		header_up -Forwarded
+		header_up -True-Client-IP
+		header_up -CF-Connecting-IP
+		header_up -CF-Connecting-IPv6
+		header_up -CF-Pseudo-IPv4
+		header_up -X-Tomori-Client-IP
+		header_up X-Real-IP {http.vars.client_ip}
+		header_up X-Forwarded-For {http.vars.client_ip}
+		header_up X-Forwarded-Proto https
+	}
+}
+handle {
+	respond 403
+}

@@ -59,3 +59,10 @@ container-release*.json
 /workers/monitorss/node_modules/
 /deployment/vps/monitorss/keycloak/settings/
 /deployment/vps/monitorss/keycloak/identity/
+
+# Keep the visitor IP Worker's build and private bindings out of Git.
+/workers/client-ip/target/
+/workers/client-ip/build/
+/workers/client-ip/.wrangler/
+/workers/client-ip/.dev.vars*
+/workers/client-ip/node_modules/

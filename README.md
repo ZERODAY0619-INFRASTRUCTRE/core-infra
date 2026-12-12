@@ -9,6 +9,7 @@ CPM은 루트 `.env`를 읽는다. 다른 서비스의 설정과 키는 저장�
 - [구성 요소, Caddy 전환과 복귀](docs/COMPONENTS.ko.md)
 - [소스와 컨테이너 SBOM 생성](tools/sbom/README.md)
 - [Keycloak과 메일 중계기](deployment/keycloak/README.md)
+- [방문자 IP 처리 기본 설정과 선택 사항인 Rust Worker](workers/client-ip/README.md)
 
 ```sh
 git clone git@github.com:ZERODAY0619-INFRASTRUCTRE/core-infra.git

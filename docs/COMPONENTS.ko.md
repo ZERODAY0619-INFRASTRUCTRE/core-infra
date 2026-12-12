@@ -7,6 +7,7 @@
 | 구성 요소 | 공개 파일 | 별도 준비 사항 |
 | --- | --- | --- |
 | ICPM·PCPM, Caddy, Anubis, ClickHouse, GeoIP, Tailscale, NetGuard | `compose.yaml`, `config/templates/`, `deployment/`, `patches/` | CPM 설정과 장치 등록 정보 |
+| 공개 호스트의 방문자 IP | [Cloudflare와 PCPM 설정](../workers/client-ip/README.md) | 기본은 Add Header. 선택 사항인 Rust Worker에만 별도 라우트와 전용 인증값이 필요하다. |
 | Keycloak, PostgreSQL, 접근 정책, 메일 중계기 | [배포 안내](../deployment/keycloak/README.md), `workers/keycloak-sso/` | realm, 토큰, DB, 인증서 |
 | MonitoRSS, Discord 로그인, 피드 편집, 큐·캐시·DB | `deployment/vps/monitorss/`, `workers/monitorss/`, `deployment/caddy/` | 개인별 권한, 앱 비밀 파일과 소켓 |
 | Grafana, PostgreSQL, Loki, Tempo, Prometheus, OpenTelemetry | `deployment/vps/grafana/`, `deployment/caddy/observability/` | 데이터 볼륨, 대시보드 ID, 수집기 주소 |

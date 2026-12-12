@@ -1,0 +1,9 @@
+import Caddyfile
+
+# Fail the test if the application receives either private header.
+http://:{$LAB_APP_PORT} {
+	bind 127.0.0.1
+	@leak expression `{header.X-Tomori-Edge-Auth} != "" || {header.X-Tomori-Client-IP} != ""`
+	respond @leak 500
+	respond "{header.X-Real-IP}|{header.X-Forwarded-For}"
+}
