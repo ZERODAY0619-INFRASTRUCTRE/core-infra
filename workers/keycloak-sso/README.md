@@ -4,10 +4,26 @@ Cloudflare 프록시를 사용하는 한 호스트에서 로그인 화면, 서�
 
 ## 로그인과 계정 관리
 
-- `/`에서 로그인을 시작한다. `/portal/`은 공개 OIDC 클라이언트로 표준 인증 코드 흐름과 PKCE S256을 사용한다. 로그인 후 ID 토큰의 `acr`이 2 이상이고 UserInfo의 `sub`가 현재 사용자와 일치해야 서비스 목록을 연다.
+- `/`에서 TOMORI ID 로그인을 시작한다. `/portal/`은 공개 OIDC 클라이언트로 표준 인증 코드 흐름과 PKCE S256을 사용한다. ID 토큰의 `acr`이 2 이상이고 ID 토큰, 현재 세션과 UserInfo의 `sub`가 모두 일치해야 계정 메뉴와 서비스 목록을 연다.
+- `Welcome {username}`은 UserInfo의 `preferred_username`을 텍스트로 표시한다. 값이 없으면 인사말을 숨긴다. 로그아웃, 토큰 만료, 페이지 이탈 시 계정 정보와 서비스 목록을 지운다.
+- **계정 설정**은 현재 서비스 realm의 `/realms/{realm}/account/`를 새 탭에서 연다. 사용자는 Keycloak이 허용한 프로필 항목을 수정할 수 있다. 서비스가 배정되지 않은 계정도 설정과 로그아웃을 사용할 수 있다.
 - UserInfo의 `sso_applications`는 그룹별로 `id`, `name`, `url`을 가진 항목을 담는다. 권한에 맞는 항목만 Keycloak에서 전달한다. 선택 사항인 `sso_launch_paths`는 서비스 ID별로 같은 호스트에서 열 경로를 지정한다. 각 앱은 접근 권한을 독립적으로 검사한다.
 - 포털은 전체 목록을 검증한 뒤 화면에 온전히 들어가는 행만 표시한다. 검색 결과와 창 크기에 맞춰 페이지를 다시 나눈다. 넓은 창에서는 계정 메뉴와 서비스 목록을 나란히 배치한다.
+- 탭을 숨기면 목록과 검색 결과를 비운다. 돌아오면 UserInfo를 다시 요청해 그 시점에 허용된 서비스만 표시한다. 조회가 실패하면 이전 목록을 재사용하지 않는다.
 - 관리 콘솔 버튼은 `/admin/`을 새 탭에서 연다. `master`에서 관리자를 별도로 인증한다. **Manage account**가 여는 `/realms/master/account`에 슬래시가 없으면 브라우저가 이 주소를 인증 복귀 주소로 사용해 403이 발생한다. Worker는 인증 헤더가 없는 HTML 문서 요청(GET·HEAD)에만 슬래시를 붙이고 쿼리를 보존한다. JSON API와 인증 복귀 주소 검증은 그대로 유지한다.
+
+## 코드 구조
+
+`src/lib.rs`는 공개 호스트를 확인하고 포털 요청과 Keycloak 요청을 구분한다.
+
+| 변경 범위 | 파일 |
+| --- | --- |
+| 계정 화면 경로와 로그인 복귀 주소 | `src/domains/account.rs`, `src/domains/authentication.rs` |
+| 관리 콘솔의 주소 변환과 API 인증 헤더 | `src/domains/admin.rs` |
+| 요청 경로, 번역, 테마와 포털 파일 | `src/domains/routing.rs`, `src/domains/portal.rs` |
+| Cloudflare 바인딩, 요청 전송과 응답 처리 | `src/infrastructure/` |
+| 브라우저 세션 수명, 사용자 확인과 계정 메뉴 | `portal/portal.js`, `portal/account.js` |
+| 서비스 링크 검증, 검색과 페이지 이동 | `portal/directory.js` |
 
 ## 배포별 설정
 
@@ -20,6 +36,8 @@ Cloudflare 프록시를 사용하는 한 호스트에서 로그인 화면, 서�
 | `PORTAL_SITE_LABEL` (`TOMORI Infrastructure services`) | 첫 화면에 표시할 이름 |
 | `PORTAL_FEED_CHECK_PATH`, `PORTAL_FEED_EDITOR_PATH` | MonitoRSS 편집 링크를 사용할 때만 두 경로를 함께 지정한다. `monitorss` 항목의 확인 경로가 일치하고 요청 경로가 `/feeds`일 때 편집 경로를 사용한다. |
 
+[Keycloak 배포 안내](../../deployment/keycloak/README.md#서비스-포털)에 따라 서비스 realm의 표시 이름과 포털 전용 사용자 이름 매퍼를 설정한다.
+Worker와 Caddy에 같은 `PORTAL_REALM`을 사용한다. Cloudflare 프록시 경로에는 `/portal/*`, 서비스 realm의 계정 경로와 `/resources/*`가 포함돼야 한다.
 배포 대상, 라우트와 실제 설정은 저장소 밖에서 관리한다. `wrangler.toml`에는 로컬 빌드 예시만 있다.
 [MonitoRSS 연동 절차](../monitorss/README.md)에서 확인 경로와 편집 경로의 설정을 확인한다.
 
@@ -41,7 +59,9 @@ Cloudflare 프록시를 사용하는 한 호스트에서 로그인 화면, 서�
 rustup target add wasm32-unknown-unknown
 cargo install --locked worker-build --version 0.9.0
 cargo fmt --check
-cargo clippy --locked -- -D warnings
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+node --test tests/portal.mjs
 worker-build --release -- --locked
 ```
 

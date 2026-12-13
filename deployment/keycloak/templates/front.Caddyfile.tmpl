@@ -15,16 +15,17 @@ https://${SSO_HOST}:8443 {
 	@public {
 		header X-SSO-Transport ${SSO_TRANSPORT}
 		path /admin/master/console* /admin/realms /admin/realms/* /admin/serverinfo /realms/master/.well-known/openid-configuration /realms/master/account /realms/master/account/* /realms/master/login-actions/* /realms/master/protocol/openid-connect/*
-		path /realms/edge/.well-known/openid-configuration
-		path /realms/edge/protocol/openid-connect/auth /realms/edge/protocol/openid-connect/token
-		path /realms/edge/protocol/openid-connect/certs /realms/edge/protocol/openid-connect/userinfo
-		path /realms/edge/protocol/openid-connect/logout /realms/edge/protocol/openid-connect/logout/*
-		path /realms/edge/protocol/openid-connect/revoke /realms/edge/login-actions/* /resources/*
-		path /realms/edge/protocol/openid-connect/login-status-iframe.html*
-		path /realms/edge/protocol/openid-connect/3p-cookies/*
+		path /realms/${PORTAL_REALM}/.well-known/openid-configuration
+		path /realms/${PORTAL_REALM}/account /realms/${PORTAL_REALM}/account/*
+		path /realms/${PORTAL_REALM}/protocol/openid-connect/auth /realms/${PORTAL_REALM}/protocol/openid-connect/token
+		path /realms/${PORTAL_REALM}/protocol/openid-connect/certs /realms/${PORTAL_REALM}/protocol/openid-connect/userinfo
+		path /realms/${PORTAL_REALM}/protocol/openid-connect/logout /realms/${PORTAL_REALM}/protocol/openid-connect/logout/*
+		path /realms/${PORTAL_REALM}/protocol/openid-connect/revoke /realms/${PORTAL_REALM}/login-actions/* /resources/*
+		path /realms/${PORTAL_REALM}/protocol/openid-connect/login-status-iframe.html*
+		path /realms/${PORTAL_REALM}/protocol/openid-connect/3p-cookies/*
 	}
 	handle @public {
-		@language_bundle path /resources/master/admin/* /resources/edge/admin/* /resources/master/account/*
+		@language_bundle path /resources/master/admin/* /resources/${PORTAL_REALM}/admin/* /resources/master/account/* /resources/${PORTAL_REALM}/account/*
 		encode @language_bundle gzip
 		header -X-SSO-Transport
 		reverse_proxy https://${SSO_SERVER_NAME}:8443 {

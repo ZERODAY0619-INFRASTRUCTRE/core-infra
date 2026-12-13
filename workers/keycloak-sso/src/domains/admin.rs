@@ -1,5 +1,21 @@
-use crate::policy::CONSOLE;
 use serde_json::Value;
+use url::{Position, Url};
+
+pub const CONSOLE: &str = "/admin/master/console/";
+
+pub fn has_bearer(authorization: &str) -> bool {
+    authorization.split_once(' ').is_some_and(|(kind, value)| {
+        kind.eq_ignore_ascii_case("Bearer")
+            && !value.is_empty()
+            && !value.chars().any(|c| c.is_whitespace() || c == ',')
+    })
+}
+
+pub fn public_location(base: &Url, location: &str, public: &str, internal: &str) -> Option<String> {
+    let destination = base.join(location).ok()?;
+    (destination.origin().ascii_serialization() == internal)
+        .then(|| format!("{public}{}", &destination[Position::BeforePath..]))
+}
 
 pub fn document(html: &str, public: &str, internal: &str) -> Option<String> {
     const OPEN: &str = "<script id=\"environment\" type=\"application/json\">";

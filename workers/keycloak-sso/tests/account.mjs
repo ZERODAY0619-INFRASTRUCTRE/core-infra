@@ -31,6 +31,7 @@ const worker = new Miniflare(convertV4MiniflareOptions({ workers: [{
         CANONICAL_HOST: host,
         TRANSPORT_HOST: 'transport.example.invalid',
         ADMIN_ORIGIN: origin,
+        PORTAL_ENABLED: '1',
         ORIGIN_TOKEN: randomUUID(),
     },
     outboundService: async () => {
@@ -78,6 +79,41 @@ try {
     assert.equal((await authorize('https://other.invalid' + account + '/')).status, 403);
     assert.equal((await request(account, { Origin: 'https://other.invalid' }, 'POST')).status, 403);
     assert.equal(forwarded, 5);
+    const realm = process.env.PORTAL_REALM ?? 'services';
+    const serviceAccount = '/realms/' + realm + '/account';
+    const language = '/resources/' + realm + '/account/';
+    const link = '?referrer=portal&referrer_uri=' + encodeURIComponent(origin + '/portal/');
+    const localized = await request(language + 'ko-KR');
+    assert.equal(localized.status, 204, 'The service account translation must reach Keycloak');
+    for (const tag of ['', 'en/key', 'en.html', 'ko%2Fen', 'en_' + 'x'.repeat(33)]) {
+        assert.equal((await request(language + tag)).status, 404);
+    }
+    assert.equal((await request(language + 'en', {}, 'POST')).status, 405);
+    assert.equal((await request('/resources/' + realm + '-other/account/en')).status, 404);
+    for (const method of ['GET', 'HEAD']) {
+        const response = await request(serviceAccount + link, html, method);
+        assert.equal(response.status, 302);
+        assert.equal(response.headers.get('location'), origin + serviceAccount + '/' + link);
+    }
+    assert.equal((await request(serviceAccount + '/', html)).status, 204);
+    assert.equal((await request(serviceAccount, { Accept: 'application/json' })).status, 204);
+    assert.equal((await request(serviceAccount, { ...html, Authorization: 'Bearer ' + randomUUID() })).status, 204);
+    assert.equal((await request(serviceAccount, { Origin: 'https://other.invalid' }, 'POST')).status, 403);
+    assert.equal((await authorize(origin + serviceAccount + '/')).status, 403);
+    const portal = await request('/portal/');
+    assert.equal(portal.status, 200);
+    const page = await portal.text();
+    assert.match(page, /id="welcome"[^>]*hidden>Welcome <bdi id="username"><\/bdi>/);
+    assert.match(page, /id="account-console"[^>]*rel="noopener noreferrer"/);
+    assert.match(page, /id="admin-console" href="\/admin\/"/);
+    for (const name of ['portal', 'account', 'directory']) {
+        const script = await request('/portal/' + name + '.js');
+        assert.equal(script.status, 200);
+        assert.match(script.headers.get('content-type'), /^text\/javascript/);
+        assert.match(script.headers.get('cache-control'), /no-store/);
+        await script.text();
+    }
+    assert.equal(forwarded, 9);
     console.log('Account entry, API forwarding and callback checks passed.');
 } finally {
     await worker.dispose();
