@@ -51,10 +51,15 @@ def check_continuum_overlay():
     assert original_command is None
     assert command == ["caddy", "run", "--config", "/etc/caddy/baze.caddy", "--adapter", "caddyfile"]
     mounts = ingress["volumes"]
+    # Compose 2.38 omits false, while 5.8 omits true. The short-form Caddyfile
+    # mount always creates missing paths, so it identifies the omitted value.
+    default_bind = next(entry["bind"] for entry in mounts if entry["target"] == "/etc/caddy/Caddyfile")
+    omitted_create_host_path = "create_host_path" not in default_bind
     for filename in ("baze.caddy", "baze-models.json"):
         mount = next(entry for entry in mounts if entry["target"] == "/etc/caddy/" + filename)
         assert mount["type"] == "bind" and mount["source"] == str(directory / filename)
-        assert mount["read_only"] and not mount["bind"]["create_host_path"]
+        assert mount.get("read_only") is True
+        assert mount["bind"].get("create_host_path", omitted_create_host_path) is False
         mounts.remove(mount)
     assert enabled == base, "The BAZE overlay may only select its Caddyfile and add two read-only mounts"
 
