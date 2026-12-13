@@ -53,6 +53,7 @@ fn main() {
     println!("cargo:rustc-env=PORTAL_REALM={realm}");
     println!("cargo:rerun-if-changed=portal/index.html");
     println!("cargo:rerun-if-changed=portal/portal.js");
+    println!("cargo:rerun-if-changed=portal/directory.js");
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let index = fs::read_to_string("portal/index.html")
         .unwrap()
@@ -60,9 +61,12 @@ fn main() {
     let script = fs::read_to_string("portal/portal.js")
         .unwrap()
         .replace("__SERVICE_REALM__", &realm)
-        .replace("__PORTAL_CLIENT__", &client)
+        .replace("__PORTAL_CLIENT__", &client);
+    let directory = fs::read_to_string("portal/directory.js")
+        .unwrap()
         .replace("__FEED_CHECK__", &check)
         .replace("__FEED_EDITOR__", &editor);
     fs::write(output.join("index.html"), index).unwrap();
+    fs::write(output.join("directory.js"), directory).unwrap();
     fs::write(output.join("portal.js"), script).unwrap();
 }

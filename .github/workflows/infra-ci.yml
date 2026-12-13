@@ -35,9 +35,9 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_app_source.py'
           python3 -m unittest discover -s scripts -p 'test_images.py'
           python3 -m unittest discover -s scripts -p 'test_release_names.py'
-      - name: Test mail, inventory and optional visitor IP handling
+      - name: Test mail, inventory and Rust Workers
         run: |
-          for manifest in deployment/keycloak/mail-relay/Cargo.toml tools/sbom/Cargo.toml workers/client-ip/Cargo.toml; do
+          for manifest in deployment/keycloak/mail-relay/Cargo.toml tools/sbom/Cargo.toml workers/client-ip/Cargo.toml workers/keycloak-sso/Cargo.toml; do
             cargo fmt --manifest-path "$manifest" --check
             cargo clippy --manifest-path "$manifest" --locked --all-targets -- -D warnings
             cargo test --manifest-path "$manifest" --locked
@@ -63,6 +63,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
+      - name: Test portal identity and service branding
+        working-directory: .
+        run: node --test workers/keycloak-sso/tests/portal.mjs
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.5'

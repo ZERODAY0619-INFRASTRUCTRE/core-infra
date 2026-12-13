@@ -1,0 +1,15 @@
+{
+  "name": "Portal username",
+  "protocol": "openid-connect",
+  "protocolMapper": "oidc-usermodel-property-mapper",
+  "config": {
+    "user.attribute": "username",
+    "claim.name": "preferred_username",
+    "jsonType.label": "String",
+    "userinfo.token.claim": "true",
+    "id.token.claim": "false",
+    "access.token.claim": "false",
+    "introspection.token.claim": "false",
+    "lightweight.claim": "false"
+  }
+}

@@ -221,6 +221,8 @@ a, button {
 .directory:has(nav:not([hidden])) {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
+    /* Keep account controls below a wrapped username even when paging limits the height. */
+    min-height: min-content;
     max-height: var(--available);
 }
 .directory:has(nav:not([hidden]) .list-footer:not([hidden])) {
@@ -229,7 +231,7 @@ a, button {
 }
 .directory > * { padding-inline: var(--inset); min-width: 0; }
 .directory header { padding-top: 2rem; }
-.directory:has(#logout[hidden]) header { padding-bottom: 2rem; }
+.directory:has(.account-actions[hidden]) header { padding-bottom: 2rem; }
 .directory nav:not([hidden]) {
     display: flex;
     flex-direction: column;
@@ -246,20 +248,43 @@ a, button {
     font-weight: 500;
     letter-spacing: -.01em;
 }
-.account-actions {
+#welcome {
+    margin: 1.125rem 0 0;
+    font-size: .9375rem;
+    color: var(--secondary);
+}
+#username {
+    font-weight: 650;
+    color: var(--ink);
+    word-break: normal;
+}
+.account-actions:not([hidden]) {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .5rem;
     padding-block: 1.125rem 2rem;
 }
-.account-actions:has(#logout[hidden]) { display: none; }
-.account-actions > :not([hidden]) {
-    justify-content: flex-start;
-    gap: .625rem;
-    text-align: left;
+.account-actions > a:not([hidden]) {
+    position: relative;
+    flex-direction: column;
+    gap: .375rem;
+    color: var(--accent);
+    padding: .8125rem .25rem .6875rem;
+    font-size: .9375rem;
 }
-#admin-console { color: var(--accent); }
 .account-actions svg { flex: none; }
-#admin-console svg:last-child { margin-inline-start: auto; }
+.account-actions a svg:last-child {
+    position: absolute;
+    inset-block-start: .5rem;
+    inset-inline-end: .5rem;
+    color: var(--secondary);
+}
+#logout {
+    grid-column: 1 / -1;
+    gap: .5rem;
+    padding-inline: .5rem;
+    font-size: .9375rem;
+}
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .directory-heading, .list-footer:not([hidden]) {
     display: flex;
@@ -320,16 +345,26 @@ a, button {
 @media (min-width: 54rem) {
     .directory:has(nav:not([hidden])) {
         --inset: clamp(1rem, 2vw, 1.5rem);
-        /* Keep the account controls on one line near the compact breakpoint. */
+        /* Reserve space for the account settings and admin buttons side by side. */
         grid-template-columns: max(15.75rem, 27%) minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-rows: 1fr auto;
         width: min(70rem, 100%);
+        min-height: 0;
+        max-height: none;
     }
     .directory:has(nav.expanded) { width: min(88rem, 100%); }
     .directory:has(nav:not([hidden]) .list-footer:not([hidden])) {
-        height: clamp(23rem, 76dvh, 47rem);
+        height: auto;
+        min-height: min(var(--available), clamp(23rem, 76dvh, 47rem));
     }
     .directory header { align-self: center; }
+    .directory nav:not([hidden]) { max-height: var(--available); }
+    .directory nav:has(.list-footer:not([hidden])) {
+        /* Size the panel from the account column before measuring the next page of tiles. */
+        contain: size;
+        max-height: none;
+    }
+    .directory nav:has(#apps.tall-row) { contain: none; max-height: none; }
     .directory nav {
         grid-area: 1 / 2 / 3 / 3;
         justify-content: center;
@@ -401,12 +436,7 @@ a, button {
         font-size: 1.125rem;
         border-radius: .625rem;
     }
-    .account-actions { padding-top: 2rem; }
-    .account-actions > :not([hidden]) {
-        padding-inline: .875rem;
-        gap: .5rem;
-        font-size: .9375rem;
-    }
+    .account-actions:not([hidden]) { padding-top: 1.5rem; }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -452,7 +482,7 @@ a, button {
 }
 @media (forced-colors: active) {
     .emblem { display: none; }
-    .actions a.primary, a, button, #admin-console { color: LinkText; border-color: currentColor; }
+    .actions a.primary, a, button, .account-actions > a:not([hidden]) { color: LinkText; border-color: currentColor; }
 }
 @media (prefers-reduced-motion: no-preference) {
     .actions a, #apps a, .account-actions > * { transition: background-color .15s ease, transform .15s ease; }
@@ -465,7 +495,8 @@ a, button {
     .directory .emblem { display: none; }
     .directory h1 { font-size: 1.25rem; }
     .directory nav { padding-block: .75rem; }
-    .account-actions { padding-block: .5rem 1rem; }
+    #welcome { margin-top: .5rem; }
+    .account-actions:not([hidden]) { padding-block: .5rem 1rem; }
     .emblem { margin-bottom: 1rem; }
 }
 @media (max-height: 34rem) and (width < 54rem) {
@@ -473,16 +504,11 @@ a, button {
     .directory h1 span { font-size: .875rem; }
     .directory .search:not([hidden]), .list-footer:not([hidden]) { margin-top: .5rem; }
     .directory nav:has(.list-footer:not([hidden])) #apps { margin-top: .125rem; }
-    .account-actions { padding-block: .5rem .75rem; }
+    .account-actions:not([hidden]) { padding-block: .5rem .75rem; }
     .account-actions > :not([hidden]) { min-height: 2.75rem; }
 }
 @media (max-height: 34rem) and (32rem <= width < 54rem) {
     .directory:has(nav:not([hidden])) { width: min(36rem, 100%); }
-    #apps, .account-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #apps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #apps a { height: 100%; min-height: 2.75rem; padding: .5rem .75rem; }
-    .account-actions > :not([hidden]) {
-        padding-inline: .75rem;
-        gap: .5rem;
-        font-size: .9375rem;
-    }
 }
