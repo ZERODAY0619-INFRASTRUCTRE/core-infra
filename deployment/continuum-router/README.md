@@ -36,7 +36,7 @@ docker build --network=none -t localhost/tomori/aigo:2.0.4-continuum-2.3.1-r1 .
 | 변수 | 설정 |
 | --- | --- |
 | `TAILSCALE_NAMESPACE` | CPM의 실행 중인 Tailscale 네임스페이스 컨테이너 이름 |
-| `UPSTREAM_BASE_URL` | Tailscale IPv4 주소와 포트, `/v1`을 포함한 HTTP 주소. 등록 후 변경할 때는 AI:GO 공급자도 갱신한다. |
+| `UPSTREAM_BASE_URL` | Tailscale IPv4 주소와 포트만 포함한 HTTP 주소. 경로와 끝의 슬래시는 생략한다. |
 | `PUBLIC_HOST` | PCPM에 등록할 도메인. DNS 프록시는 활성화한다. |
 | `AIGO_STATE_DIR` | UID와 GID 41983 소유의 0700 전용 디렉터리. 최초 한 번만 `settings.initial.json`을 `settings.json`으로 복사한다. |
 | `CA_BUNDLE` | 호스트의 신뢰할 수 있는 CA 번들 파일 |
@@ -72,6 +72,9 @@ systemctl start continuum-router
 
 ## 공급자와 사용자 키
 
+AI:GO 2.0.4는 사설망 접근을 허용해도 Tailscale의 공유 주소 대역에 속한 공급자를 거부할 수 있다.
+기존 수신기의 루프백 포트에서 위 두 경로만 고정된 모델 서버로 전달한다. 공개 호스트에서
+이 포트로 직접 연결하지 않는다. 추론 키와 쿠키는 모델 서버로 전달하지 않는다.
 관리 토큰은 표준 입력으로 전달한다. 사용자마다 별도 키를 발급한다.
 공급자 등록은 한 번만 실행한다. 아래 예시는 업스트림 자체에 별도 키가 없는 경우다.
 
@@ -83,7 +86,7 @@ router_cli() {
         exec aigo -e http://127.0.0.1:8001 -o json "$@"
     ' aigo "$@" <credentials/admin
 }
-router_cli provider add custom --name Tailnet --base-url "$UPSTREAM_BASE_URL" --allow-private-network >credentials/provider.json
+router_cli provider add custom --name Tailnet --base-url http://127.0.0.1:39081/v1 --allow-private-network >credentials/provider.json
 router_cli key create --name first-client --scopes inference_read,inference_write >credentials/client.json
 router_cli router config | jq -e '.api_keys.mode == "blocking"'
 ```

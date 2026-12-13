@@ -17,6 +17,9 @@ services:
     image: localhost/tomori/aigo:2.0.4-continuum-2.3.1-r1
     container_name: continuum-router-aigo-2.0.4-continuum-2.3.1-r1
     user: "41983:41983"
+    # Provider discovery runs during startup and uses the local upstream listener.
+    depends_on:
+      ingress: {condition: service_healthy}
     cpus: 1.0
     mem_limit: 768m
     tmpfs:
@@ -48,8 +51,6 @@ services:
     image: localhost/tomori/caddy:2.11.9-tls
     container_name: continuum-router-ingress-2.11.9-tls
     user: "65532:10000"
-    depends_on:
-      router: {condition: service_healthy}
     cpus: 0.5
     mem_limit: 128m
     tmpfs:
@@ -57,6 +58,7 @@ services:
     environment:
       XDG_CONFIG_HOME: /tmp/config
       XDG_DATA_HOME: /tmp/data
+      UPSTREAM_BASE_URL: ${UPSTREAM_BASE_URL:?Set the tailnet HTTP origin without a path}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${PCPM_SOCKET_DIR:?Set the isolated socket directory}:/run/ingress

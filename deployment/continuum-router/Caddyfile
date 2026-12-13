@@ -16,7 +16,7 @@
 		reverse_proxy 127.0.0.1:39080 {
 			health_uri /v1/models
 			health_status 401
-			health_interval 10s
+			health_interval 3s
 			health_timeout 3s
 			header_up Host 127.0.0.1:39080
 			header_up -Cookie
@@ -38,18 +38,37 @@
 	}
 }
 
+(allowed_requests) {
+	@api expression `({method} == "GET" && {http.request.orig_uri} == "/v1/models") || ({method} == "POST" && {http.request.orig_uri} == "/v1/chat/completions")`
+}
+
 # PCPM owns the public host and TLS. Only its socket directory is shared.
 :80 {
 	bind unix//run/ingress/api.sock|0660
-	@models expression `{method} == "GET" && {http.request.orig_uri} == "/v1/models"`
-	@chat expression `{method} == "POST" && {http.request.orig_uri} == "/v1/chat/completions"`
+	import allowed_requests
 	@bearer header_regexp Authorization `(?i)^Bearer [A-Za-z0-9._~-]+$`
 	route {
-		handle @models {
+		handle @api {
 			import inference
 		}
-		handle @chat {
-			import inference
+		respond 404
+	}
+}
+
+# AI:GO can reject CGNAT provider addresses. This listener is confined to
+# the shared network namespace and forwards to one operator-selected origin.
+http://:39081 {
+	bind 127.0.0.1
+	import allowed_requests
+	route {
+		reverse_proxy @api {$UPSTREAM_BASE_URL} {
+			header_up Host {upstream_hostport}
+			header_up -Authorization
+			header_up -Proxy-Authorization
+			header_up -Cookie
+			header_up -X-Api-Key
+			header_down -Set-Cookie
+			header_down -Location
 		}
 		respond 404
 	}
