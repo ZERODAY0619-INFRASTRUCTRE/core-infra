@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | ICPM·PCPM, Caddy, Anubis, ClickHouse, GeoIP, Tailscale, NetGuard | `compose.yaml`, `config/templates/`, `deployment/`, `patches/` | CPM 설정과 장치 등록 정보 |
 | AI:GO, Continuum Router | [PCPM 프록시 호스트와 추론 API](../deployment/continuum-router/README.md) | Tailscale 경로, 모델 서버 주소, 로컬 이미지 ID, 관리자 키와 사용자별 추론 키 |
+| Continuum Router 메트릭 | [Prometheus와 Grafana](../deployment/continuum-router/observability/README.md) | Tailscale 전용 수집 주소, 상호 TLS 인증서와 수집 토큰 |
 | 공개 호스트의 방문자 IP | [Cloudflare와 PCPM 설정](../workers/client-ip/README.md) | 기본은 Add Header. 선택 사항인 Rust Worker에만 별도 라우트와 전용 인증값이 필요하다. |
 | Keycloak, PostgreSQL, 접근 정책, 메일 중계기 | [배포 안내](../deployment/keycloak/README.md), `workers/keycloak-sso/` | realm, 토큰, DB, 인증서 |
 | MonitoRSS, Discord 로그인, 피드 편집, 큐·캐시·DB | `deployment/vps/monitorss/`, `workers/monitorss/`, `deployment/caddy/` | 개인별 권한, 앱 비밀 파일과 소켓 |

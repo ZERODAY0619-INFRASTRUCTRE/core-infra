@@ -73,3 +73,25 @@ http://:39081 {
 		respond 404
 	}
 }
+
+# Tailscale Serve forwards raw TCP to this loopback listener. The router validates the bearer token.
+https://:39082 {
+	bind 127.0.0.1
+	tls /run/metrics-tls/server.crt /run/metrics-tls/server.key {
+		protocols tls1.3
+		curves x25519mlkem768 secp521r1
+		client_auth {
+			mode require_and_verify
+			trust_pool file /run/metrics-tls/client-ca.crt
+		}
+	}
+	@scrape expression `{method} == "GET" && {http.request.orig_uri} == "/metrics"`
+	route {
+		reverse_proxy @scrape 127.0.0.1:9090 {
+			header_up Host 127.0.0.1:9090
+			header_up -Cookie
+			header_down -Set-Cookie
+		}
+		respond 404
+	}
+}

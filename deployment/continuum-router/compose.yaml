@@ -14,8 +14,8 @@ x-private: &private
 services:
   router:
     <<: *private
-    image: localhost/tomori/aigo:2.0.4-continuum-2.3.1-r1
-    container_name: continuum-router-aigo-2.0.4-continuum-2.3.1-r1
+    image: localhost/tomori/aigo:2.0.4-continuum-2.3.1-r2
+    container_name: continuum-router-aigo-2.0.4-continuum-2.3.1-r2
     user: "41983:41983"
     # Provider discovery runs during startup and uses the local upstream listener.
     depends_on:
@@ -27,6 +27,7 @@ services:
       - /run/aigo:rw,nosuid,nodev,noexec,uid=41983,gid=41983,mode=0700,size=1m
     volumes:
       - ./server.toml:/etc/aigo.toml:ro
+      - ${METRICS_TOKEN_FILE:?Set the private scrape token file}:/run/secrets/metrics-token:ro
       - ${AIGO_STATE_DIR:?Set the private state directory}:/var/lib/aigo
       - ${CA_BUNDLE:?Set the system CA bundle}:/etc/ssl/certs/ca-certificates.crt:ro
     healthcheck:
@@ -61,6 +62,7 @@ services:
       UPSTREAM_BASE_URL: ${UPSTREAM_BASE_URL:?Set the tailnet HTTP origin without a path}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${METRICS_PKI_DIR:?Set the private metrics TLS directory}:/run/metrics-tls:ro
       - ${PCPM_SOCKET_DIR:?Set the isolated socket directory}:/run/ingress
     healthcheck:
       test: ["CMD", "test", "-S", "/run/ingress/api.sock"]

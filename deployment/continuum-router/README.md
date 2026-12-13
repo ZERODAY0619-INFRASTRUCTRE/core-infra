@@ -27,7 +27,7 @@ for component in server cli; do
     curl -fLSs "https://github.com/lablup/backend.ai-go-releases/releases/download/v2.0.4/$archive" -o "dist/$archive"
     (cd dist && grep -F "  $archive" ../SHA256SUMS | sha256sum --strict --check -)
 done
-docker build --network=none -t localhost/tomori/aigo:2.0.4-continuum-2.3.1-r1 .
+docker build --network=none -t localhost/tomori/aigo:2.0.4-continuum-2.3.1-r2 .
 ```
 
 기존 Caddy TLS 이미지를 재사용한다. 두 이미지의 출처와 플랫폼을 확인한 뒤
@@ -49,6 +49,8 @@ docker build --network=none -t localhost/tomori/aigo:2.0.4-continuum-2.3.1-r1 .
 | `CA_BUNDLE` | 호스트의 신뢰할 수 있는 CA 번들 파일 |
 | `PCPM_SOCKET_DIR` | PCPM Caddy의 `/config` 볼륨 아래 `continuum-router` 디렉터리의 호스트 경로. 소유자는 65532:10000, 모드는 2710이다. |
 | `AIGO_IMAGE_ID`, `CADDY_IMAGE_ID` | 승인한 로컬 이미지의 전체 SHA-256 ID |
+| `METRICS_TOKEN_FILE` | 추론 키와 다른 32바이트 난수의 16진수 표현을 담은 파일. UID 41983 소유, 권한 0600으로 준비한다. |
+| `METRICS_PKI_DIR` | UID 65532 전용 디렉터리. [메트릭 수집 준비](observability/README.md)에 따라 서버 키와 인증서, 클라이언트 인증서 검증용 CA를 넣는다. |
 
 두 컨테이너는 CPM의 Tailscale 네트워크를 공유한다. 호스트 포트는 게시하지 않는다.
 [헤드리스 서버](https://go.backend.ai/ko/manual/advanced/headless-mode/)는 관리 API를
@@ -100,6 +102,11 @@ router_cli router config | jq -e '.api_keys.mode == "blocking"'
 
 `credentials/client.json`의 `.data.secret`만 해당 사용자에게 비공개로 전달한다.
 원본 상태에는 관리자와 키 정보가 있으므로 백업은 암호화한다.
+
+## 모니터링
+
+[수집 설정과 Grafana 대시보드](observability/README.md)를 참고한다.
+메트릭은 Tailscale 전용 경로로 전달한다. 공개 PCPM 호스트에는 추론 경로 두 개만 유지한다.
 
 ## 공개와 복귀
 

@@ -12,6 +12,7 @@ Compose, Caddyfile, SQL, systemd 단위 파일은 각 프로그램이 읽는 형
 
 | 변경할 내용 | 먼저 읽을 곳 |
 | --- | --- |
+| Continuum Router 실행과 메트릭 인증 | `deployment/continuum-router/launcher/src/main.rs`, `launcher/src/metrics.rs`, `observability/` |
 | 이메일 확인과 비밀번호 복구 요청의 발신자·수신자와 유효 시간 | `deployment/keycloak/mail-relay/src/domains/verification.rs` |
 | 발송 허용, 중복 방지와 복구 메일 발송 횟수 제한 | `domains/delivery.rs` |
 | 인증서 발급·교체 기준 | `domains/certificates.rs` |
