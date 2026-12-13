@@ -1,0 +1,97 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+	log default {
+		level ERROR
+	}
+}
+
+(inference) {
+	header Cache-Control "private, no-store"
+	handle @bearer {
+		request_body {
+			max_size 100MB
+		}
+		reverse_proxy 127.0.0.1:39080 {
+			health_uri /v1/models
+			health_status 401
+			health_interval 3s
+			health_timeout 3s
+			header_up Host 127.0.0.1:39080
+			header_up -Cookie
+			header_up -X-Api-Key
+			header_up -Proxy-Authorization
+			header_up -Forwarded
+			header_up -CF-*
+			header_up -X-Real-IP
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Host
+			header_down -X-Continuum-*
+			header_down -Set-Cookie
+		}
+	}
+	handle {
+		header WWW-Authenticate "Bearer"
+		header Content-Type application/json
+		respond `{"error":{"message":"A Bearer token is required.","type":"authentication_error"}}` 401
+	}
+}
+
+(allowed_requests) {
+	@api expression `({method} == "GET" && {http.request.orig_uri} == "/v1/models") || ({method} == "POST" && {http.request.orig_uri} == "/v1/chat/completions")`
+}
+
+# PCPM owns the public host and TLS. Only its socket directory is shared.
+:80 {
+	bind unix//run/ingress/api.sock|0660
+	import allowed_requests
+	@bearer header_regexp Authorization `(?i)^Bearer [A-Za-z0-9._~-]+$`
+	route {
+		handle @api {
+			import inference
+		}
+		respond 404
+	}
+}
+
+# AI:GO can reject CGNAT provider addresses. This listener is confined to
+# the shared network namespace and forwards to one operator-selected origin.
+http://:39081 {
+	bind 127.0.0.1
+	import allowed_requests
+	route {
+		reverse_proxy @api {$UPSTREAM_BASE_URL} {
+			header_up Host {upstream_hostport}
+			header_up -Authorization
+			header_up -Proxy-Authorization
+			header_up -Cookie
+			header_up -X-Api-Key
+			header_down -Set-Cookie
+			header_down -Location
+		}
+		respond 404
+	}
+}
+
+# Tailscale Serve forwards raw TCP to this loopback listener. The router validates the bearer token.
+https://:39082 {
+	bind 127.0.0.1
+	tls /run/metrics-tls/server.crt /run/metrics-tls/server.key {
+		protocols tls1.3
+		curves x25519mlkem768 secp521r1
+		client_auth {
+			mode require_and_verify
+			trust_pool file /run/metrics-tls/client-ca.crt
+		}
+	}
+	@scrape expression `{method} == "GET" && {http.request.orig_uri} == "/metrics"`
+	route {
+		reverse_proxy @scrape 127.0.0.1:9090 {
+			header_up Host 127.0.0.1:9090
+			header_up -Cookie
+			header_down -Set-Cookie
+		}
+		respond 404
+	}
+}

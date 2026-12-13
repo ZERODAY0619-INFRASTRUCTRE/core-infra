@@ -1,0 +1,26 @@
+# Append this job to scrape_configs. The private target file contains one Tailscale endpoint.
+- job_name: rail-waitlist-api
+  scheme: https
+  metrics_path: /metrics
+  scrape_interval: 30s
+  scrape_timeout: 8s
+  follow_redirects: false
+  body_size_limit: 4MB
+  sample_limit: 5000
+  tls_config:
+    min_version: TLS13
+    ca_file: /etc/prometheus/targets/rail/server-ca.crt
+    cert_file: /etc/prometheus/targets/rail/client.crt
+    key_file: /etc/prometheus/targets/rail/client.key
+  file_sd_configs:
+    - files: [/etc/prometheus/targets/rail/endpoints.yml]
+      refresh_interval: 30s
+  relabel_configs:
+    - target_label: instance
+      replacement: rail-api
+  metric_relabel_configs:
+    - source_labels: [__name__]
+      action: keep
+      regex: 'rail_waitlist_(http_requests_total|http_request_duration_seconds_(bucket|sum|count)|worker_runs_total|provider_operations_total|outbox_pending|outbox_delivery_total)'
+    - action: labelkeep
+      regex: '__name__|job|instance|route|status|method|le|provider|operation|result|task'

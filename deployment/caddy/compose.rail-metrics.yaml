@@ -1,0 +1,37 @@
+name: rail-metrics
+services:
+  receiver:
+    image: localhost/tomori/caddy:2.11.9-rail-mtls
+    container_name: ${COMPOSE_PROJECT_NAME}-receiver-2.11.9-rail-mtls
+    pull_policy: never
+    read_only: true
+    user: "101:101"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 64
+    tmpfs: [/config, /data, /tmp]
+    restart: on-failure
+    logging:
+      driver: none
+    environment:
+      RAIL_SERVER_CERT: /run/tls/server.crt
+      RAIL_SERVER_KEY: /run/tls/server.key
+      RAIL_CLIENT_CA: /run/tls/client-ca.crt
+    volumes:
+      - ./observability/rail-metrics.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${RAIL_PKI_DIR:?Set a dedicated server TLS directory}:/run/tls:ro
+    ports:
+      - "${RAIL_TAILNET_BIND:?Set the local Tailscale IPv4 address}:${RAIL_METRICS_PORT:?Set the private scrape port}:9443"
+    networks: [default, rail]
+    healthcheck:
+      test: ["CMD", "nc", "-w", "2", "127.0.0.1", "9443"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 8s
+      start_interval: 1s
+networks:
+  rail:
+    external: true
+    name: ${RAIL_APP_NETWORK:?Set the existing application network}

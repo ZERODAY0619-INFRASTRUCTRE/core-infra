@@ -1,0 +1,9 @@
+[package]
+name = "continuum-launcher"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[profile.release]
+strip = "symbols"
+lto = "thin"

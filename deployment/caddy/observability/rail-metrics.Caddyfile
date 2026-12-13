@@ -1,0 +1,35 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://:9443 {
+	tls {$RAIL_SERVER_CERT} {$RAIL_SERVER_KEY} {
+		protocols tls1.3
+		curves x25519mlkem768 secp521r1
+		client_auth {
+			mode require_and_verify
+			trust_pool file {$RAIL_CLIENT_CA}
+		}
+	}
+	@scrape expression `{method} == "GET" && {http.request.orig_uri} == "/metrics"`
+	route {
+		reverse_proxy @scrape api:8000 {
+			header_up Host api:8000
+			header_up -Authorization
+			header_up -Proxy-Authorization
+			header_up -Cookie
+			header_down -Set-Cookie
+			header_down -Location
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 6s
+			}
+		}
+		respond 404
+	}
+}
