@@ -1,0 +1,26 @@
+name: service-metrics
+services:
+  receiver:
+    image: localhost/tomori/caddy:2.11.9-tls
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-receiver-2.11.9-mtls
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    network_mode: ${METRICS_NAMESPACE:?select the exporter network namespace}
+    pids_limit: 64
+    mem_limit: 64m
+    environment:
+      XDG_CONFIG_HOME: /tmp/config
+      XDG_DATA_HOME: /tmp/data
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=4m"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${METRICS_IDENTITY_DIR:?private certificate directory}:/run/identity:ro
+    entrypoint: ["/usr/bin/caddy"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    restart: unless-stopped
+    logging:
+      driver: local
+      options: {max-size: 1m, max-file: "2"}

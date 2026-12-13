@@ -1,0 +1,38 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1 h2
+	}
+	log default {
+		level ERROR
+	}
+}
+
+# Import once per fixed exporter. The binding belongs to a private interface.
+(scrape) {
+	https://:{args[1]} {
+		bind {args[0]}
+		tls /run/identity/server.crt /run/identity/server.key {
+			protocols tls1.3
+			curves x25519mlkem768 secp521r1
+			client_auth {
+				mode require_and_verify
+				trust_pool file /run/identity/client.crt
+			}
+		}
+		@metrics expression `{method} == "GET" && {http.request.orig_uri} == "/metrics"`
+		route {
+			reverse_proxy @metrics 127.0.0.1:{args[2]} {
+				header_up Host 127.0.0.1:{args[2]}
+				header_up -Authorization
+				header_up -Cookie
+				header_down -Set-Cookie
+			}
+			respond 404
+		}
+	}
+}
+
+import /run/identity/listeners.caddy
