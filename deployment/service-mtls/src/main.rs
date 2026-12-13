@@ -1,38 +1,26 @@
 #![forbid(unsafe_code)]
-mod bridge;
-mod engine;
-mod guard;
-mod identity;
-mod policy;
+mod application;
+mod infrastructure;
 #[cfg(test)]
 mod tests;
-mod transport;
 
 use anyhow::{Context, Result};
-use std::path::Path;
+use std::path::PathBuf;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let action = args
+    let command = args
         .next()
         .context("expected issue, stage, activate, check, reconcile, guard or rollback")?;
-    if matches!(action.as_str(), "proxy" | "probe") {
-        transport::run(Path::new("/policy"), action == "probe").await?;
-        println!("ready");
-        return Ok(());
+    match command.as_str() {
+        "proxy" | "probe" => application::proxy(command == "probe").await,
+        _ => {
+            let dir = PathBuf::from(
+                args.next()
+                    .context("supply the private deployment directory")?,
+            );
+            application::control(command.parse()?, &dir)
+        }
     }
-    let dir = Path::new(
-        &args
-            .next()
-            .context("supply the private deployment directory")?,
-    )
-    .canonicalize()?;
-    let plan = policy::Plan::read(&dir)?;
-    let lock = std::fs::File::open(&dir)?;
-    lock.try_lock().context("operation already in progress")?;
-    if action == "guard" {
-        return bridge::restore(&dir, &plan);
-    }
-    engine::run(&action, &dir, &plan)
 }

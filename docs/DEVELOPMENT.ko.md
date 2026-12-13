@@ -12,6 +12,8 @@ Compose, Caddyfile, SQL, systemd 단위 파일은 각 프로그램이 읽는 형
 
 | 변경할 내용 | 먼저 읽을 곳 |
 | --- | --- |
+| 서비스 간 mTLS의 호출 권한, 인증서 신뢰, 연결과 복귀 판단 | `deployment/service-mtls/src/domains/` |
+| mTLS 전환 절차와 실행 환경 연동 | 같은 패키지의 `src/application/`, `src/infrastructure/` |
 | 이메일 확인과 비밀번호 복구 요청의 발신자·수신자와 유효 시간 | `deployment/keycloak/mail-relay/src/domains/verification.rs` |
 | 발송 허용, 중복 방지와 복구 메일 발송 횟수 제한 | `domains/delivery.rs` |
 | 인증서 발급·교체 기준 | `domains/certificates.rs` |
@@ -28,6 +30,11 @@ Compose, Caddyfile, SQL, systemd 단위 파일은 각 프로그램이 읽는 형
 한 함수에서는 한 가지 결정을 내린다. 예를 들어 발송 기록이 불확실할 때 재시도를 막는 규칙은
 `delivery`에서 검사한다. Cloudflare 응답을 해석하는 코드는 그 결정을 바꾸지 않는다.
 주석에는 코드만 읽어서는 알기 어려운 이유를 쓴다.
+
+서비스 간 mTLS는 도메인 규칙을 별도 Rust 크레이트에서 검사한다. 호스트 명령, 파일 읽기와 쓰기,
+TLS 라이브러리 호출은 실행 환경에 두고 검증한 입력과 결과만 도메인에 전달한다.
+전환과 복귀를 실행하는 코드는 `application`에서 이 판단을 따른다.
+패키지 루트에서 `cargo test --workspace --locked`를 실행하면 도메인 규칙과 의존성 경계도 검사한다.
 
 ## 변경 검증
 

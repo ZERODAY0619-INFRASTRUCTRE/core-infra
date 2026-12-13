@@ -1,0 +1,103 @@
+use crate::{
+    access::{Link, Plan},
+    certificates::{KEY_EXCHANGE, Purpose},
+    isolation::{Permission, permissions},
+    releases::Release,
+    rollout::Deployment,
+    routing::{Fleet, Workload, wire},
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+fn example() -> Plan {
+    Plan {
+        group: "test".into(),
+        image_id: format!("sha256:{}", "a".repeat(64)),
+        rootless: false,
+        release: Release::RevisionOne,
+        guards: BTreeMap::new(),
+        optional: BTreeSet::new(),
+        nodes: ["app", "jobs", "store"]
+            .into_iter()
+            .map(|name| (name.to_string(), format!("test/{name}")))
+            .collect(),
+        links: vec![Link {
+            name: "database".into(),
+            server: "store".into(),
+            clients: vec!["app".into(), "jobs".into()],
+            port: 5432,
+            secure: 20443,
+            network: "private".into(),
+        }],
+    }
+}
+
+fn owner(id: &str, index: u8) -> Workload {
+    Workload {
+        id: id.into(),
+        pid: u32::from(index) + 100,
+        addresses: BTreeMap::from([("private".into(), [192, 0, 2, index].into())]),
+        routes: vec![],
+    }
+}
+
+#[test]
+fn trust_is_scoped_to_one_direction() {
+    let plan = example();
+    let certs: Vec<_> = plan.links[0].certificates().collect();
+    assert_eq!(certs.len(), 3);
+    assert_eq!(certs[0].purpose, Purpose::Server);
+    assert_eq!(certs[0].trusted_by, ["app", "jobs"]);
+    assert_eq!(certs[1].purpose, Purpose::Client);
+    assert_eq!(certs[1].trusted_by, ["store"]);
+    assert_ne!(certs[1].name, certs[2].name);
+    assert_eq!(KEY_EXCHANGE, "X25519MLKEM768:secp521r1");
+}
+
+#[test]
+fn absent_client_does_not_get_a_firewall_exception() {
+    let mut plan = example();
+    let mut fleet = Fleet::from([
+        ("app".into(), owner("a", 1)),
+        ("store".into(), owner("s", 2)),
+    ]);
+    assert!(wire(&plan, &mut fleet.clone(), false).is_err());
+    plan.optional.insert("jobs".into());
+    plan.validate().unwrap();
+    wire(&plan, &mut fleet, false).unwrap();
+    let rules = permissions(&plan, &fleet, "store");
+    assert_eq!(rules.len(), 2);
+    assert!(rules.contains(&Permission::Receive {
+        source: [192, 0, 2, 1].into(),
+        destination: [192, 0, 2, 2].into(),
+        port: 20443
+    }));
+}
+
+#[test]
+fn repeated_destination_is_rejected_even_with_another_tls_port() {
+    let mut plan = example();
+    let mut second = example().links.remove(0);
+    second.name = "different".into();
+    second.secure += 1;
+    plan.links.push(second);
+    let mut fleet = Fleet::from([
+        ("app".into(), owner("a", 1)),
+        ("store".into(), owner("s", 2)),
+        ("jobs".into(), owner("j", 3)),
+    ]);
+    assert!(wire(&plan, &mut fleet, false).is_err());
+}
+
+#[test]
+fn only_first_activation_can_remove_new_filters() {
+    use Deployment::*;
+    assert!(Activate.undo_new_routes(false));
+    for mode in [Stage, Check, Reconcile] {
+        assert!(!mode.undo_new_routes(false));
+    }
+    assert!(!Activate.undo_new_routes(true));
+    assert!(!Check.prepare_workers());
+    assert!(Reconcile.preserve_routes(true, true));
+    assert!(!Reconcile.preserve_routes(true, false));
+    assert!(!Reconcile.preserve_routes(false, true));
+}

@@ -1,11 +1,12 @@
 //! Each listener has one destination. Peers cannot request another address.
-use crate::identity;
+use super::tls;
+use domains::{certificates::SERVER_NAME, routing::Endpoint};
 #[cfg(test)]
 #[path = "handshake_tests.rs"]
 mod handshake_tests;
 use anyhow::{Result, bail, ensure};
 use openssl::ssl::{Ssl, SslContext};
-use serde::{Deserialize, Serialize};
+
 use std::{net::SocketAddrV4, path::Path, pin::Pin, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional},
@@ -16,32 +17,6 @@ use tokio::{
 };
 use tokio_openssl::SslStream;
 
-#[derive(Deserialize, Serialize, Clone)]
-#[serde(deny_unknown_fields)]
-pub struct Endpoint {
-    pub listen: SocketAddrV4,
-    pub destination: SocketAddrV4,
-    pub server: bool,
-    pub identity: String,
-    pub trust: Vec<String>,
-}
-
-impl Endpoint {
-    fn context(&self, dir: &Path) -> Result<SslContext> {
-        ensure!(
-            self.listen.ip().is_loopback() != self.server,
-            "invalid listener scope"
-        );
-        ensure!(
-            !self.destination.ip().is_unspecified()
-                && self.listen.port() != 0
-                && self.destination.port() != 0,
-            "invalid destination"
-        );
-        identity::context(dir, &self.identity, &self.trust, self.server)
-    }
-}
-
 const CHECK: u8 = 1;
 const OPEN: u8 = 2;
 const READY: u8 = 3;
@@ -49,8 +24,8 @@ const DEADLINE: Duration = Duration::from_secs(8);
 
 async fn dial(addr: SocketAddrV4, ctx: &SslContext, action: u8) -> Result<SslStream<TcpStream>> {
     let mut ssl = Ssl::new(ctx)?;
-    ssl.set_hostname(identity::SERVER)?;
-    ssl.param_mut().set_host(identity::SERVER)?;
+    ssl.set_hostname(SERVER_NAME)?;
+    ssl.param_mut().set_host(SERVER_NAME)?;
     let tcp = TcpStream::connect(addr).await?;
     tcp.set_nodelay(true)?;
     let mut tls = SslStream::new(ssl, tcp)?;
@@ -128,7 +103,8 @@ pub async fn run(dir: &Path, probe: bool) -> Result<()> {
     }
     let mut tasks = JoinSet::new();
     for route in routes {
-        let context = route.context(dir)?;
+        route.validate()?;
+        let context = tls::context(dir, &route.identity, &route.trust, route.server)?;
         if probe {
             if !route.server {
                 timeout(DEADLINE, dial(route.destination, &context, CHECK)).await??;

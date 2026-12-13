@@ -1,0 +1,12 @@
+[package]
+name = "service-mtls-domains"
+version = "2026.12.13"
+edition = "2024"
+publish = false
+
+[lib]
+path = "mod.rs"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }

@@ -13,6 +13,20 @@
   Unix 소켓과 프록시 양끝의 로컬 통신은 이 터널을 통과하지 않는다. 호스트 간 연결과 외부 API에는 별도 양단 설정이 필요하다.
   UDP, IPv6 전달, 호스트 네트워크와 여러 복제본은 지원하지 않는다.
 
+## 코드 구성
+
+| 바꾸려는 동작 | 담당 모듈 |
+| --- | --- |
+| 호출자와 수신자 검증, 경로 계산 | `src/domains/access.rs`, `routing.rs` |
+| 키 소유자, 인증서를 신뢰할 대상, 키 교환과 유효 기간 | `src/domains/certificates.rs` |
+| 직접 연결 차단과 네임스페이스별 예외 | `src/domains/isolation.rs` |
+| 최초 전환과 재적용의 차이, 버전 선택 | `src/domains/rollout.rs`, `releases.rs` |
+| 준비, 인증, 적용, 복귀 순서 | `src/application/` |
+| Docker, 네트워크 규칙, 키 저장, TLS 입출력 | `src/infrastructure/` |
+
+도메인 크레이트는 실행 환경에 연결하지 않고 계획과 네트워크 상태만으로 판단한다.
+도메인 규칙은 `cargo test -p service-mtls-domains --locked`로 따로 검사할 수 있다.
+
 ## 적용 전 확인
 
 전용 Linux 브리지와 고정된 서비스 구성을 사용한다. 호스트 실행 도구에는 Docker, nsenter, nft와 네임스페이스 관리 권한이 필요하다.
@@ -32,6 +46,7 @@
 | `links` | 망과 수신 주소, 앱 포트별로 허용할 호출자들을 묶는다. `secure`는 사용하지 않는 고유한 비공개 포트로 정한다. 다중 망의 각 경로를 따로 등록한다. |
 | `guards` | 필요할 때만 역할별로 기존 `netguard` 또는 `cpm` 필터 테이블을 지정한다. 기존 연결 허용 규칙이 있어야 한다. 도구는 양단 주소와 포트를 제한한 표식 규칙만 추가하고 복귀할 때 제거한다. |
 | `optional` | 평소 실행하지 않는 호출자 이름 배열이다. 일회성 작업은 실행 직후 경로를 다시 적용해야 하므로 기동 순서를 먼저 검증한다. |
+| `release` | 새 계획은 예시에 적힌 버전을 명시한다. 필드가 없는 기존 계획은 최초 버전을 유지한다. 프록시를 교체할 때는 이전 버전으로 복귀할 수 있도록 이름과 이미지 ID를 함께 보존한다. |
 | `image_id` | 로컬에서 검증한 이미지의 전체 SHA-256 ID다. 태그와 ID가 다르면 배포가 중단된다. |
 
 ## 빌드와 전환
@@ -40,15 +55,15 @@
 빈 빌드 디렉터리에 두 파일만 둔다. 설치 전에 서명한 소스와 실행 파일의 체크섬을 대조한다.
 
 ```sh
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo fmt --all --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
 target=x86_64-unknown-linux-musl
 cargo build --release --locked --target "$target"
 build=$(mktemp -d)
 install -m 0555 "target/$target/release/service-mtls" "$build/service-mtls"
 install -m 0644 Dockerfile "$build/"
-image=localhost/tomori/service-mtls:2026.12.13-tcp
+image=localhost/tomori/service-mtls:2026.12.13-tcp-r1
 docker build --network none -t "$image" "$build"
 docker image inspect -f '{{.Id}}' "$image"
 ```

@@ -1,5 +1,6 @@
 {
   "group": "example",
+  "release": "2026.12.13-tcp-r1",
   "rootless": false,
   "image_id": "sha256:REPLACE_WITH_LOCAL_IMAGE_ID",
   "nodes": {

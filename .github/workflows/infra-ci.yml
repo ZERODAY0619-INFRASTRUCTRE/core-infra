@@ -45,9 +45,9 @@ jobs:
       - name: Test service TLS
         working-directory: deployment/service-mtls
         run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
+          cargo fmt --all --check
+          cargo clippy --workspace --locked --all-targets -- -D warnings
+          cargo test --workspace --locked
       - name: Scan publishable files and Git history for credentials
         run: python3 scripts/scan-publish.py
 

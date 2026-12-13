@@ -1,6 +1,6 @@
 //! Protect the Docker bridge even when a workload namespace is being replaced.
-use crate::policy::Plan;
 use anyhow::{Context, Result, ensure};
+use domains::access::Plan;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -10,7 +10,7 @@ use std::{
     process::Stdio,
 };
 
-type Ports = BTreeMap<String, BTreeSet<u16>>;
+pub type Ports = BTreeMap<String, BTreeSet<u16>>;
 
 pub fn resolve(plan: &Plan) -> Result<Ports> {
     let mut result = Ports::new();

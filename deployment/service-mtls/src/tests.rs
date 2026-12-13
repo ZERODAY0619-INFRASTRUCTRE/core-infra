@@ -1,8 +1,13 @@
-use crate::{
-    identity,
-    policy::{Plan, Workload, rules, wire},
+use crate::infrastructure::{
+    certificates,
+    firewall::{guard, namespace::rules},
+    state,
 };
 use anyhow::Result;
+use domains::{
+    certificates::SERVER_NAME,
+    routing::{Workload, wire},
+};
 use openssl::x509::X509;
 use std::{collections::BTreeMap, fs, os::unix::fs::PermissionsExt};
 
@@ -17,7 +22,7 @@ fn reject_ambiguous_plan_and_public_root() -> Result<()> {
     let file = dir.path().join("plan.json");
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755))?;
     fs::write(&file, topology().to_string())?;
-    assert!(Plan::read(dir.path()).is_err());
+    assert!(read(dir.path()).is_err());
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))?;
     for (key, val) in [
         ("clients", serde_json::json!(["unknown"])),
@@ -29,7 +34,7 @@ fn reject_ambiguous_plan_and_public_root() -> Result<()> {
         let mut value = topology();
         value["links"][0][key] = val;
         fs::write(&file, value.to_string())?;
-        assert!(Plan::read(dir.path()).is_err());
+        assert!(read(dir.path()).is_err());
     }
     Ok(())
 }
@@ -38,9 +43,9 @@ fn keys_stay_with_one_workload_and_plaintext_is_denied() -> Result<()> {
     let dir = tempfile::tempdir()?;
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))?;
     fs::write(dir.path().join("plan.json"), topology().to_string())?;
-    let plan = Plan::read(dir.path())?;
-    plan.generate(dir.path())?;
-    assert!(plan.generate(dir.path()).is_err());
+    let plan = read(dir.path())?;
+    certificates::generate(dir.path(), &plan)?;
+    assert!(certificates::generate(dir.path(), &plan).is_err());
     assert!(!dir.path().join("store/database.from.api.key").exists());
     assert!(!dir.path().join("api/database-receiver.key").exists());
     let cert = |s: &str| fs::read(dir.path().join(s)).unwrap();
@@ -55,7 +60,7 @@ fn keys_stay_with_one_workload_and_plaintext_is_denied() -> Result<()> {
     let leaf = X509::from_pem(&cert("store/database-receiver.crt"))?;
     assert_eq!(
         leaf.subject_alt_names().unwrap()[0].dnsname(),
-        Some(identity::SERVER)
+        Some(SERVER_NAME)
     );
     let mut fleet = BTreeMap::new();
     for (i, n) in plan.nodes.keys().enumerate() {
@@ -70,7 +75,7 @@ fn keys_stay_with_one_workload_and_plaintext_is_denied() -> Result<()> {
         );
     }
     wire(&plan, &mut fleet, false)?;
-    let changes = crate::guard::additions(&plan, "cpm", "store", &fleet)?;
+    let changes = guard::additions(&plan, "cpm", "store", &fleet)?;
     assert_eq!(
         changes
             .lines()
@@ -89,7 +94,7 @@ fn keys_stay_with_one_workload_and_plaintext_is_denied() -> Result<()> {
         tcp dport 20444 accept comment "service_mtls_other" # handle 15
     }"#;
     assert_eq!(
-        crate::guard::remove(&plan, "cpm", listing)?,
+        guard::remove(&plan, "cpm", listing)?,
         "delete rule inet cpm input handle 10\n"
     );
     let api = &fleet["api"];
@@ -102,4 +107,9 @@ fn keys_stay_with_one_workload_and_plaintext_is_denied() -> Result<()> {
     );
     assert!(!rules(&plan, api).contains("flush ruleset"));
     Ok(())
+}
+
+fn read(dir: &std::path::Path) -> Result<domains::access::Plan> {
+    let _lock = state::lock(dir)?;
+    state::read(dir)
 }

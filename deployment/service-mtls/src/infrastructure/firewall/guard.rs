@@ -1,6 +1,10 @@
 //! Extend an existing default-deny table only for explicitly paired namespaces.
-use crate::policy::{Fleet, Plan};
 use anyhow::{Result, ensure};
+use domains::{
+    access::Plan,
+    isolation::{Permission, permissions},
+    routing::Fleet,
+};
 use std::collections::BTreeSet;
 
 pub fn remove(plan: &Plan, table: &str, listing: &str) -> Result<String> {
@@ -35,45 +39,44 @@ pub fn additions(plan: &Plan, table: &str, key: &str, fleet: &Fleet) -> Result<S
             plan.table()
         ));
     };
-    for link in &plan.links {
-        let Some(server) = fleet.get(&link.server) else {
-            continue;
-        };
-        let ip = server.addresses[&link.network];
-        let port = link.secure;
-        if key == link.server {
-            for (chain, device) in [("input", "iifname"), ("output", "oifname")] {
-                add(
-                    chain,
-                    format!(
-                        "{device} \"lo\" ip saddr {ip} ip daddr {ip} tcp dport {}",
-                        link.port
-                    ),
-                );
-            }
-            for client in &link.clients {
-                if let Some(c) = fleet.get(client) {
-                    let source = c.addresses[&link.network];
+    for permission in permissions(plan, fleet, key) {
+        match permission {
+            Permission::LocalBackend { address, port } => {
+                for (chain, device) in [("input", "iifname"), ("output", "oifname")] {
                     add(
-                        "input",
-                        format!("ip saddr {source} ip daddr {ip} tcp dport {port}"),
+                        chain,
+                        format!(
+                            "{device} \"lo\" ip saddr {address} ip daddr {address} tcp dport {port}"
+                        ),
                     );
                 }
             }
-        } else if link.clients.iter().any(|c| c == key) {
-            let source = fleet[key].addresses[&link.network];
-            add(
-                "output",
-                format!("ip saddr {source} ip daddr {ip} tcp dport {port}"),
-            );
-            add(
+            Permission::LocalProxy { port } => {
+                add(
+                    "input",
+                    format!("iifname \"lo\" ip daddr 127.0.0.1 tcp dport {port}"),
+                );
+                add(
+                    "output",
+                    format!("oifname \"lo\" ip daddr 127.0.0.1 tcp dport {port}"),
+                );
+            }
+            Permission::Receive {
+                source,
+                destination,
+                port,
+            } => add(
                 "input",
-                format!("iifname \"lo\" ip daddr 127.0.0.1 tcp dport {port}"),
-            );
-            add(
+                format!("ip saddr {source} ip daddr {destination} tcp dport {port}"),
+            ),
+            Permission::Send {
+                source,
+                destination,
+                port,
+            } => add(
                 "output",
-                format!("oifname \"lo\" ip daddr 127.0.0.1 tcp dport {port}"),
-            );
+                format!("ip saddr {source} ip daddr {destination} tcp dport {port}"),
+            ),
         }
     }
     ensure!(!rules.is_empty(), "unused guard");

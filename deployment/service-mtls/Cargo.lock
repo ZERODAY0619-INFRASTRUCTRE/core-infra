@@ -272,10 +272,19 @@ dependencies = [
  "openssl",
  "serde",
  "serde_json",
+ "service-mtls-domains",
  "tempfile",
  "tokio",
  "tokio-openssl",
  "zeroize",
+]
+
+[[package]]
+name = "service-mtls-domains"
+version = "2026.12.13"
+dependencies = [
+ "anyhow",
+ "serde",
 ]
 
 [[package]]

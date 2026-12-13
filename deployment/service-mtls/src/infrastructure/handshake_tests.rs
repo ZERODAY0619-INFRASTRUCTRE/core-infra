@@ -10,9 +10,9 @@ async fn authenticate_both_peers_before_connecting_the_application() -> Result<(
         ("other", false),
         ("different", true),
     ] {
-        identity::issue(path, name, server)?;
+        crate::infrastructure::certificates::issue(path, name, server)?;
     }
-    let server = identity::context(path, "receiver", &["caller".into()], true)?;
+    let server = tls::context(path, "receiver", &["caller".into()], true)?;
     let socket = TcpListener::bind("127.0.0.1:0").await?;
     let address = match socket.local_addr()? {
         std::net::SocketAddr::V4(v) => v,
@@ -31,7 +31,7 @@ async fn authenticate_both_peers_before_connecting_the_application() -> Result<(
         ("other", "receiver", false),
         ("caller", "different", false),
     ] {
-        let client = identity::context(path, name, &[pin.into()], false)?;
+        let client = tls::context(path, name, &[pin.into()], false)?;
         let accept = async {
             let (s, _) = socket.accept().await?;
             connect(&endpoint, &server, s).await

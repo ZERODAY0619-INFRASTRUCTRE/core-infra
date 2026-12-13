@@ -4,7 +4,11 @@ version = "2026.12.13"
 edition = "2024"
 publish = false
 
+[workspace]
+members = ["src/domains"]
+
 [dependencies]
+domains = { package = "service-mtls-domains", path = "src/domains" }
 anyhow = "1"
 openssl = { version = "0.10.82", features = ["vendored"] }
 serde = { version = "1", features = ["derive"] }
