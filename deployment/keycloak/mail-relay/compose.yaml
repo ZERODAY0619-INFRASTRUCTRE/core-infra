@@ -1,9 +1,9 @@
 name: sso
 services:
   mail-relay:
-    image: localhost/tomori/mail-relay:2026.12.7-cloudflare-rust-r1
+    image: localhost/tomori/mail-relay:2026.12.13-cloudflare-rust-r1
     pull_policy: never
-    container_name: ${COMPOSE_PROJECT_NAME}-mail-relay-2026.12.7-cloudflare-rust-r1
+    container_name: ${COMPOSE_PROJECT_NAME}-mail-relay-2026.12.13-cloudflare-rust-r1
     restart: unless-stopped
     user: "41981:41981"
     read_only: true

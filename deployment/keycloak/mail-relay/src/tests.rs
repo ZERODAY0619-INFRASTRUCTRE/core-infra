@@ -1,6 +1,9 @@
 use crate::{
     config::{Settings, digest, valid_issuer},
-    domains::{delivery, verification},
+    domains::{
+        delivery,
+        verification::{self, Action, Kind},
+    },
     infrastructure::{cloudflare, smtp, tls},
 };
 use anyhow::Result;
@@ -43,8 +46,13 @@ fn action(settings: &Settings, kind: &str, subject: &str, age: i64) -> String {
         .unwrap()
         .as_secs() as i64;
     let header = json!({"alg":"HS512","kid":"fixture"});
-    let body = json!({"iss":settings.issuer,"sub":subject,"aud":[settings.issuer],"eml":TO,
+    let mut body = json!({"iss":settings.issuer,"sub":subject,"aud":[settings.issuer],"eml":TO,
         "typ":kind,"iat":now-age,"exp":now+3600,"jti":"one","nonce":"two"});
+    if kind == "reset-credentials" {
+        body["azp"] = json!("fixture");
+        body["asid"] = json!("session.tab.client");
+        body["exp"] = json!(now + 300);
+    }
     format!(
         "{}.{}.{}",
         B64.encode(header.to_string()),
@@ -67,11 +75,13 @@ fn verification_redacts_sender_metadata_and_bounds_scope() -> Result<()> {
         c.sender,
         STANDARD.encode(&url)
     );
-    assert_eq!(verification::extract(&c, raw.as_bytes(), TO)?, key);
-    let outbound = cloudflare::message(&c, TO, &key).to_string();
+    let checked = verification::extract(&c, raw.as_bytes(), TO)?;
+    assert_eq!(checked.key, key);
+    assert_eq!(checked.kind, Kind::VerifyEmail);
+    let outbound = cloudflare::message(&c, TO, &checked).to_string();
     assert!(!outbound.contains("192.0.2.1") && !outbound.contains("client_id"));
     for bad in [
-        action(&c, "reset-credentials", "owner", 0),
+        action(&c, "execute-actions", "owner", 0),
         action(&c, "verify-email", "other", 0),
         action(&c, "verify-email", "owner", 120),
     ] {
@@ -91,26 +101,123 @@ fn verification_redacts_sender_metadata_and_bounds_scope() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn password_recovery_accepts_native_keycloak_mail() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let c = fixture(temp.path());
+    let key = action(&c, "reset-credentials", "owner", 0);
+    let raw = format!(
+        "From: SSO <{}>\r\nTo: {TO}\r\nContent-Type: text/plain\r\n\r\n{}/login-actions/action-token?key={key}&execution=step&client_id=fixture&tab_id=tab&client_data=private\r\n",
+        c.sender, c.issuer
+    );
+    let checked = verification::extract(&c, raw.as_bytes(), TO)?;
+    assert_eq!(checked.kind, Kind::ResetPassword);
+    let outbound = cloudflare::message(&c, TO, &checked);
+    assert_eq!(outbound["subject"], "TOMORI ID 비밀번호 재설정");
+    for field in ["text", "html"] {
+        let text = outbound[field].as_str().unwrap();
+        assert!(text.contains(&format!(
+            "{}/login-actions/action-token?key={key}",
+            c.issuer
+        )));
+        assert!(
+            !text.contains("private") && !text.contains("execution") && !text.contains("tab_id")
+        );
+    }
+    for bad in [
+        raw.replace("execution=step", "execution=step&execution=other"),
+        raw.replace("execution=step", "redirect_uri=other"),
+        raw.replace(&key, &action(&c, "verify-email", "owner", 0)),
+        raw.replace(&key, &action(&c, "reset-credentials", "other", 0)),
+        raw.replace(&key, &action(&c, "reset-credentials", "owner", 2)),
+    ] {
+        assert!(verification::extract(&c, bad.as_bytes(), TO).is_err());
+    }
+    let parts: Vec<_> = key.split('.').collect();
+    let claims: serde_json::Value = serde_json::from_slice(&B64.decode(parts[1])?)?;
+    for field in ["asid", "azp", "nonce", "eml"] {
+        let mut changed = claims.clone();
+        changed.as_object_mut().unwrap().remove(field);
+        let bad = key.replace(parts[1], &B64.encode(changed.to_string()));
+        assert!(verification::validate(&c, &bad, TO).is_err());
+    }
+    Ok(())
+}
+
+fn verification_action(key: &str) -> Action {
+    Action {
+        kind: Kind::VerifyEmail,
+        key: key.into(),
+    }
+}
+
+#[tokio::test]
+async fn recovery_requires_commissioning_and_does_not_consume_verification_permit() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let cfg = fixture(dir.path());
+    let unexpected = || async { panic!("unexpected provider call") };
+    let mut reset = Action {
+        kind: Kind::ResetPassword,
+        key: "reset".into(),
+    };
+    let permit = cfg.state.join("one-send.permit");
+    fs::write(&permit, &cfg.recipient)?;
+    assert!(delivery::once(&cfg, &reset, unexpected).await.is_err());
+    assert!(permit.exists());
+    delivery::once(&cfg, &verification_action("initial"), || async {
+        Ok("ok".into())
+    })
+    .await?;
+    fs::write(&cfg.policy, &cfg.recipient)?;
+    delivery::once(&cfg, &reset, || async { Ok("ok".into()) }).await?;
+    delivery::once(&cfg, &reset, unexpected).await?;
+    reset.key = "another".into();
+    delivery::once(&cfg, &reset, unexpected).await?;
+    assert_eq!(fs::read_dir(cfg.state.join("events"))?.count(), 1);
+    delivery::once(&cfg, &verification_action("verify"), || async {
+        Ok("ok".into())
+    })
+    .await?;
+    assert_eq!(fs::read_dir(cfg.state.join("events"))?.count(), 2);
+    Ok(())
+}
+
 #[tokio::test]
 async fn accepted_and_uncertain_sends_survive_restart() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let c = fixture(temp.path());
     let unexpected = || async { panic!("unexpected provider call") };
-    assert!(delivery::once(&c, "first", unexpected).await.is_err());
-    fs::write(c.state.join("one-send.permit"), &c.recipient)?;
-    delivery::once(&c, "first", || async { Ok("accepted".into()) }).await?;
-    let c = fixture(temp.path());
-    delivery::once(&c, "first", unexpected).await?;
-    fs::write(&c.policy, &c.recipient)?;
-    delivery::once(&c, "first", unexpected).await?;
     assert!(
-        delivery::once(&c, "second", || async { anyhow::bail!("timeout") })
+        delivery::once(&c, &verification_action("first"), unexpected)
             .await
             .is_err()
     );
-    assert!(delivery::once(&c, "second", unexpected).await.is_err());
-    delivery::once(&c, "third", || async { Ok("confirmed".into()) }).await?;
-    delivery::once(&c, "third", unexpected).await?;
+    fs::write(c.state.join("one-send.permit"), &c.recipient)?;
+    delivery::once(&c, &verification_action("first"), || async {
+        Ok("accepted".into())
+    })
+    .await?;
+    let c = fixture(temp.path());
+    delivery::once(&c, &verification_action("first"), unexpected).await?;
+    fs::write(&c.policy, &c.recipient)?;
+    delivery::once(&c, &verification_action("first"), unexpected).await?;
+    assert!(
+        delivery::once(&c, &verification_action("second"), || async {
+            anyhow::bail!("timeout")
+        })
+        .await
+        .is_err()
+    );
+    assert!(
+        delivery::once(&c, &verification_action("second"), unexpected)
+            .await
+            .is_err()
+    );
+    delivery::once(&c, &verification_action("third"), || async {
+        Ok("confirmed".into())
+    })
+    .await?;
+    delivery::once(&c, &verification_action("third"), unexpected).await?;
     Ok(())
 }
 

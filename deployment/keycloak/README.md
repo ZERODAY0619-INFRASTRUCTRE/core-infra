@@ -103,14 +103,14 @@ Caddy에 서비스 계정 경로를 반영한 뒤 Worker를 교체한다. 격리
 
 ## 메일 발송 범위
 
-`mail-relay`는 Keycloak 이메일 주소 확인 요청만 받는다. SMTP 연결에서 허용한 발신 서버와
+`mail-relay`는 Keycloak의 이메일 주소 확인과 비밀번호 재설정 요청을 받는다. SMTP 연결에서 허용한 발신 서버와
 인증 정보를 검사한다. 확인 링크의 발급자, 대상, 동작 종류, 시각과 사용자·수신자 해시를 대조한다.
 중계기는 토큰의 서명을 검증하지 않는다. 최종 확인은 Keycloak이 처리한다.
 임의의 본문, 첨부 파일과 원본 SMTP 헤더를 Cloudflare로 전달하지 않는다.
-MonitoRSS 알림과 비밀번호 재설정 메일은 이 정책의 허용 대상에 포함되지 않는다.
+발송 링크에는 공개 발급자 주소와 동작 토큰만 넣는다. 관리자 일괄 작업과 앱 알림은 거부한다.
 
 ```sh
-docker build -t localhost/tomori/mail-relay:2026.12.7-cloudflare-rust-r1 deployment/keycloak/mail-relay
+docker build -t localhost/tomori/mail-relay:2026.12.13-cloudflare-rust-r1 deployment/keycloak/mail-relay
 docker compose --env-file "$RELAY_ENV" -f deployment/keycloak/mail-relay/compose.yaml config --quiet
 cargo test --locked --manifest-path deployment/keycloak/mail-relay/Cargo.toml
 ```
@@ -130,3 +130,24 @@ cargo test --locked --manifest-path deployment/keycloak/mail-relay/Cargo.toml
   `RELAY_ACME_DIR` 아래 `challenges`와 `issued`를 두고 `RELAY_CHALLENGE_SOCKET`을
   HTTP-01 검증 경로에 연결한다. `ACME_REGISTRATION`과 `ACME_ACCOUNT_KEY`는 갱신 작업에만 제공한다.
   발송 컨테이너는 `issued`만 읽는다. 갱신 작업에는 기존 등록 계정과 CA로 가는 HTTPS 연결이 필요하다.
+
+## 서비스 계정의 비밀번호 복구
+
+서비스용 realm에서만 설정한다. 관리자 realm과 기본 인증 절차는 그대로 둔다.
+
+1. 수신 주소의 소유 확인 기록과 사용자 식별자를 대조하고 `transactional` 정책과 최초 발송 성공 기록을 확인한다.
+   중계기 하나는 허용한 사용자와 주소 한 쌍만 처리한다. 최초 발송 허가로는 복구 메일을 보낼 수 없다.
+2. Keycloak의 **Authentication → Flows**에서 기본 `reset credentials` 절차를 복제한다.
+   복제본에서 사용자 선택, 재설정 이메일 발송, 비밀번호 재설정은 필수로 두고
+   **Reset - Conditional OTP** 하위 절차를 비활성화한다.
+   **Send Reset Email** 설정에서 **Force login after reset**을 `true`로 지정한다.
+3. 사용자 요청으로 발급하는 재설정 토큰의 수명을 5분으로 설정한다.
+   복제본을 **Reset credentials flow**에 연결한 다음 **Realm settings → Login**에서
+   **Forgot password**를 켠다. 로그인 화면에서 복구 양식이 열리는지 확인한다.
+4. 격리 환경에서 메일 링크를 같은 브라우저와 새 브라우저로 각각 열어 검증한다.
+   비밀번호 변경 후에는 다시 로그인해야 하며 기존 MFA가 유지돼야 한다. 사용한 링크는 다시 열 수 없어야 한다.
+5. 복구 발송 간격은 최소 60초다. 최근 1시간 동안 발송을 5회 시도하면 추가 요청을 보내지 않는다.
+   재시작 시에도 `RELAY_STATE_DIR/recovery-window.json`과 발송 기록을 보존한다.
+
+되돌릴 때는 먼저 **Forgot password**를 끄고 원래 인증 절차를 연결한다.
+이후 이전 중계기 이미지와 설정을 복원하고 SMTP 상태와 기존 로그인 경로를 확인한다.

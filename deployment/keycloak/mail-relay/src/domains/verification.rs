@@ -35,9 +35,22 @@ struct Claims {
     nbf: i64,
     #[serde(default)]
     reduri: Option<String>,
+    azp: Option<String>,
+    asid: Option<String>,
 }
 
-pub fn validate(cfg: &Settings, token: &str, to: &str) -> Result<()> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Kind {
+    VerifyEmail,
+    ResetPassword,
+}
+
+pub struct Action {
+    pub kind: Kind,
+    pub key: String,
+}
+
+pub fn validate(cfg: &Settings, token: &str, to: &str) -> Result<Kind> {
     ensure!(token.len() <= 12288, "oversize action");
     let mut parts = token.split('.');
     let header: Header = serde_json::from_slice(&B64.decode(parts.next().context("header")?)?)?;
@@ -56,11 +69,22 @@ pub fn validate(cfg: &Settings, token: &str, to: &str) -> Result<()> {
             list.remove(0)
         }
     };
+    let (kind, lifetime) = match claims.typ.as_str() {
+        "verify-email" => (Kind::VerifyEmail, 43260),
+        "reset-credentials" => {
+            ensure!(
+                claims.azp.is_some_and(|s| !s.is_empty())
+                    && claims.asid.is_some_and(|s| !s.is_empty()),
+                "unbound recovery action"
+            );
+            (Kind::ResetPassword, 300)
+        }
+        _ => anyhow::bail!("unsupported action"),
+    };
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() as i64;
     ensure!(
         claims.iss == cfg.issuer
             && audience == cfg.issuer
-            && claims.typ == "verify-email"
             && !claims.nonce.is_empty()
             && !claims.jti.is_empty()
             && claims.reduri.as_deref().unwrap_or("").is_empty()
@@ -71,14 +95,15 @@ pub fn validate(cfg: &Settings, token: &str, to: &str) -> Result<()> {
             && claims.nbf <= now + 30
             && claims.exp > now
             && claims.exp > claims.iat
-            && claims.exp <= claims.iat + 43260,
-        "action outside enrollment"
+            && claims.exp <= claims.iat + lifetime,
+        "action outside policy"
     );
-    Ok(())
+    Ok(kind)
 }
 
-fn plain(text: &str, issuer: &str, keys: &mut BTreeSet<String>) -> Result<()> {
+fn plain(text: &str, issuer: &str, keys: &mut BTreeSet<String>) -> Result<bool> {
     let prefix = format!("{issuer}/login-actions/action-token?");
+    let mut recovery_fields = false;
     for word in text.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'')) {
         let Some(query) = word.strip_prefix(&prefix) else {
             continue;
@@ -103,15 +128,16 @@ fn plain(text: &str, issuer: &str, keys: &mut BTreeSet<String>) -> Result<()> {
                     keys.insert(value.into_owned());
                 }
                 "client_id" | "tab_id" | "client_data" => {}
+                "execution" | "auth_session_id" => recovery_fields = true,
                 _ => anyhow::bail!("unexpected parameter"),
             }
         }
         ensure!(seen.contains("key"), "missing key");
     }
-    Ok(())
+    Ok(recovery_fields)
 }
 
-pub fn extract(cfg: &Settings, wire: &[u8], to: &str) -> Result<String> {
+pub fn extract(cfg: &Settings, wire: &[u8], to: &str) -> Result<Action> {
     ensure!(wire.len() <= 65536, "oversize message");
     let message = MessageParser::default()
         .parse(wire)
@@ -131,6 +157,7 @@ pub fn extract(cfg: &Settings, wire: &[u8], to: &str) -> Result<String> {
         "wrong sender"
     );
     let mut keys = BTreeSet::new();
+    let mut recovery_fields = false;
     let mut pending = vec![(0usize, 0)];
     while let Some((index, depth)) = pending.pop() {
         let part = message.parts.get(index).context("missing MIME part")?;
@@ -144,7 +171,7 @@ pub fn extract(cfg: &Settings, wire: &[u8], to: &str) -> Result<String> {
         );
         match &part.body {
             PartType::Text(text) if part.is_content_type("text", "plain") => {
-                plain(text, &cfg.issuer, &mut keys)?
+                recovery_fields |= plain(text, &cfg.issuer, &mut keys)?;
             }
             PartType::Html(_) => {}
             PartType::Multipart(children) if children.len() <= 12 => {
@@ -154,7 +181,11 @@ pub fn extract(cfg: &Settings, wire: &[u8], to: &str) -> Result<String> {
         }
     }
     ensure!(keys.len() == 1, "one action required");
-    let raw = keys.pop_first().context("missing token")?;
-    validate(cfg, &raw, to)?;
-    Ok(raw)
+    let key = keys.pop_first().context("missing token")?;
+    let kind = validate(cfg, &key, to)?;
+    ensure!(
+        !recovery_fields || kind == Kind::ResetPassword,
+        "unexpected recovery parameter"
+    );
+    Ok(Action { kind, key })
 }
