@@ -6,6 +6,13 @@ PCPM은 Unix 소켓으로 요청을 보낸다. 소켓 수신기는 `GET /v1/mode
 AI:GO가 발급한 추론 키를 Continuum Router가 검증한다. 키 관리와 공급자 설정은
 컨테이너 안의 관리 CLI에서만 수행한다.
 
+PCPM 뒤의 [Caddy 수신기](https://caddyserver.com/docs/caddyfile/directives/request_body)는
+[Cloudflare Free의 업로드 한도](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/)에
+맞춰 요청 본문을 100MB(100,000,000바이트)까지 허용한다. 격리 시험에서 수신기는 이보다
+1바이트 큰 요청에 413을 반환했다. Continuum Router 2.3.1의 채팅 API는 별도로
+10MiB(10,485,760바이트)까지 처리했고 1바이트를 초과하면 413을 반환했다.
+업그레이드 때 두 경계를 각각 재검증한다. 모델의 컨텍스트 길이는 요청 크기와 별개다.
+
 ## 이미지 준비
 
 [AI:GO 2.0.4](https://github.com/lablup/backend.ai-go-releases/releases/tag/v2.0.4)의

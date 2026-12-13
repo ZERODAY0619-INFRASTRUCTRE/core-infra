@@ -11,7 +11,7 @@
 	header Cache-Control "private, no-store"
 	handle @bearer {
 		request_body {
-			max_size 8MB
+			max_size 100MB
 		}
 		reverse_proxy 127.0.0.1:39080 {
 			health_uri /v1/models
