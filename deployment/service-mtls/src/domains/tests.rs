@@ -1,7 +1,7 @@
 use crate::{
     access::{Link, Plan},
     certificates::{KEY_EXCHANGE, Purpose},
-    isolation::{Permission, permissions},
+    isolation::{PendingConnection, Permission, pending_connections, permissions},
     releases::Release,
     rollout::Deployment,
     routing::{Fleet, Workload, wire},
@@ -16,6 +16,7 @@ fn example() -> Plan {
         release: Release::RevisionOne,
         guards: BTreeMap::new(),
         optional: BTreeSet::new(),
+        one_off: BTreeMap::new(),
         nodes: ["app", "jobs", "store"]
             .into_iter()
             .map(|name| (name.to_string(), format!("test/{name}")))
@@ -100,4 +101,48 @@ fn only_first_activation_can_remove_new_filters() {
     assert!(Reconcile.preserve_routes(true, true));
     assert!(!Reconcile.preserve_routes(true, false));
     assert!(!Reconcile.preserve_routes(false, true));
+}
+
+#[test]
+fn maintenance_identity_requires_the_declared_task() {
+    let mut plan = example();
+    let command = vec!["inspect".into(), "--revision".into()];
+    plan.nodes.insert("jobs".into(), "test/app".into());
+    plan.one_off.insert("jobs".into(), command.clone());
+    assert!(plan.validate().is_err());
+    plan.optional.insert("jobs".into());
+    plan.validate().unwrap();
+    assert!(plan.accepts_command("app", None));
+    assert!(!plan.accepts_command("app", Some(&command)));
+    assert!(!plan.accepts_command("jobs", None));
+    assert!(!plan.accepts_command("jobs", Some(&command[..1])));
+    assert!(plan.accepts_command("jobs", Some(&command)));
+    plan.nodes.insert("jobs".into(), "name".into());
+    assert!(plan.validate().is_err());
+    plan.nodes.insert("jobs".into(), "test/app".into());
+    plan.one_off.insert("jobs".into(), vec![]);
+    assert!(plan.validate().is_err());
+}
+
+#[test]
+fn retry_scope_is_the_exact_one_off_route() {
+    let mut plan = example();
+    plan.optional.insert("jobs".into());
+    plan.one_off.insert("jobs".into(), vec!["inspect".into()]);
+    let mut fleet = Fleet::from([
+        ("app".into(), owner("a", 1)),
+        ("store".into(), owner("s", 2)),
+    ]);
+    assert!(pending_connections(&plan, &fleet, "jobs").is_empty());
+    fleet.insert("jobs".into(), owner("j", 3));
+    assert!(pending_connections(&plan, &fleet, "app").is_empty());
+    assert!(pending_connections(&plan, &fleet, "store").is_empty());
+    assert_eq!(
+        pending_connections(&plan, &fleet, "jobs"),
+        [PendingConnection {
+            source: [192, 0, 2, 3].into(),
+            destination: [192, 0, 2, 2].into(),
+            port: 5432,
+        }]
+    );
 }

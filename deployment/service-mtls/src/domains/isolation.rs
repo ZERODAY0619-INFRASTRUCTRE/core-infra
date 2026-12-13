@@ -95,3 +95,31 @@ pub fn permissions(plan: &Plan, fleet: &Fleet, owner: &str) -> Vec<Permission> {
     }
     allowed
 }
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct PendingConnection {
+    pub source: Ipv4Addr,
+    pub destination: Ipv4Addr,
+    pub port: u16,
+}
+
+// A short-lived client can start its first connection before its proxy joins the namespace.
+pub fn pending_connections(plan: &Plan, fleet: &Fleet, role: &str) -> Vec<PendingConnection> {
+    if !plan.one_off.contains_key(role) {
+        return vec![];
+    }
+    let Some(client) = fleet.get(role) else {
+        return vec![];
+    };
+    plan.links
+        .iter()
+        .filter(|link| link.clients.iter().any(|c| c == role))
+        .filter_map(|link| {
+            Some(PendingConnection {
+                source: *client.addresses.get(&link.network)?,
+                destination: *fleet.get(&link.server)?.addresses.get(&link.network)?,
+                port: link.port,
+            })
+        })
+        .collect()
+}

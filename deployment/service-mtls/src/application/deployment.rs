@@ -10,6 +10,7 @@ use crate::infrastructure::{
 use anyhow::{Context, Result, bail, ensure};
 use domains::{
     access::Plan,
+    isolation::pending_connections,
     rollout::Deployment,
     routing::{self, Fleet},
 };
@@ -98,6 +99,15 @@ pub fn run(mode: Deployment, dir: &Path, plan: &Plan) -> Result<()> {
         fleet == resolve(plan, mode)?,
         "inventory changed while staging"
     );
+    if mode == Deployment::Reconcile {
+        for role in plan
+            .one_off
+            .keys()
+            .filter(|role| !fleet.contains_key(*role))
+        {
+            workers::remove_worker(plan, role)?;
+        }
+    }
     if mode.preserve_routes(ready, unchanged) {
         if bridge::check(plan, &bridges).is_ok() {
             return Ok(());
@@ -106,6 +116,11 @@ pub fn run(mode: Deployment, dir: &Path, plan: &Plan) -> Result<()> {
     }
     install(plan, &fleet, mode.undo_new_routes(ready))?;
     bridge::enforce(dir, plan, &bridges)?;
+    for role in plan.one_off.keys() {
+        for pending in pending_connections(plan, &fleet, role) {
+            namespace::retry_pending(plan, &fleet[role], pending)?;
+        }
+    }
     state::save(dir, &fleet)?;
     println!("active");
     Ok(())

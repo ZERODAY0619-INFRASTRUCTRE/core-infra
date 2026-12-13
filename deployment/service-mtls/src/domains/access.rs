@@ -17,6 +17,8 @@ pub struct Plan {
     #[serde(default)]
     pub optional: BTreeSet<String>,
     #[serde(default)]
+    pub one_off: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
     pub guards: BTreeMap<String, String>,
     pub nodes: BTreeMap<String, String>,
     pub links: Vec<Link>,
@@ -61,6 +63,20 @@ impl Plan {
             self.optional.iter().all(|k| self.nodes.contains_key(k)),
             "unknown optional client"
         );
+        for (role, command) in &self.one_off {
+            ensure!(
+                self.optional.contains(role)
+                    && self.nodes[role]
+                        .split_once('/')
+                        .is_some_and(|(project, service)| {
+                            !project.is_empty() && !service.is_empty() && !service.contains('/')
+                        })
+                    && command
+                        .first()
+                        .is_some_and(|executable| !executable.is_empty()),
+                "a one-off client needs an optional Compose role and an exact command"
+            );
+        }
         ensure!(
             self.guards.iter().all(
                 |(n, t)| self.nodes.contains_key(n) && matches!(t.as_str(), "netguard" | "cpm")
@@ -127,6 +143,11 @@ impl Plan {
             "overlapping application and TLS ports"
         );
         Ok(())
+    }
+
+    // A maintenance command may share a service name but must never inherit its regular identity.
+    pub fn accepts_command(&self, role: &str, one_off_command: Option<&[String]>) -> bool {
+        self.one_off.get(role).map(Vec::as_slice) == one_off_command
     }
 
     pub fn table(&self) -> String {

@@ -3,7 +3,7 @@ use super::guard;
 use anyhow::{Context, Result, ensure};
 use domains::{
     access::Plan,
-    isolation::{Protection, protections},
+    isolation::{PendingConnection, Protection, protections},
     routing::{Fleet, Workload},
 };
 use std::{
@@ -18,12 +18,7 @@ pub enum Change {
     Install,
     Remove,
 }
-fn nft(
-    plan: &Plan,
-    c: &Workload,
-    args: &[&str],
-    input: Option<&str>,
-) -> Result<std::process::Output> {
+fn enter(plan: &Plan, c: &Workload) -> Result<Command> {
     let owner = fs::read_link(format!("/proc/{}/ns/net", c.pid))?;
     ensure!(
         owner != fs::read_link("/proc/self/ns/net")?,
@@ -33,8 +28,51 @@ fn nft(
     if plan.rootless {
         cmd.arg("-U");
     }
-    cmd.args(["-t", &c.pid.to_string(), "-n", "--", "/usr/sbin/nft"])
-        .args(args);
+    cmd.args(["-t", &c.pid.to_string(), "-n", "--"]);
+    Ok(cmd)
+}
+
+// Only forget a direct, unanswered SYN. A translated flow has a different reply source.
+pub fn retry_pending(plan: &Plan, node: &Workload, pending: PendingConnection) -> Result<()> {
+    let destination = pending.destination.to_string();
+    let result = enter(plan, node)?
+        .env("LC_ALL", "C")
+        .args([
+            "/usr/sbin/conntrack",
+            "-D",
+            "-p",
+            "tcp",
+            "--state",
+            "SYN_SENT",
+            "--orig-src",
+            &pending.source.to_string(),
+            "--orig-dst",
+            &destination,
+            "--reply-src",
+            &destination,
+            "--dport",
+            &pending.port.to_string(),
+        ])
+        .output()?;
+    let no_match = result.status.code() == Some(1)
+        && String::from_utf8_lossy(&result.stderr)
+            .trim()
+            .ends_with(": 0 flow entries have been deleted.");
+    ensure!(
+        result.status.success() || no_match,
+        "failed to retry pending one-off connection"
+    );
+    Ok(())
+}
+
+fn nft(
+    plan: &Plan,
+    c: &Workload,
+    args: &[&str],
+    input: Option<&str>,
+) -> Result<std::process::Output> {
+    let mut cmd = enter(plan, c)?;
+    cmd.arg("/usr/sbin/nft").args(args);
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

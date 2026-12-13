@@ -13,11 +13,12 @@ use domains::access::Plan;
 pub fn restore(plan: &Plan) -> Result<()> {
     bridge::apply(plan, None, false)?;
     let mut failed = false;
-    for (name, selector) in &plan.nodes {
-        let result = match docker::lookup(selector) {
-            Ok(node) => namespace::update(plan, &node, Change::Remove)
+    for name in plan.nodes.keys() {
+        let result = match docker::lookup(plan, name) {
+            Ok(Some(node)) => namespace::update(plan, &node, Change::Remove)
                 .and_then(|_| namespace::extend_guard(plan, name, &node, None, false)),
-            Err(_) if plan.optional.contains(name) => continue,
+            Ok(None) if plan.optional.contains(name) => continue,
+            Ok(None) => Err(anyhow::anyhow!("missing service")),
             Err(error) => Err(error),
         };
         match result {
