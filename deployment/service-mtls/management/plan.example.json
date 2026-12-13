@@ -1,0 +1,43 @@
+{
+  "group": "adminsecure",
+  "release": "2026.12.14-tcp",
+  "image_id": "sha256:REPLACE_WITH_LOCAL_IMAGE_ID",
+  "nodes": {
+    "inner": "cpm/icpm-caddy-net",
+    "tail": "cpm/tailscale-namespace",
+    "innerweb": "cpm/icpm-web-net",
+    "outerweb": "cpm/pcpm-web-net"
+  },
+  "guards": {
+    "inner": "cpm",
+    "tail": "cpm",
+    "innerweb": "cpm",
+    "outerweb": "cpm"
+  },
+  "links": [
+    {
+      "name": "icpm",
+      "clients": ["tail", "inner"],
+      "server": "innerweb",
+      "network": "example_inner",
+      "port": 3000,
+      "secure": 21901
+    },
+    {
+      "name": "pcpm",
+      "clients": ["tail"],
+      "server": "outerweb",
+      "network": "example_outer",
+      "port": 3000,
+      "secure": 21902
+    },
+    {
+      "name": "relay",
+      "clients": ["inner"],
+      "server": "tail",
+      "network": "example_inner",
+      "port": 3001,
+      "secure": 21903
+    }
+  ]
+}
