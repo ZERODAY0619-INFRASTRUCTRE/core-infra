@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline repository/Compose contract checks; no daemon calls or secret resolution."""
-import json, subprocess, pathlib, tempfile
+import json, os, subprocess, pathlib, tempfile
 from images import check_names, compose
 from site_config import settings, render, KEYS
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -24,18 +24,32 @@ def contract(config):
 
 def check_continuum_overlay():
     directory = ROOT / "deployment/continuum-router"
+    # Some Compose versions parse the colon in an unexpanded required variable
+    # as a mount separator. Resolve paths against fixtures, never the host environment.
+    environment = {name: os.environ[name] for name in ("HOME", "PATH", "DOCKER_CONFIG") if name in os.environ}
+    environment.update(
+        TAILSCALE_NAMESPACE="fixture", UPSTREAM_BASE_URL="http://model.invalid",
+        AIGO_STATE_DIR="/fixture/state", CA_BUNDLE="/fixture/ca",
+        PCPM_SOCKET_DIR="/fixture/socket", METRICS_TOKEN_FILE="/fixture/token",
+        METRICS_PKI_DIR="/fixture/pki",
+    )
+
     def render_router(*overlays):
         files = [arg for name in ("compose.yaml", *overlays) for arg in ("-f", name)]
         return json.loads(subprocess.check_output([
             "docker", "compose", "--env-file", ".env.example", *files,
-            "config", "--no-interpolate", "--no-env-resolution", "--format", "json",
-        ], cwd=directory))
+            "config", "--no-env-resolution", "--format", "json",
+        ], cwd=directory, env=environment))
 
     # The private adapter must not change the router, publish ports or mount credentials.
     base = render_router()
     enabled = render_router("compose.baze.yaml")
     ingress = enabled["services"]["ingress"]
-    assert ingress.pop("command") == ["caddy", "run", "--config", "/etc/caddy/baze.caddy", "--adapter", "caddyfile"]
+    # Compose can omit an inherited image command or render it as null.
+    original_command = base["services"]["ingress"].pop("command", None)
+    command = ingress.pop("command")
+    assert original_command is None
+    assert command == ["caddy", "run", "--config", "/etc/caddy/baze.caddy", "--adapter", "caddyfile"]
     mounts = ingress["volumes"]
     for filename in ("baze.caddy", "baze-models.json"):
         mount = next(entry for entry in mounts if entry["target"] == "/etc/caddy/" + filename)
