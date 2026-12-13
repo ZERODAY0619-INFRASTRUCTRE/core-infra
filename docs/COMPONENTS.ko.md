@@ -12,7 +12,7 @@
 | 공개 호스트의 방문자 IP | [Cloudflare와 PCPM 설정](../workers/client-ip/README.md) | 기본은 Add Header. 선택 사항인 Rust Worker에만 별도 라우트와 전용 인증값이 필요하다. |
 | Keycloak, PostgreSQL, 접근 정책, 메일 중계기 | [배포 안내](../deployment/keycloak/README.md), `workers/keycloak-sso/` | realm, 토큰, DB, 인증서 |
 | MonitoRSS, Discord 로그인, 피드 편집, 큐·캐시·DB | `deployment/vps/monitorss/`, `workers/monitorss/`, `deployment/caddy/` | 개인별 권한, 앱 비밀 파일과 소켓 |
-| Grafana, PostgreSQL, Loki, Tempo, Prometheus, OpenTelemetry | `deployment/vps/grafana/`, `deployment/caddy/observability/` | 데이터 볼륨, 대시보드 ID, 수집기 주소 |
+| Grafana, PostgreSQL, Loki, Tempo, Prometheus, OpenTelemetry | [데이터 소스와 메트릭](../deployment/vps/grafana/README.md), `deployment/caddy/observability/` | 데이터 볼륨, 대시보드 ID, 수집기 주소 |
 | Matrix, Synapse, Discord 브리지, PostgreSQL | `deployment/matrix/` | 브리지 등록 파일, 홈서버 설정과 자체 빌드 브리지 이미지 |
 | CV, The Lounge | `deployment/cv/`, `deployment/vps/thelounge/` | 사이트 콘텐츠, CV 이미지와 사용자 데이터 |
 | 이전 인증 시스템 | `deployment/vps/authentik/` | 복구용 설정과 백업 |
@@ -33,6 +33,7 @@ Matrix의 `synapse`는 브리지가 조회하는 이름이므로 유지한다.
 | `identity` | ICPM·PCPM 각각의 네트워크에서 루프백으로만 수신한다. 두 앱의 인증서 이름과 발급자 소켓을 확인한다. 토큰 교환은 폼 POST, 사용자 정보와 공개 키 조회는 GET만 허용한다. |
 | `edge` | 외부 네트워크 없이 OAuth2 Proxy와 네트워크를 공유한다. `identity/issuer.caddy`도 함께 마운트한다. OAuth 비밀 디렉터리에는 `client-secret`, `cookie-secret`, `allowed-emails`, `issuer-ca.crt`가 필요하다. 로그인 쿠키와 편집 권한을 각각 확인한다. |
 | `origin` | 지정한 사설 주소에서 상호 TLS로 허용된 송신자만 받는다. 편집 API와 Discord 콜백 소켓을 분리한다. 이전 콜백 응답 코드 418만 기존 처리기로 넘긴다. |
+| `rail-metrics` | PC의 Tailscale 주소에서 상호 TLS로 인증된 `GET /metrics`만 Railwait API에 전달한다. |
 | `observability` | 정적 콘텐츠, 대시보드 이전 주소와 OTLP 수집 경로를 제공한다. 기존 두 Docker 네트워크에 연결하고 지정한 로컬 주소로만 포트를 게시한다. |
 
 `edge`의 `SCRIPT_HASH`는 승인된 로그인 페이지의 인라인 스크립트 바이트를 SHA-256으로 해시한 뒤 Base64로 인코딩한 값이다.

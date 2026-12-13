@@ -74,7 +74,35 @@ fn check_origin_authority() {
     assert!(!origin.contains("insecure_off"));
 }
 
+fn check_grafana_sources() {
+    for (name, uid) in [
+        ("prometheus", "prometheus"),
+        ("korail", "korail-prometheus"),
+    ] {
+        let path = format!("deployment/vps/grafana/datasources/{name}.yml");
+        let file = fs::read_to_string(&path).expect("missing Grafana data source");
+        let values = |key: &str| {
+            file.lines()
+                .filter_map(|line| line.trim().strip_prefix(key))
+                .map(str::trim)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            values("uid:"),
+            [uid],
+            "{path} must preserve its dashboard UID"
+        );
+        // Docker keeps the Compose alias stable across versioned container releases.
+        assert_eq!(
+            values("url:"),
+            ["http://prometheus:9090"],
+            "{path} must use the Compose service name"
+        );
+    }
+}
+
 fn main() {
+    check_grafana_sources();
     check_origin_authority();
     let path = env::args()
         .nth(1)
@@ -121,6 +149,7 @@ fn main() {
                 "observability/telemetry.Caddyfile",
             ],
         ),
+        ("rail-metrics", &["observability/rail-metrics.Caddyfile"]),
         ("keycloak", &[]),
         ("mail-relay", &[]),
     ] {
@@ -150,6 +179,12 @@ fn main() {
         }
         check(compose.envs(&vars).args(["config", "--quiet"]), group);
 
+        // The receiver sets these paths inside the container, outside the operator's env file.
+        if group == "rail-metrics" {
+            for name in ["RAIL_SERVER_CERT", "RAIL_SERVER_KEY", "RAIL_CLIENT_CA"] {
+                vars.insert(name.into(), String::new());
+            }
+        }
         for (name, value) in &mut vars {
             if name.ends_with("_CERT") || name.ends_with("_CA") {
                 *value = cert.display().to_string();

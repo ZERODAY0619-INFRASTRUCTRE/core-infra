@@ -1,0 +1,21 @@
+[Unit]
+Description=Private Railwait metrics receiver
+Requires=docker.service
+After=docker.service railwait-managed-boot.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=%h/.config/rail-metrics
+EnvironmentFile=%h/.config/rail-metrics/.env
+ExecStartPre=/bin/sh -ec 'test -n "$$RAIL_TAILNET_BIND" && test "$$(tailscale ip -4)" = "$$RAIL_TAILNET_BIND"'
+ExecStartPre=/usr/bin/docker image tag caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 localhost/tomori/caddy:2.11.9-rail-mtls
+ExecStart=/usr/bin/docker compose -f compose.rail-metrics.yaml up --force-recreate --no-build --pull never --wait --wait-timeout 45 receiver
+ExecStop=/usr/bin/docker compose -f compose.rail-metrics.yaml stop -t 10 receiver
+TimeoutStartSec=90
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=default.target
