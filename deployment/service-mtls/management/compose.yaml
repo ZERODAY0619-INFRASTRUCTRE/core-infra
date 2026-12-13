@@ -1,0 +1,27 @@
+name: cpm-management
+services:
+  ingress:
+    image: localhost/tomori/caddy:2.11.9-tls
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-ingress-2.11.9-tls
+    user: "65532:65532"
+    network_mode: container:${ADMIN_NAMESPACE:?select the tailnet namespace owner}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 64m
+    environment:
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:?set the private tailnet IPv4 address}
+      ADMIN_PEERS: ${ADMIN_PEERS:?set the permitted IPv4 peer range}
+      XDG_CONFIG_HOME: /tmp/config
+      XDG_DATA_HOME: /tmp/data
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=4m"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    entrypoint: ["/usr/bin/caddy"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    restart: unless-stopped
+    logging:
+      driver: local
+      options: {max-size: 1m, max-file: "2"}

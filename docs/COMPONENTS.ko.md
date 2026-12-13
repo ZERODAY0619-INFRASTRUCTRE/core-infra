@@ -6,6 +6,7 @@
 
 | 구성 요소 | 공개 파일 | 별도 준비 사항 |
 | --- | --- | --- |
+| Docker 서비스 간 상호 TLS | [빌드·배포와 복귀](../deployment/service-mtls/README.md) | 호스트별 연결 계획과 노드별 인증서 |
 | ICPM·PCPM, Caddy, Anubis, ClickHouse, GeoIP, Tailscale, NetGuard | `compose.yaml`, `config/templates/`, `deployment/`, `patches/` | CPM 설정과 장치 등록 정보 |
 | AI:GO, Continuum Router | [PCPM 프록시 호스트와 추론 API](../deployment/continuum-router/README.md) | Tailscale 경로, 모델 서버 주소, 로컬 이미지 ID, 관리자 키와 사용자별 추론 키 |
 | Continuum Router 메트릭 | [Prometheus와 Grafana](../deployment/continuum-router/observability/README.md) | Tailscale 전용 수집 주소, 상호 TLS 인증서와 수집 토큰 |

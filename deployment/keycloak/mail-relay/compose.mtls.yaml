@@ -1,0 +1,13 @@
+# Only the relay owns this internal address. Its health check keeps the original source.
+services:
+  mail-relay:
+    networks:
+      local-peer:
+        ipv4_address: ${RELAY_PEER:?choose an unused address in the private source subnet}
+networks:
+  local-peer:
+    name: ${RELAY_SOURCE_NETWORK:?select the receiver-only network}
+    internal: true
+    ipam:
+      config:
+        - subnet: ${RELAY_SOURCE_SUBNET:?choose a non-overlapping private subnet}

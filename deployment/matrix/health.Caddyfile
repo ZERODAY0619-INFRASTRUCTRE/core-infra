@@ -1,0 +1,26 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	log default {
+		level ERROR
+	}
+}
+
+# Only the host loopback publication can reach this listener through the private filter.
+http://:{$BRIDGE_CHECK_PORT} {
+	bind {$BRIDGE_ADDRESS}
+	@ready {
+		remote_ip {$BRIDGE_GATEWAY}
+		expression `{method} == "GET" && {http.request.orig_uri} == "/_matrix/mau/ready"`
+	}
+	route {
+		reverse_proxy @ready 127.0.0.1:{$BRIDGE_PORT} {
+			header_up -*
+			header_up Host localhost
+			header_down -Set-Cookie
+			header_down -Location
+		}
+		respond 404
+	}
+}

@@ -1,0 +1,20 @@
+{
+  "group": "example",
+  "release": "2026.12.14-tcp",
+  "rootless": false,
+  "image_id": "sha256:REPLACE_WITH_LOCAL_IMAGE_ID",
+  "nodes": {
+    "api": "example/api",
+    "store": "example/database"
+  },
+  "links": [
+    {
+      "name": "database",
+      "server": "store",
+      "clients": ["api"],
+      "network": "example_private",
+      "port": 5432,
+      "secure": 20443
+    }
+  ]
+}

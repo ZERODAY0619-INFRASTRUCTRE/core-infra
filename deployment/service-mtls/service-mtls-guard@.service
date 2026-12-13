@@ -1,0 +1,14 @@
+[Unit]
+Description=Block unencrypted application connections on the private %i bridges
+After=local-fs.target nftables.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/service-mtls guard /var/lib/service-mtls/%i
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

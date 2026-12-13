@@ -1,0 +1,15 @@
+[Unit]
+Description=Block unencrypted application connections on the private %i bridges
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%h/.local/libexec/service-mtls guard %h/.local/share/service-mtls/%i
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconcile private service TLS for %i
+After=docker.service service-mtls-guard@%i.service
+Wants=docker.service service-mtls-guard@%i.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/service-mtls reconcile /var/lib/service-mtls/%i
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=120

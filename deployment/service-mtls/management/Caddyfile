@@ -1,0 +1,42 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+	log default {
+		level ERROR
+	}
+}
+
+# Only direct tailnet requests enter here. The HTTPS frontend owns its own forwarded headers.
+(management) {
+	http://:{args[0]} {
+		bind {$ADMIN_ADDRESS}
+		@peer remote_ip {$ADMIN_PEERS}
+		route {
+			# Let Caddy build a single forwarding hop from its TCP peer.
+			request_header -X-Forwarded-For
+			reverse_proxy @peer 127.0.0.1:{args[1]} {
+				header_up -Forwarded
+				header_up -CF-Connecting-IP
+				header_up -CF-Connecting-IPv6
+				header_up -CF-Pseudo-IPv4
+				header_up -True-Client-IP
+				header_up -X-Client-IP
+				header_up -X-Original-Forwarded-For
+				header_up -X-Forwarded-Port
+				header_up X-Real-IP {http.request.remote.host}
+			}
+			respond 403
+		}
+	}
+}
+
+import management 22901 21901
+import management 22902 21902

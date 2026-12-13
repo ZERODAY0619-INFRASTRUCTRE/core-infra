@@ -1,0 +1,8 @@
+/target/
+/plan.json
+/bridges.json
+/inventory.json
+/routes.json
+**/*.crt
+**/*.key
+/service-mtls

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check private service TLS for %i
+
+[Timer]
+OnBootSec=5s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
