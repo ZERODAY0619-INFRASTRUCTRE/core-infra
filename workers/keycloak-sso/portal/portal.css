@@ -111,6 +111,7 @@ h1 {
 }
 #status:empty, #apps:empty { display: none; }
 .emblem {
+    display: block;
     position: relative;
     width: 4.5rem;
     height: 4.5rem;
@@ -143,13 +144,7 @@ h1 {
                 linear-gradient(white,white) center bottom / .3125rem 70% no-repeat;
     filter: drop-shadow(0 1px 1px #125cb9);
 }
-.grid, .check { width: 3.5rem; height: 3.5rem; }
-.grid span {
-    inset: 0 56% 56% 0;
-    border-radius: .4rem;
-    background: linear-gradient(135deg, #4dd3ff, #0775e4);
-    box-shadow: 1.96rem 0 #645bdc, 0 1.96rem #168de0, 1.96rem 1.96rem #2870cf;
-}
+.check, .directory .emblem { width: 3.5rem; height: 3.5rem; }
 .check span { inset: 0; border-radius: 50%; }
 .check::after {
     inset: 1rem 1rem auto;

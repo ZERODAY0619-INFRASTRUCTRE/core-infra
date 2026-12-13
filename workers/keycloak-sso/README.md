@@ -37,7 +37,13 @@ Cloudflare 프록시를 사용하는 한 호스트에서 로그인 화면, 서�
 | `PORTAL_FEED_CHECK_PATH`, `PORTAL_FEED_EDITOR_PATH` | MonitoRSS 편집 링크를 사용할 때만 두 경로를 함께 지정한다. `monitorss` 항목의 확인 경로가 일치하고 요청 경로가 `/feeds`일 때 편집 경로를 사용한다. |
 
 [Keycloak 배포 안내](../../deployment/keycloak/README.md#서비스-포털)에 따라 서비스 realm의 표시 이름과 포털 전용 사용자 이름 매퍼를 설정한다.
-Worker와 Caddy에 같은 `PORTAL_REALM`을 사용한다. Cloudflare 프록시 경로에는 `/portal/*`, 서비스 realm의 계정 경로와 `/resources/*`가 포함돼야 한다.
+Worker와 Caddy에 같은 `PORTAL_REALM`을 사용한다. Cloudflare 프록시 경로에는 `/`, `/favicon.ico`, `/portal/*`, 서비스 realm의 계정 경로와 `/resources/*`가 포함돼야 한다.
+첫 화면과 서비스 목록, 로그아웃 화면에서 같은 파비콘을 쓴다. SSO 호스트의 `/favicon.ico`는 와일드카드 없이 Worker에 연결한다. 로고를 교체할 때는 `portal/tomori.png` 원본에서 `portal/favicon.ico`도 다시 만든다.
+
+```sh
+magick portal/tomori.png -define icon:auto-resize=64,48,32,24,16 portal/favicon.ico
+```
+
 배포 대상, 라우트와 실제 설정은 저장소 밖에서 관리한다. `wrangler.toml`에는 로컬 빌드 예시만 있다.
 [MonitoRSS 연동 절차](../monitorss/README.md)에서 확인 경로와 편집 경로의 설정을 확인한다.
 

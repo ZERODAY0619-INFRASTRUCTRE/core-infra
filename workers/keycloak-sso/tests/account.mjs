@@ -54,6 +54,47 @@ function authorize(redirect) {
     }));
 }
 
+async function checkImage(path, filename, mime) {
+    const image = await request(path);
+    assert.equal(image.status, 200, 'The Worker must serve ' + path);
+    assert.equal(image.headers.get('content-type'), mime);
+    assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
+    const original = await readFile(new URL('../portal/' + filename, import.meta.url));
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), original);
+    const head = await request(path, {}, 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-type'), mime);
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+    assert.equal((await request(path, {}, 'POST')).status, 405);
+    assert.equal((await request(path + '?v=1')).status, 400);
+    return original;
+}
+
+function iconSizes(ico) {
+    assert.equal(ico.readUInt16LE(0), 0);
+    assert.equal(ico.readUInt16LE(2), 1, 'Expected an ICO file');
+    // ICONDIR has a six-byte header followed by one 16-byte entry per size.
+    return Array.from({ length: ico.readUInt16LE(4) }, (_, i) => {
+        const offset = 6 + i * 16;
+        assert.equal(ico[offset], ico[offset + 1]);
+        return ico[offset] + 'x' + ico[offset + 1];
+    }).sort();
+}
+
+async function checkPortalPage(path, sizes, images) {
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    const page = await response.text();
+    const link = page.match(/<link rel="icon" href="\/favicon\.ico" type="image\/x-icon" sizes="([^"]+)">/);
+    assert.ok(link, 'Missing favicon on ' + path);
+    assert.deepEqual(link[1].split(' ').sort(), sizes);
+    const policy = response.headers.get('content-security-policy').split(';').map(rule => rule.trim());
+    const allowed = images.map(image => origin + image);
+    assert.deepEqual(policy.filter(rule => rule.startsWith('img-src ')), ['img-src ' + allowed.join(' ')]);
+    assert.ok(policy.includes("default-src 'none'"));
+    return page;
+}
+
 try {
     const html = { Accept: 'text/html,application/xhtml+xml' };
     for (const method of ['GET', 'HEAD']) {
@@ -100,9 +141,16 @@ try {
     assert.equal((await request(serviceAccount, { ...html, Authorization: 'Bearer ' + randomUUID() })).status, 204);
     assert.equal((await request(serviceAccount, { Origin: 'https://other.invalid' }, 'POST')).status, 403);
     assert.equal((await authorize(origin + serviceAccount + '/')).status, 403);
-    const portal = await request('/portal/');
-    assert.equal(portal.status, 200);
-    const page = await portal.text();
+    const iconPath = '/favicon.ico';
+    const logoPath = '/portal/tomori.png';
+    const sizes = iconSizes(await checkImage(iconPath, 'favicon.ico', 'image/x-icon'));
+    assert.ok(sizes.includes('16x16') && sizes.includes('32x32'));
+    assert.equal((await request('/favicon.ico.bak')).status, 404);
+    await checkImage(logoPath, 'tomori.png', 'image/png');
+    await checkPortalPage('/', sizes, [iconPath]);
+    await checkPortalPage('/portal/signed-out', sizes, [iconPath]);
+    const page = await checkPortalPage('/portal/', sizes, [iconPath, logoPath]);
+    assert.match(page, /<img\b[^>]*src="\/portal\/tomori\.png"[^>]*alt=""/);
     assert.match(page, /id="welcome"[^>]*hidden>Welcome <bdi id="username"><\/bdi>/);
     assert.match(page, /id="account-console"[^>]*rel="noopener noreferrer"/);
     assert.match(page, /id="admin-console" href="\/admin\/"/);
@@ -114,7 +162,7 @@ try {
         await script.text();
     }
     assert.equal(forwarded, 9);
-    console.log('Account entry, API forwarding and callback checks passed.');
+    console.log('Portal favicon and logo, account entry, API forwarding and callback checks passed.');
 } finally {
     await worker.dispose();
 }
