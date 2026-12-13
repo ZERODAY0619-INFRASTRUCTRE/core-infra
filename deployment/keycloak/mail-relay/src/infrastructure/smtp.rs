@@ -155,11 +155,11 @@ pub async fn session(
                 let to = recipient.take().context("missing recipient")?;
                 reply(&mut io, "354 End with CRLF.CRLF").await?;
                 let wire = message(&mut io).await?;
-                let Ok(token) = verification::extract(cfg, &wire, &to) else {
-                    reply(&mut io, "550 Verification message required").await?;
+                let Ok(action) = verification::extract(cfg, &wire, &to) else {
+                    reply(&mut io, "550 Unsupported action message").await?;
                     continue;
                 };
-                match delivery::deliver(cfg, &to, &token).await {
+                match delivery::deliver(cfg, &to, &action).await {
                     Ok(()) => "250 Accepted",
                     Err(_) => "451 Delivery unavailable",
                 }

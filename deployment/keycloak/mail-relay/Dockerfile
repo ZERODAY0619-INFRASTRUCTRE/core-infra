@@ -8,7 +8,7 @@ RUN --network=none cargo test --frozen && cargo build --release --frozen
 
 FROM scratch
 COPY --from=builder --chmod=0555 /build/target/release/mail-relay /relay
-LABEL org.opencontainers.image.title="SSO mail relay" org.opencontainers.image.version="2026.12.7" org.tomori.flavor="cloudflare-rust-r1"
+LABEL org.opencontainers.image.title="SSO mail relay" org.opencontainers.image.version="2026.12.13" org.tomori.flavor="cloudflare-rust-r1"
 USER 41981:41981
 ENTRYPOINT ["/relay"]
 CMD ["relay"]
