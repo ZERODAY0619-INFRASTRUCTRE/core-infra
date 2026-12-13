@@ -42,6 +42,12 @@ jobs:
             cargo clippy --manifest-path "$manifest" --locked --all-targets -- -D warnings
             cargo test --manifest-path "$manifest" --locked
           done
+      - name: Test service TLS
+        working-directory: deployment/service-mtls
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
       - name: Scan publishable files and Git history for credentials
         run: python3 scripts/scan-publish.py
 
