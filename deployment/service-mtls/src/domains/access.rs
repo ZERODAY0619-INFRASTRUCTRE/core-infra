@@ -2,6 +2,7 @@
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
+use std::net::{Ipv4Addr, SocketAddrV4};
 
 use crate::releases::Release;
 
@@ -24,6 +25,25 @@ pub struct Plan {
     pub links: Vec<Link>,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct HostProbe {
+    pub gateway: Ipv4Addr,
+    pub port: u16,
+}
+
+impl HostProbe {
+    pub fn verify(self, gateway: Ipv4Addr, bindings: &[SocketAddrV4]) -> Result<()> {
+        ensure!(
+            self.gateway == gateway
+                && bindings.len() == 1
+                && bindings[0].ip() == &Ipv4Addr::LOCALHOST,
+            "the host probe requires a single loopback publication and the configured bridge gateway"
+        );
+        Ok(())
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Link {
@@ -31,8 +51,20 @@ pub struct Link {
     pub clients: Vec<String>,
     pub server: String,
     pub network: String,
+    #[serde(default)]
+    pub backend_source_network: Option<String>,
+    #[serde(default)]
+    pub host_probe: Option<HostProbe>,
     pub port: u16,
     pub secure: u16,
+}
+
+fn valid_bridge(network: &str) -> bool {
+    !network.is_empty()
+        && !network.starts_with('-')
+        && network
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
 fn valid(s: &str) -> bool {
@@ -119,15 +151,15 @@ impl Plan {
         let mut names = BTreeSet::new();
         let mut ports = BTreeSet::new();
         for link in &self.links {
-            ensure!(
-                !link.network.is_empty()
-                    && !link.network.starts_with('-')
-                    && link
-                        .network
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)),
-                "invalid bridge name"
-            );
+            ensure!(valid_bridge(&link.network), "invalid bridge name");
+            if let Some(source) = &link.backend_source_network {
+                ensure!(
+                    matches!(self.release, Release::SourceBinding)
+                        && valid_bridge(source)
+                        && *source != link.network,
+                    "the backend source requires a separate network and a compatible proxy"
+                );
+            }
             ensure!(
                 valid(&link.name) && names.insert(&link.name),
                 "duplicate or invalid link"
@@ -136,6 +168,14 @@ impl Plan {
                 (1024..32768).contains(&link.secure) && link.port > 0 && ports.insert(link.secure),
                 "duplicate or invalid TLS port"
             );
+            if let Some(probe) = link.host_probe {
+                ensure!(
+                    probe.gateway.is_private()
+                        && (1024..32768).contains(&probe.port)
+                        && ports.insert(probe.port),
+                    "invalid probe gateway or overlapping port"
+                );
+            }
             self.validate_peers(link)?;
         }
         ensure!(

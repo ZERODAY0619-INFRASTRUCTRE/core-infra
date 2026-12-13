@@ -170,12 +170,25 @@ pub fn extend_guard(
     Ok(())
 }
 pub fn rules(plan: &Plan, service: &Workload) -> String {
+    let mut local_checks = String::new();
     let mut outgoing = String::new();
     let mut incoming = String::new();
     let mut guard = String::new();
     for rule in protections(plan, service) {
         match rule {
-            Protection::RequireTunnel { port } => {
+            Protection::RequireTunnel { port, host_probe } => {
+                if let Some(probe) = host_probe {
+                    // Redirect the host's local check to the path filter, never to the backend.
+                    let source = probe.gateway;
+                    let check = probe.port;
+                    local_checks.push_str(&format!(
+                        "  ip saddr {source} tcp dport {port} counter redirect to :{check}\n"
+                    ));
+                    incoming.push_str(&format!(
+                        "  tcp dport {check} ip saddr != {source} counter reject with tcp reset\n"
+                    ));
+                    incoming.push_str(&format!("  tcp dport {check} ct original proto-dst != {port} counter reject with tcp reset\n"));
+                }
                 incoming.push_str(&format!("  iifname != \"lo\" tcp dport {port} ct state != established counter reject with tcp reset\n"));
             }
             Protection::SendToProxy {
@@ -190,8 +203,13 @@ pub fn rules(plan: &Plan, service: &Workload) -> String {
             }
         }
     }
+    if !local_checks.is_empty() {
+        local_checks = format!(
+            " chain host_health {{ type nat hook prerouting priority -105; policy accept;\n{local_checks} }}\n"
+        );
+    }
     format!(
-        "table inet {} {{\n chain redirect_clients {{ type nat hook output priority -105; policy accept;\n{outgoing} }}\n chain protect_output {{ type filter hook output priority 5; policy accept;\n{guard} }}\n chain protect_input {{ type filter hook input priority 5; policy accept;\n{incoming} }}\n}}\n",
+        "table inet {} {{\n{local_checks} chain redirect_clients {{ type nat hook output priority -105; policy accept;\n{outgoing} }}\n chain protect_output {{ type filter hook output priority 5; policy accept;\n{guard} }}\n chain protect_input {{ type filter hook input priority 5; policy accept;\n{incoming} }}\n}}\n",
         plan.table()
     )
 }

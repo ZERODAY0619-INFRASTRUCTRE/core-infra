@@ -1,0 +1,29 @@
+services:
+  local-check:
+    image: localhost/tomori/caddy:2.11.9-tls
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-local-check-2.11.9-http
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    network_mode: container:${BRIDGE_CONTAINER:?select the bridge namespace}
+    pids_limit: 48
+    mem_limit: 48m
+    environment:
+      BRIDGE_CHECK_PORT: ${BRIDGE_CHECK_PORT:?private readiness filter port}
+      BRIDGE_PORT: ${BRIDGE_PORT:?application port}
+      BRIDGE_ADDRESS: ${BRIDGE_ADDRESS:?address on the private bridge}
+      BRIDGE_GATEWAY: ${BRIDGE_GATEWAY:?Docker bridge gateway}
+      XDG_CONFIG_HOME: /tmp/config
+      XDG_DATA_HOME: /tmp/data
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=4m
+    volumes:
+      - ./health.Caddyfile:/etc/caddy/Caddyfile:ro
+    entrypoint: ["/usr/bin/caddy"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    restart: unless-stopped
+    logging:
+      driver: local
+      options: {max-size: 1m, max-file: "2"}

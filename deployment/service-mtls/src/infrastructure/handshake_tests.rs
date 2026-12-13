@@ -21,6 +21,7 @@ async fn authenticate_both_peers_before_connecting_the_application() -> Result<(
     let backend = TcpListener::bind("127.0.0.1:0").await?;
     let endpoint = Endpoint {
         server: true,
+        backend_source: None,
         identity: "receiver".into(),
         trust: vec!["caller".into()],
         listen: address,

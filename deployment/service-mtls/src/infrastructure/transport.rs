@@ -10,7 +10,7 @@ use openssl::ssl::{Ssl, SslContext};
 use std::{net::SocketAddrV4, path::Path, pin::Pin, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional},
-    net::{TcpListener, TcpStream},
+    net::{TcpListener, TcpSocket, TcpStream},
     sync::Semaphore,
     task::JoinSet,
     time::timeout,
@@ -54,7 +54,11 @@ async fn connect(
             Ok(None)
         }
         OPEN => {
-            let local = TcpStream::connect(route.destination).await?;
+            let socket = TcpSocket::new_v4()?;
+            if let Some(source) = route.backend_source {
+                socket.bind(SocketAddrV4::new(source, 0).into())?;
+            }
+            let local = socket.connect(route.destination.into()).await?;
             local.set_nodelay(true)?;
             tls.write_u8(READY).await?;
             Ok(Some((local, tls)))

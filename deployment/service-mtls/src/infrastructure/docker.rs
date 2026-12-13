@@ -101,6 +101,43 @@ pub fn lookup(plan: &Plan, role: &str) -> Result<Option<Workload>> {
     }))
 }
 
+fn verify_published_probes(plan: &Plan, role: &str, owner: &Workload) -> Result<()> {
+    for link in plan.links.iter().filter(|link| link.server == role) {
+        let Some(probe) = link.host_probe else {
+            continue;
+        };
+        let data = docker(&[
+            "container",
+            "inspect",
+            "-f",
+            "{{json .NetworkSettings}}",
+            &owner.id,
+        ])?;
+        let settings: Value = serde_json::from_str(&data)?;
+        let gateway = settings["Networks"][&link.network]["Gateway"]
+            .as_str()
+            .context("missing Docker gateway")?
+            .parse()?;
+        let entries = settings["Ports"][format!("{}/tcp", link.port)]
+            .as_array()
+            .context("missing loopback publication")?;
+        let mut addresses = vec![];
+        for entry in entries {
+            let ip = entry["HostIp"]
+                .as_str()
+                .context("missing bind address")?
+                .parse()?;
+            let port = entry["HostPort"]
+                .as_str()
+                .context("missing host port")?
+                .parse()?;
+            addresses.push(std::net::SocketAddrV4::new(ip, port));
+        }
+        probe.verify(gateway, &addresses)?;
+    }
+    Ok(())
+}
+
 pub fn inventory(plan: &Plan, partial: bool) -> Result<Fleet> {
     let mut fleet = Fleet::new();
     let mut used = BTreeSet::new();
@@ -113,6 +150,7 @@ pub fn inventory(plan: &Plan, partial: bool) -> Result<Fleet> {
             continue;
         };
         ensure!(used.insert(c.id.clone()), "duplicate network owner");
+        verify_published_probes(plan, name, &c)?;
         fleet.insert(name.clone(), c);
     }
 

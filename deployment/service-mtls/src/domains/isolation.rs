@@ -1,6 +1,6 @@
 //! Define where a local application connection ends and where mutual TLS is required.
 use crate::{
-    access::Plan,
+    access::{HostProbe, Plan},
     routing::{Fleet, Workload},
 };
 use std::net::Ipv4Addr;
@@ -9,6 +9,7 @@ use std::net::Ipv4Addr;
 pub enum Protection {
     RequireTunnel {
         port: u16,
+        host_probe: Option<HostProbe>,
     },
     SendToProxy {
         destination: Ipv4Addr,
@@ -25,6 +26,11 @@ pub fn protections<'a>(
         if route.server {
             return Protection::RequireTunnel {
                 port: route.destination.port(),
+                host_probe: plan
+                    .links
+                    .iter()
+                    .find(|link| link.secure == route.listen.port())
+                    .and_then(|link| link.host_probe),
             };
         }
         let local_port = route.listen.port();

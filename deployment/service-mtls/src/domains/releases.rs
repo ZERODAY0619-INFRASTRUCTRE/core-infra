@@ -9,12 +9,15 @@ pub enum Release {
     Original,
     #[serde(rename = "2026.12.13-tcp-r1")]
     RevisionOne,
+    #[serde(rename = "2026.12.14-tcp")]
+    SourceBinding,
 }
 impl Release {
     pub fn tag(self) -> &'static str {
         match self {
             Self::Original => "2026.12.13-tcp",
             Self::RevisionOne => "2026.12.13-tcp-r1",
+            Self::SourceBinding => "2026.12.14-tcp",
         }
     }
 }

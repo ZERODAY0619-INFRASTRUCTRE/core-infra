@@ -28,6 +28,8 @@ fn example() -> Plan {
             port: 5432,
             secure: 20443,
             network: "private".into(),
+            backend_source_network: None,
+            host_probe: None,
         }],
     }
 }
@@ -145,4 +147,55 @@ fn retry_scope_is_the_exact_one_off_route() {
             port: 5432,
         }]
     );
+}
+
+#[test]
+fn receiver_can_only_bind_a_distinct_private_interface_it_owns() {
+    let mut plan = example();
+    plan.links[0].backend_source_network = Some("source".into());
+    assert!(plan.validate().is_err());
+    plan.release = Release::SourceBinding;
+    plan.validate().unwrap();
+    let mut fleet = Fleet::from([
+        ("app".into(), owner("a", 1)),
+        ("store".into(), owner("s", 2)),
+        ("jobs".into(), owner("j", 3)),
+    ]);
+    assert!(wire(&plan, &mut fleet.clone(), false).is_err());
+    let source = [10, 0, 0, 1].into();
+    fleet
+        .get_mut("store")
+        .unwrap()
+        .addresses
+        .insert("source".into(), source);
+    wire(&plan, &mut fleet, false).unwrap();
+    let mut receiver = fleet["store"].routes[0].clone();
+    assert_eq!(receiver.backend_source, Some(source));
+    receiver.backend_source = Some(*receiver.listen.ip());
+    assert!(receiver.validate().is_err());
+    let mut client = fleet["app"].routes[0].clone();
+    assert!(client.backend_source.is_none());
+    client.backend_source = Some(source);
+    assert!(client.validate().is_err());
+}
+
+#[test]
+fn a_local_probe_must_never_open_a_second_application_port() {
+    let mut plan = example();
+    let probe = crate::access::HostProbe {
+        gateway: [10, 0, 0, 1].into(),
+        port: 20555,
+    };
+    let local = std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 5432);
+    let remote = std::net::SocketAddrV4::new(std::net::Ipv4Addr::UNSPECIFIED, 5432);
+    assert!(probe.verify(probe.gateway, &[local]).is_ok());
+    assert!(probe.verify(probe.gateway, &[remote]).is_err());
+    assert!(probe.verify(probe.gateway, &[local, remote]).is_err());
+    assert!(probe.verify([10, 0, 0, 2].into(), &[local]).is_err());
+    plan.links[0].host_probe = Some(probe);
+    plan.validate().unwrap();
+    plan.links[0].host_probe.as_mut().unwrap().port = 5432;
+    assert!(plan.validate().is_err());
+    plan.links[0].host_probe.as_mut().unwrap().port = 20443;
+    assert!(plan.validate().is_err());
 }

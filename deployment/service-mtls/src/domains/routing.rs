@@ -11,6 +11,8 @@ use std::{
 pub struct Endpoint {
     pub listen: SocketAddrV4,
     pub destination: SocketAddrV4,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_source: Option<Ipv4Addr>,
     pub server: bool,
     pub identity: String,
     pub trust: Vec<String>,
@@ -28,6 +30,15 @@ impl Endpoint {
                 && self.destination.port() != 0,
             "invalid destination"
         );
+        if let Some(source) = self.backend_source {
+            ensure!(
+                self.server
+                    && source.is_private()
+                    && source != *self.destination.ip()
+                    && self.destination.ip() == self.listen.ip(),
+                "invalid local backend source"
+            );
+        }
         ensure!(
             !self.trust.is_empty() && (self.server || self.trust.len() == 1),
             "missing or ambiguous peer"
@@ -62,7 +73,19 @@ pub fn wire(plan: &Plan, fleet: &mut Fleet, partial: bool) -> Result<()> {
         );
         let name = link.server_identity();
         let address = SocketAddrV4::new(ip, link.secure);
-        receiver.routes.push(Endpoint {
+        let backend_source = link
+            .backend_source_network
+            .as_ref()
+            .map(|net| {
+                receiver
+                    .addresses
+                    .get(net)
+                    .copied()
+                    .context("missing local backend network")
+            })
+            .transpose()?;
+        let endpoint = Endpoint {
+            backend_source,
             listen: address,
             destination: SocketAddrV4::new(ip, link.port),
             server: true,
@@ -72,7 +95,9 @@ pub fn wire(plan: &Plan, fleet: &mut Fleet, partial: bool) -> Result<()> {
                 .iter()
                 .map(|s| link.client_identity(s))
                 .collect(),
-        });
+        };
+        endpoint.validate()?;
+        receiver.routes.push(endpoint);
         for client in &link.clients {
             let Some(node) = fleet.get_mut(client) else {
                 ensure!(partial || plan.optional.contains(client), "missing client");
@@ -86,6 +111,7 @@ pub fn wire(plan: &Plan, fleet: &mut Fleet, partial: bool) -> Result<()> {
             node.routes.push(Endpoint {
                 listen: SocketAddrV4::new(Ipv4Addr::LOCALHOST, link.secure),
                 destination: address,
+                backend_source: None,
                 server: false,
                 identity: link.client_identity(client),
                 trust: vec![name.clone()],

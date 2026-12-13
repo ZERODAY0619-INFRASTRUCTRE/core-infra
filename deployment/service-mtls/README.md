@@ -50,6 +50,29 @@
 | `release` | 새 계획은 예시에 적힌 버전을 명시한다. 필드가 없는 기존 계획은 최초 버전을 유지한다. 프록시를 교체할 때는 이전 버전으로 복귀할 수 있도록 이름과 이미지 ID를 함께 보존한다. |
 | `image_id` | 로컬에서 검증한 이미지의 전체 SHA-256 ID다. 태그와 ID가 다르면 배포가 중단된다. |
 
+### 앱과 상태 점검의 출발 주소 구분
+
+앱이 자체 주소에서 온 요청을 상태 점검으로 취급하면 수신 측에 전용 내부 네트워크를 하나 더 연결한다.
+해당 링크의 `backend_source_network`에 이 네트워크의 Docker 이름을 설정한다.
+`2026.12.14-tcp` 프록시는 상호 인증 후 앱에 연결할 때 이 인터페이스의 사설 주소에 소켓을 바인딩한다.
+인터페이스가 없거나 주소가 수신 주소와 같으면 적용을 중단한다. 앱의 허용 주소도 같은 값으로 설정한다.
+[메일 중계기 예시](../keycloak/mail-relay/compose.mtls.yaml)를 기본 Compose 파일에 추가할 수 있다.
+전환과 복귀를 시험할 때 발송 없이 SMTP 인사말과 `EHLO` 응답을 모두 확인한다.
+
+### 호스트의 준비 상태 점검
+
+Docker가 앱 포트를 호스트의 `127.0.0.1`에 하나만 게시한 경우에만 `host_probe`를 설정한다.
+`gateway`는 수신 측 Docker 브리지의 게이트웨이 주소다. `port`는 같은 네임스페이스에서
+점검 요청을 받을 별도 필터의 포트다. 도구는 게시 주소와 게이트웨이를 확인한 후 호스트 요청만 필터로 보낸다.
+다른 컨테이너에서는 앱과 필터 포트에 직접 연결할 수 없다. 필터를 중지하면 호스트 점검도 실패한다.
+
+Matrix에서는 [점검 전용 Caddy 구성](../matrix/compose.health.yaml)과 [경로 규칙](../matrix/health.Caddyfile)을 함께 사용한다.
+`BRIDGE_ADDRESS`와 `BRIDGE_GATEWAY`는 수신 컨테이너의 주소와 게이트웨이에 맞춘다.
+`BRIDGE_PORT`는 원래 앱 포트이고 `BRIDGE_CHECK_PORT`는 필터 포트다.
+전환 후 호스트의 `GET /_matrix/mau/ready`만 성공해야 한다. POST와 쿼리가 붙은 요청은 거부해야 한다.
+브리지 컨테이너를 교체할 때는 필터가 같은 네트워크 네임스페이스에 있는지 다시 확인한다.
+복귀할 때는 프록시 정책을 먼저 내린 뒤 필터를 중지한다.
+
 ### 같은 서비스를 쓰는 일회성 작업
 
 Compose 서비스 이름으로 상시 컨테이너를 찾을 때 `compose run` 작업은 제외한다.
@@ -77,7 +100,7 @@ cargo build --release --locked --target "$target"
 build=$(mktemp -d)
 install -m 0555 "target/$target/release/service-mtls" "$build/service-mtls"
 install -m 0644 Dockerfile "$build/"
-image=localhost/tomori/service-mtls:2026.12.13-tcp-r1
+image=localhost/tomori/service-mtls:2026.12.14-tcp
 docker build --network none -t "$image" "$build"
 docker image inspect -f '{{.Id}}' "$image"
 ```
