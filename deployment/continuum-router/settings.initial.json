@@ -1,0 +1,8 @@
+{
+  "general": {
+    "autoCheckUpdates": false,
+    "autoDownloadUpdates": false,
+    "autoUpdateEngines": false,
+    "enableAnonymousTelemetry": false
+  }
+}

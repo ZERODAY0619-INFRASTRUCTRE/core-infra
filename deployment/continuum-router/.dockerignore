@@ -1,0 +1,5 @@
+*
+!SHA256SUMS
+!dist/
+dist/*
+!dist/aigo-*-linux-*.tar.gz

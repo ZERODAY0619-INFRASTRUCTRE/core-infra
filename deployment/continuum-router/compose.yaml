@@ -1,0 +1,69 @@
+name: continuum-router
+
+x-private: &private
+  network_mode: container:${TAILSCALE_NAMESPACE:?Set the guarded CPM namespace}
+  pull_policy: never
+  restart: on-failure
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 192
+  logging:
+    driver: none
+
+services:
+  router:
+    <<: *private
+    image: localhost/tomori/aigo:2.0.4-continuum-2.3.1-r1
+    container_name: continuum-router-aigo-2.0.4-continuum-2.3.1-r1
+    user: "41983:41983"
+    cpus: 1.0
+    mem_limit: 768m
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777,size=64m
+      - /run/aigo:rw,nosuid,nodev,noexec,uid=41983,gid=41983,mode=0700,size=1m
+    volumes:
+      - ./server.toml:/etc/aigo.toml:ro
+      - ${AIGO_STATE_DIR:?Set the private state directory}:/var/lib/aigo
+      - ${CA_BUNDLE:?Set the system CA bundle}:/etc/ssl/certs/ca-certificates.crt:ro
+    healthcheck:
+      # A permissive or unavailable router must never pass readiness.
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/39080
+          printf 'GET /v1/models HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol code status <&3
+          test "$$code" = 401
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+
+  ingress:
+    <<: *private
+    image: localhost/tomori/caddy:2.11.9-tls
+    container_name: continuum-router-ingress-2.11.9-tls
+    user: "65532:10000"
+    depends_on:
+      router: {condition: service_healthy}
+    cpus: 0.5
+    mem_limit: 128m
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777,size=8m
+    environment:
+      XDG_CONFIG_HOME: /tmp/config
+      XDG_DATA_HOME: /tmp/data
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${PCPM_SOCKET_DIR:?Set the isolated socket directory}:/run/ingress
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/ingress/api.sock"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
