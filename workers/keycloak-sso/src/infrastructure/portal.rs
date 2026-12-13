@@ -38,11 +38,17 @@ pub fn serve(req: &Request, url: &Url, env: &Env) -> Result<Response> {
     let mut policy = String::from(
         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     );
-    if path == "/portal/" {
-        // The directory needs only the bundled image on the validated portal origin.
+    if mime.starts_with("text/html") {
+        // Each page may load only the images it uses on the validated portal origin.
+        let origin = url.origin().ascii_serialization();
         policy.push_str("; img-src ");
-        policy.push_str(&url.origin().ascii_serialization());
-        policy.push_str(portal::LOGO_PATH);
+        policy.push_str(&origin);
+        policy.push_str(portal::FAVICON_PATH);
+        if path == "/portal/" {
+            policy.push(' ');
+            policy.push_str(&origin);
+            policy.push_str(portal::LOGO_PATH);
+        }
     }
     headers.set("Content-Security-Policy", &policy)?;
     Ok(response)

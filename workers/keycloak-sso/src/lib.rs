@@ -13,7 +13,7 @@ async fn serve(req: Request, env: &Env) -> Result<Response> {
     {
         return empty(404);
     }
-    if url.path() == "/" || url.path().starts_with("/portal/") {
+    if domains::portal::handles(url.path()) {
         return portal::serve(&req, &url, env);
     }
     keycloak::serve(req, env, url, &public).await
