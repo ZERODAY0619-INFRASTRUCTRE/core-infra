@@ -103,6 +103,10 @@ router_cli router config | jq -e '.api_keys.mode == "blocking"'
 `credentials/client.json`의 `.data.secret`만 해당 사용자에게 비공개로 전달한다.
 원본 상태에는 관리자와 키 정보가 있으므로 백업은 암호화한다.
 
+외부 공급자로 [Mindlogic BAZE](BAZE.md)를 추가할 수 있다. 기존 사용자 키로
+호출한 BAZE 모델의 사용량은 해당 공급자 계정에 청구된다. 기본 배포는
+Tailnet만 사용하며 BAZE 설정이나 모델 목록이 필요 없다.
+
 ## 모니터링
 
 [수집 설정과 Grafana 대시보드](observability/README.md)를 참고한다.

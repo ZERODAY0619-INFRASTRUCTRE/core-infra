@@ -22,7 +22,30 @@ def contract(config):
             health["test"] = [v.rstrip() for v in health["test"]]
     return result
 
+def check_continuum_overlay():
+    directory = ROOT / "deployment/continuum-router"
+    def render_router(*overlays):
+        files = [arg for name in ("compose.yaml", *overlays) for arg in ("-f", name)]
+        return json.loads(subprocess.check_output([
+            "docker", "compose", "--env-file", ".env.example", *files,
+            "config", "--no-interpolate", "--no-env-resolution", "--format", "json",
+        ], cwd=directory))
+
+    # The private adapter must not change the router, publish ports or mount credentials.
+    base = render_router()
+    enabled = render_router("compose.baze.yaml")
+    ingress = enabled["services"]["ingress"]
+    assert ingress.pop("command") == ["caddy", "run", "--config", "/etc/caddy/baze.caddy", "--adapter", "caddyfile"]
+    mounts = ingress["volumes"]
+    for filename in ("baze.caddy", "baze-models.json"):
+        mount = next(entry for entry in mounts if entry["target"] == "/etc/caddy/" + filename)
+        assert mount["type"] == "bind" and mount["source"] == str(directory / filename)
+        assert mount["read_only"] and not mount["bind"]["create_host_path"]
+        mounts.remove(mount)
+    assert enabled == base, "The BAZE overlay may only select its Caddyfile and add two read-only mounts"
+
 def main():
+    check_continuum_overlay()
     site = settings(ROOT / ".env.example", environ={})
     c = compose()
     check_names(c)

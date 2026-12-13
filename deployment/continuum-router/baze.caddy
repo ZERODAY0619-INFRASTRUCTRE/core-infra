@@ -1,0 +1,42 @@
+# Keep the existing PCPM socket, Tailnet and metrics routes when this provider is enabled.
+import /etc/caddy/Caddyfile
+
+# AI:GO adds /v1 to custom providers. BAZE expects the gateway prefix instead.
+http://:39086 {
+	bind 127.0.0.1
+	@catalog {
+		expression `{method} == "GET" && {http.request.orig_uri} == "/v1/models"`
+		header Authorization "Bearer baze_*"
+	}
+	# AI:GO's capability probes send a completion per model, outside the router.
+	# Only the inference path carries this hop marker. It is not an access token.
+	@chat {
+		expression `{method} == "POST" && {http.request.orig_uri} == "/v1/chat/completions"`
+		header Authorization "Bearer baze_*"
+		header X-Continuum-Router-Hops *
+	}
+	route {
+		handle @catalog {
+			rewrite * /baze-models.json
+			file_server {
+				root /etc/caddy
+			}
+		}
+		handle @chat {
+			rewrite * /v1/gateway/chat/completions/
+			reverse_proxy https://factchat-cloud.mindlogic.ai {
+				transport http {
+					tls_curves x25519mlkem768 secp521r1
+				}
+				header_up -*
+				header_up Host factchat-cloud.mindlogic.ai
+				header_up Authorization {http.request.header.Authorization}
+				header_up Content-Type application/json
+				header_up Accept {http.request.header.Accept}
+				header_down -Set-Cookie
+				header_down -Location
+			}
+		}
+		respond 404
+	}
+}

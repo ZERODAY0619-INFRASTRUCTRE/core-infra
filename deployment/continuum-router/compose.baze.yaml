@@ -1,0 +1,17 @@
+# Opt in through COMPOSE_FILE only after provisioning the private catalog.
+services:
+  ingress:
+    command: ["caddy", "run", "--config", "/etc/caddy/baze.caddy", "--adapter", "caddyfile"]
+    volumes:
+      - type: bind
+        source: ./baze.caddy
+        target: /etc/caddy/baze.caddy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./baze-models.json
+        target: /etc/caddy/baze-models.json
+        read_only: true
+        bind:
+          create_host_path: false
