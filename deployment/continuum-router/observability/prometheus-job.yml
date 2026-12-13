@@ -1,0 +1,34 @@
+# Append this job to scrape_configs. The private target file contains a single MagicDNS hostname and port.
+- job_name: continuum_router
+  scheme: https
+  metrics_path: /metrics
+  scrape_interval: 15s
+  scrape_timeout: 8s
+  follow_redirects: false
+  body_size_limit: 4MB
+  sample_limit: 5000
+  authorization:
+    type: Bearer
+    credentials_file: /etc/prometheus/targets/continuum/token
+  tls_config:
+    min_version: TLS13
+    ca_file: /etc/prometheus/targets/continuum/server-ca.crt
+    cert_file: /etc/prometheus/targets/continuum/client.crt
+    key_file: /etc/prometheus/targets/continuum/client.key
+  file_sd_configs:
+    - files: [/etc/prometheus/targets/continuum/endpoints.yml]
+      refresh_interval: 30s
+  relabel_configs:
+    - target_label: instance
+      replacement: continuum-router
+  metric_relabel_configs:
+    # Use the model counters instead of llm_tokens_total, which includes per-key identifiers.
+    - source_labels: [__name__]
+      action: keep
+      regex: 'backend_healthy|continuum_backend_http_in_flight|model_tokens_processed|http_requests_total|(http_request_duration_seconds|continuum_backend_ttft_seconds)_(bucket|sum|count)'
+    # Ignore health checks, model listing and management traffic.
+    - source_labels: [endpoint]
+      action: keep
+      regex: '(/v1/chat(/completions)?)?'
+    - action: labelkeep
+      regex: '__name__|job|instance|backend|http_version|endpoint|method|status_code|le|source|model|type'

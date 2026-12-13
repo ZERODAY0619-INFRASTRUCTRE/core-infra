@@ -1,0 +1,11 @@
+*
+!SHA256SUMS
+!launcher/
+launcher/*
+!launcher/Cargo.toml
+!launcher/Cargo.lock
+!launcher/src/
+!launcher/src/*.rs
+!dist/
+dist/*
+!dist/aigo-*-linux-*.tar.gz

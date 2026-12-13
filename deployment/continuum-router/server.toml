@@ -1,0 +1,28 @@
+[server]
+# A fixed loopback host keeps the management API separate from inference.
+host = "127.0.0.1"
+port = 8001
+enable_static = false
+external_access = true
+
+[router]
+# A local-only listener would accept requests without keys in AI:GO 2.0.4.
+# The CPM guard denies non-loopback traffic to this namespace.
+auto_start = true
+api_server_enabled = true
+api_server_port = 39080
+
+[auth]
+require_api_key = true
+
+[models]
+auto_scan = false
+
+[cors]
+enabled = false
+
+[logging]
+level = "warn"
+
+[metrics]
+enabled = false
