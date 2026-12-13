@@ -103,6 +103,23 @@ try {
     const portal = await request('/portal/');
     assert.equal(portal.status, 200);
     const page = await portal.text();
+    const logoPath = '/portal/tomori.png';
+    const logo = await request(logoPath);
+    assert.equal(logo.status, 200, 'The Worker must serve the TOMORI logo');
+    assert.equal(logo.headers.get('content-type'), 'image/png');
+    assert.equal(logo.headers.get('x-content-type-options'), 'nosniff');
+    const original = await readFile(new URL('../portal/tomori.png', import.meta.url));
+    assert.deepEqual(Buffer.from(await logo.arrayBuffer()), original);
+    assert.match(page, /<img\b[^>]*src="\/portal\/tomori\.png"[^>]*alt=""/);
+    const policy = portal.headers.get('content-security-policy').split(';').map(rule => rule.trim());
+    assert.ok(policy.includes('img-src ' + origin + logoPath));
+    assert.ok(policy.includes("default-src 'none'"));
+    const head = await request(logoPath, {}, 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-type'), 'image/png');
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+    assert.equal((await request(logoPath, {}, 'POST')).status, 405);
+    assert.equal((await request(logoPath + '?v=1')).status, 400);
     assert.match(page, /id="welcome"[^>]*hidden>Welcome <bdi id="username"><\/bdi>/);
     assert.match(page, /id="account-console"[^>]*rel="noopener noreferrer"/);
     assert.match(page, /id="admin-console" href="\/admin\/"/);
@@ -114,7 +131,7 @@ try {
         await script.text();
     }
     assert.equal(forwarded, 9);
-    console.log('Account entry, API forwarding and callback checks passed.');
+    console.log('Portal logo, account entry, API forwarding and callback checks passed.');
 } finally {
     await worker.dispose();
 }

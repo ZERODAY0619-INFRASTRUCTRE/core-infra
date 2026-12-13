@@ -93,6 +93,7 @@ fn portal_modules_are_available_only_at_their_public_paths() {
     ] {
         let (mime, script) = portal::asset(path).unwrap();
         assert!(mime.starts_with("text/javascript"));
+        let script = std::str::from_utf8(script).unwrap();
         assert!(!script.contains("__SERVICE_REALM__"));
         assert!(!script.contains("__FEED_CHECK__"));
         assert!(!script.contains("__FEED_EDITOR__"));
