@@ -2,5 +2,7 @@
 /state/
 /socket/
 /credentials/
+/baze-models.json
+/baze-models.json.*
 /launcher/target/
 /pki/

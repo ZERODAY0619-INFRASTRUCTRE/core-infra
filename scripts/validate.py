@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline repository/Compose contract checks; no daemon calls or secret resolution."""
-import json, subprocess, pathlib, tempfile
+import json, os, subprocess, pathlib, tempfile
 from images import check_names, compose
 from site_config import settings, render, KEYS
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -22,7 +22,49 @@ def contract(config):
             health["test"] = [v.rstrip() for v in health["test"]]
     return result
 
+def check_continuum_overlay():
+    directory = ROOT / "deployment/continuum-router"
+    # Some Compose versions parse the colon in an unexpanded required variable
+    # as a mount separator. Resolve paths against fixtures, never the host environment.
+    environment = {name: os.environ[name] for name in ("HOME", "PATH", "DOCKER_CONFIG") if name in os.environ}
+    environment.update(
+        TAILSCALE_NAMESPACE="fixture", UPSTREAM_BASE_URL="http://model.invalid",
+        AIGO_STATE_DIR="/fixture/state", CA_BUNDLE="/fixture/ca",
+        PCPM_SOCKET_DIR="/fixture/socket", METRICS_TOKEN_FILE="/fixture/token",
+        METRICS_PKI_DIR="/fixture/pki",
+    )
+
+    def render_router(*overlays):
+        files = [arg for name in ("compose.yaml", *overlays) for arg in ("-f", name)]
+        return json.loads(subprocess.check_output([
+            "docker", "compose", "--env-file", ".env.example", *files,
+            "config", "--no-env-resolution", "--format", "json",
+        ], cwd=directory, env=environment))
+
+    # The private adapter must not change the router, publish ports or mount credentials.
+    base = render_router()
+    enabled = render_router("compose.baze.yaml")
+    ingress = enabled["services"]["ingress"]
+    # Compose can omit an inherited image command or render it as null.
+    original_command = base["services"]["ingress"].pop("command", None)
+    command = ingress.pop("command")
+    assert original_command is None
+    assert command == ["caddy", "run", "--config", "/etc/caddy/baze.caddy", "--adapter", "caddyfile"]
+    mounts = ingress["volumes"]
+    # Compose 2.38 omits false, while 5.8 omits true. The short-form Caddyfile
+    # mount always creates missing paths, so it identifies the omitted value.
+    default_bind = next(entry["bind"] for entry in mounts if entry["target"] == "/etc/caddy/Caddyfile")
+    omitted_create_host_path = "create_host_path" not in default_bind
+    for filename in ("baze.caddy", "baze-models.json"):
+        mount = next(entry for entry in mounts if entry["target"] == "/etc/caddy/" + filename)
+        assert mount["type"] == "bind" and mount["source"] == str(directory / filename)
+        assert mount.get("read_only") is True
+        assert mount["bind"].get("create_host_path", omitted_create_host_path) is False
+        mounts.remove(mount)
+    assert enabled == base, "The BAZE overlay may only select its Caddyfile and add two read-only mounts"
+
 def main():
+    check_continuum_overlay()
     site = settings(ROOT / ".env.example", environ={})
     c = compose()
     check_names(c)
