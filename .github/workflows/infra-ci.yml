@@ -37,7 +37,7 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_release_names.py'
       - name: Test mail, inventory and Rust Workers
         run: |
-          for manifest in deployment/keycloak/mail-relay/Cargo.toml tools/sbom/Cargo.toml workers/client-ip/Cargo.toml workers/keycloak-sso/Cargo.toml; do
+          for manifest in deployment/continuum-router/launcher/Cargo.toml deployment/keycloak/mail-relay/Cargo.toml tools/sbom/Cargo.toml workers/client-ip/Cargo.toml workers/keycloak-sso/Cargo.toml; do
             cargo fmt --manifest-path "$manifest" --check
             cargo clippy --manifest-path "$manifest" --locked --all-targets -- -D warnings
             cargo test --manifest-path "$manifest" --locked

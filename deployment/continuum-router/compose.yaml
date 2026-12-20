@@ -14,9 +14,12 @@ x-private: &private
 services:
   router:
     <<: *private
-    image: localhost/tomori/aigo:2.0.4-continuum-2.3.1-r2
-    container_name: continuum-router-aigo-2.0.4-continuum-2.3.1-r2
+    image: localhost/tomori/aigo:2.1.0-canary.261217-continuum-2.4.0-r2
+    container_name: continuum-router-aigo-2.1.0-canary.261217-continuum-2.4.0-r2
     user: "41983:41983"
+    environment:
+      # AI:GO now grants files to inference writers. Retain the previous access boundary.
+      CONTINUUM_FILES_AUTH_SCOPE: admin
     # Provider discovery runs during startup and uses the local upstream listener.
     depends_on:
       ingress: {condition: service_healthy}

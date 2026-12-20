@@ -11,7 +11,7 @@ WorkingDirectory=/opt/continuum-router
 EnvironmentFile=/opt/continuum-router/.env
 ExecStartPre=/bin/sh -ec 'pid=$$(docker inspect -f "{{.State.Pid}}" "$$TAILSCALE_NAMESPACE"); test "$$pid" -gt 0; nsenter -t "$$pid" -n nft list chain inet cpm input | grep -q "policy drop"; nsenter -t "$$pid" -n nft list chain inet cpm input | grep -q "tailscale0.*drop"'
 ExecStartPre=/bin/sh -ec 'target=$$(echo "$$UPSTREAM_BASE_URL" | cut -d/ -f3 | cut -d: -f1); pid=$$(docker inspect -f "{{.State.Pid}}" "$$TAILSCALE_NAMESPACE"); nsenter -t "$$pid" -n ip route get "$$target" | grep -qw tailscale0'
-ExecStartPre=/bin/sh -ec 'test "$$(docker image inspect -f "{{.Id}}" localhost/tomori/aigo:2.0.4-continuum-2.3.1-r2)" = "$$AIGO_IMAGE_ID"'
+ExecStartPre=/bin/sh -ec 'test "$$(docker image inspect -f "{{.Id}}" localhost/tomori/aigo:2.1.0-canary.261217-continuum-2.4.0-r2)" = "$$AIGO_IMAGE_ID"'
 ExecStartPre=/bin/sh -ec 'test "$$(docker image inspect -f "{{.Id}}" localhost/tomori/caddy:2.11.9-tls)" = "$$CADDY_IMAGE_ID"'
 ExecStart=/usr/bin/docker compose up --no-build --pull never --wait --wait-timeout 60
 ExecStop=/usr/bin/docker compose down --timeout 20

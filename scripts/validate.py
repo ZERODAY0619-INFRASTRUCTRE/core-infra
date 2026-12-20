@@ -44,6 +44,20 @@ def check_continuum_overlay():
     # The private adapter must not change the router, publish ports or mount credentials.
     base = render_router()
     enabled = render_router("compose.baze.yaml")
+    for parent, overlays in ((base, []), (enabled, ["compose.baze.yaml"])):
+        scoped = render_router(*overlays, "compose.scoped.yaml")
+        assert scoped["services"]["ingress"] == parent["services"]["ingress"]
+        router = scoped["services"]["router"]
+        assert router["environment"].pop("TOMORI_SCOPED_KEYS") == "1"
+        grants = [m for m in router["volumes"] if m["target"] == "/run/continuum-scoped"]
+        assert len(grants) == 1
+        mount = grants[0]
+        assert mount["type"] == "bind" and mount["read_only"] is True
+        assert pathlib.Path(mount["source"]) == directory / "credentials/scoped"
+        default = next(m["bind"] for m in router["volumes"] if m["target"] == "/etc/aigo.toml")
+        assert mount["bind"].get("create_host_path", "create_host_path" not in default) is False
+        router["volumes"].remove(mount)
+        assert router == parent["services"]["router"], "Scoped access changed unrelated settings"
     ingress = enabled["services"]["ingress"]
     # Compose can omit an inherited image command or render it as null.
     original_command = base["services"]["ingress"].pop("command", None)

@@ -1,0 +1,11 @@
+services:
+  router:
+    environment:
+      TOMORI_SCOPED_KEYS: "1"
+    volumes:
+      - type: bind
+        source: ./credentials/scoped
+        target: /run/continuum-scoped
+        read_only: true
+        bind:
+          create_host_path: false

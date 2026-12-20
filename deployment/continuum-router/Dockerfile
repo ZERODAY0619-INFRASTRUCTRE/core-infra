@@ -18,15 +18,16 @@ RUN --network=none --mount=type=bind,target=/release \
         tar --no-same-owner -xzf "$archive" -C /opt/aigo; \
     done; \
     cd /opt/aigo; \
-    test "$(./aigo-server --version)" = "aigo-server 2.0.4"; \
-    test "$(./continuum-router --version)" = "continuum-router 2.3.1"; \
+    test "$(./aigo-server --version)" = "aigo-server 2.1.0-canary.261217"; \
+    test "$(./aigo --version)" = "backend-ai-go 2.1.0-canary.261217"; \
+    test "$(./continuum-router --version)" = "continuum-router 2.4.0"; \
     mv continuum-router continuum-router.bin; \
     chmod 0555 aigo aigo-server continuum-router.bin; \
-    chmod -R a+rX model-metadata.d model-metadata.yaml
+    chmod -R a+rX model-metadata.d
 
 COPY --from=launcher --chmod=0555 /build/target/release/continuum-launcher /opt/aigo/continuum-router
 LABEL org.opencontainers.image.title="AI:GO headless server" \
-      org.opencontainers.image.version="2.0.4" org.tomori.flavor="continuum-2.3.1-r2"
+      org.opencontainers.image.version="2.1.0-canary.261217" org.tomori.flavor="continuum-2.4.0-r2"
 ENV HOME=/var/lib/aigo AIGO_DATA_DIR=/var/lib/aigo PATH="/opt/aigo:${PATH}"
 USER 41983:41983
 ENTRYPOINT ["/opt/aigo/aigo-server"]

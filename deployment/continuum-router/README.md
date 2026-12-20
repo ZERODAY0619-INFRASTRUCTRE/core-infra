@@ -3,8 +3,8 @@
 PCPM의 **Proxy Hosts**에서 공개 도메인, 인증서, 업스트림과 사용 여부를 관리한다.
 PCPM은 Unix 소켓으로 요청을 보낸다. 소켓 수신기는 `GET /v1/models`와
 `POST /v1/chat/completions`만 허용한다. 두 경로 모두 쿼리 문자열을 받지 않는다.
-AI:GO가 발급한 추론 키를 Continuum Router가 검증한다. 키 관리와 공급자 설정은
-컨테이너 안의 관리 CLI에서만 수행한다.
+기존 추론 키와 공급자는 AI:GO 관리 CLI로 관리한다. [키별 모델 권한](ACCESS.ko.md)을
+사용하면 별도 발급한 키를 특정 백엔드와 모델로 제한할 수 있다.
 
 PCPM 뒤의 [Caddy 수신기](https://caddyserver.com/docs/caddyfile/directives/request_body)는
 [Cloudflare Free의 업로드 한도](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/)에
@@ -15,8 +15,9 @@ PCPM 뒤의 [Caddy 수신기](https://caddyserver.com/docs/caddyfile/directives/
 
 ## 이미지 준비
 
-[AI:GO 2.0.4](https://github.com/lablup/backend.ai-go-releases/releases/tag/v2.0.4)의
-서버에 Continuum Router 2.3.1이 포함된다. 이 디렉터리에서 대상 CPU용 파일을 준비한다.
+[AI:GO 2.1.0-canary.261217](https://github.com/lablup/backend.ai-go-releases/releases/tag/v2.1.0-canary.261217)의
+서버에 Continuum Router 2.4.0이 포함된다. 이 디렉터리에서 대상 CPU용 파일을 준비한다.
+이 버전은 추론 키에 파일 권한을 추가하므로 Compose에서 파일 API에 관리자 권한을 요구한다.
 
 ```sh
 set -eu
@@ -24,10 +25,10 @@ arch=$(uname -m)
 mkdir -p dist
 for component in server cli; do
     archive="aigo-$component-linux-$arch.tar.gz"
-    curl -fLSs "https://github.com/lablup/backend.ai-go-releases/releases/download/v2.0.4/$archive" -o "dist/$archive"
+    curl -fLSs "https://github.com/lablup/backend.ai-go-releases/releases/download/v2.1.0-canary.261217/$archive" -o "dist/$archive"
     (cd dist && grep -F "  $archive" ../SHA256SUMS | sha256sum --strict --check -)
 done
-docker build --network=none -t localhost/tomori/aigo:2.0.4-continuum-2.3.1-r2 .
+docker build --network=none -t localhost/tomori/aigo:2.1.0-canary.261217-continuum-2.4.0-r2 .
 ```
 
 기존 Caddy TLS 이미지를 재사용한다. 두 이미지의 출처와 플랫폼을 확인한 뒤

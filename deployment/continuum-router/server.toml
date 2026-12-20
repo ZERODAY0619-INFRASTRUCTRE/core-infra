@@ -6,7 +6,7 @@ enable_static = false
 external_access = true
 
 [router]
-# A local-only listener would accept requests without keys in AI:GO 2.0.4.
+# External access enables key enforcement behind the guarded listener.
 # The CPM guard denies non-loopback traffic to this namespace.
 auto_start = true
 api_server_enabled = true

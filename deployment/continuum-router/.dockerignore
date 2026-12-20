@@ -6,6 +6,7 @@ launcher/*
 !launcher/Cargo.lock
 !launcher/src/
 !launcher/src/*.rs
+!launcher/src/**/*.rs
 !dist/
 dist/*
 !dist/aigo-*-linux-*.tar.gz
