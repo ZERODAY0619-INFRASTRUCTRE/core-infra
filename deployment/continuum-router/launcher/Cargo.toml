@@ -4,6 +4,10 @@ version = "1.0.0"
 edition = "2024"
 publish = false
 
+[lib]
+name = "routing_policy"
+path = "src/domains/mod.rs"
+
 [profile.release]
 strip = "symbols"
 lto = "thin"
