@@ -1,0 +1,4272 @@
+{
+  "uid": "continuum-usage",
+  "title": "Continuum Router · 키별 토큰 사용량",
+  "description": "일반·스트리밍 토큰을 같은 카운터로 집계합니다. 키와 모델 필터는 토큰 섹션에 적용됩니다. 아래 운영 지표는 각 섹션에 표시된 범위를 따릅니다.",
+  "tags": [
+    "inference",
+    "prometheus",
+    "usage"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "editable": false,
+  "links": [
+    {
+      "title": "라우터 상태",
+      "type": "link",
+      "url": "/d/continuum-router",
+      "icon": "dashboard",
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "key",
+        "label": "API 키 별칭",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values({job=\"continuum_router\",__name__=~\"llm_tokens_total|request_rejected_total\"}, key_alias)",
+        "query": {
+          "query": "label_values({job=\"continuum_router\",__name__=~\"llm_tokens_total|request_rejected_total\"}, key_alias)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "model",
+        "label": "모델",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(llm_tokens_total{job=\"continuum_router\"}, model)",
+        "query": {
+          "query": "label_values(llm_tokens_total{job=\"continuum_router\"}, model)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "backend",
+        "label": "백엔드",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(backend_healthy{job=\"continuum_router\"}, backend)",
+        "query": {
+          "query": "label_values(backend_healthy{job=\"continuum_router\"}, backend)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "outcome",
+        "label": "처리 결과",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(llm_tokens_total{job=\"continuum_router\"}, outcome)",
+        "query": {
+          "query": "label_values(llm_tokens_total{job=\"continuum_router\"}, outcome)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "토큰 사용량  ·  키, 모델, 백엔드, 처리 결과별",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "입력 토큰 · 누적",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 선택 종료 시각의 라우터 누계입니다. 조회 기간의 시작과 무관하며 재시작 시 초기화됩니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"prompt\"})",
+          "legendFormat": "입력 토큰 · 누적",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "출력 토큰 · 누적",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 선택 종료 시각의 라우터 누계입니다. 조회 기간의 시작과 무관하며 재시작 시 초기화됩니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"completion\"})",
+          "legendFormat": "출력 토큰 · 누적",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "전체 토큰 · 누적",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 선택 종료 시각의 라우터 누계입니다. 조회 기간의 시작과 무관하며 재시작 시 초기화됩니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"})",
+          "legendFormat": "전체 토큰 · 누적",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "출력 비중",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 선택 종료 시각의 라우터 누계입니다. 조회 기간의 시작과 무관하며 재시작 시 초기화됩니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"completion\"}) / sum (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"})",
+          "legendFormat": "출력 비중",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "사용 키 수",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 양의 사용량이 기록된 고유 키 별칭 수입니다. 미지정·집계 버킷은 제외합니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(count by (key_alias) (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",key_alias=~\"key-[0-9]+\"} > 0))",
+          "legendFormat": "사용 키 수",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "키별 누적 토큰 · 상위 10개",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 선택 종료 시각의 라우터 누계입니다. 조회 기간의 시작과 무관하며 재시작 시 초기화됩니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (key_alias) (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}))",
+          "legendFormat": "{{key_alias}}",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "namePlacement": "top",
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 8,
+      "type": "bargauge",
+      "title": "모델별 누적 토큰 · 상위 10개",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 선택 종료 시각의 라우터 누계입니다. 조회 기간의 시작과 무관하며 재시작 시 초기화됩니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (model) (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}))",
+          "legendFormat": "{{model}}",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "namePlacement": "top",
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "키와 모델별 누적 사용량",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 선택 종료 시각의 라우터 누계입니다. 조회 기간의 시작과 무관하며 재시작 시 초기화됩니다. prompt는 입력, completion은 출력입니다. 일반 응답과 스트리밍이 함께 집계됩니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (key_alias, model, backend, kind, outcome) (llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"})",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "토큰",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "key_alias": 0,
+              "model": 1,
+              "backend": 2,
+              "kind": 3,
+              "outcome": 4,
+              "Value": 5
+            },
+            "renameByName": {
+              "key_alias": "키 별칭",
+              "model": "모델",
+              "backend": "백엔드",
+              "kind": "구분",
+              "outcome": "처리 결과",
+              "Value": "토큰"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "선택 기간의 사용량  ·  15초 단위로 관측한 증가분",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "입력 토큰 · 기간",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 15초 간격으로 관측한 증가량입니다. 새 키·모델은 첫 값부터, 초기 수집과 5분 이상 수집 공백 뒤에는 다음 차이부터 반영합니다. 최근 15초는 늦게 표시될 수 있습니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (sum_over_time(((((llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"prompt\"} - last_over_time(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"prompt\"}[5m] offset 15s)) >= 0) or llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"prompt\"} * 1) and on(job, instance) present_over_time(model_cache_size{job=\"continuum_router\"}[5m] offset 15s))[$__range:15s]))",
+          "legendFormat": "입력 토큰 · 기간",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "출력 토큰 · 기간",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 15초 간격으로 관측한 증가량입니다. 새 키·모델은 첫 값부터, 초기 수집과 5분 이상 수집 공백 뒤에는 다음 차이부터 반영합니다. 최근 15초는 늦게 표시될 수 있습니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (sum_over_time(((((llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"completion\"} - last_over_time(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"completion\"}[5m] offset 15s)) >= 0) or llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"completion\"} * 1) and on(job, instance) present_over_time(model_cache_size{job=\"continuum_router\"}[5m] offset 15s))[$__range:15s]))",
+          "legendFormat": "출력 토큰 · 기간",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "전체 토큰 · 기간",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 15초 간격으로 관측한 증가량입니다. 새 키·모델은 첫 값부터, 초기 수집과 5분 이상 수집 공백 뒤에는 다음 차이부터 반영합니다. 최근 15초는 늦게 표시될 수 있습니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (sum_over_time(((((llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"} - last_over_time(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}[5m] offset 15s)) >= 0) or llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"} * 1) and on(job, instance) present_over_time(model_cache_size{job=\"continuum_router\"}[5m] offset 15s))[$__range:15s]))",
+          "legendFormat": "전체 토큰 · 기간",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "카운터 감소 감지",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 시계열별로 카운터가 감소한 횟수를 합산합니다. 프로세스 재시작 횟수와 다릅니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 22,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (resets(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}[$__range]))",
+          "legendFormat": "카운터 감소 감지",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "키와 모델별 기간 사용량",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 15초 간격으로 관측한 증가량입니다. 새 키·모델은 첫 값부터, 초기 수집과 5분 이상 수집 공백 뒤에는 다음 차이부터 반영합니다. 최근 15초는 늦게 표시될 수 있습니다. prompt는 입력, completion은 출력입니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (key_alias, model, backend, kind, outcome) (sum_over_time(((((llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"} - last_over_time(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}[5m] offset 15s)) >= 0) or llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"} * 1) and on(job, instance) present_over_time(model_cache_size{job=\"continuum_router\"}[5m] offset 15s))[$__range:15s]))",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "토큰",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "key_alias": 0,
+              "model": 1,
+              "backend": 2,
+              "kind": 3,
+              "outcome": 4,
+              "Value": 5
+            },
+            "renameByName": {
+              "key_alias": "키 별칭",
+              "model": "모델",
+              "backend": "백엔드",
+              "kind": "구분",
+              "outcome": "처리 결과",
+              "Value": "토큰"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "키별 초당 토큰",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 입력과 출력을 합산한 초당 처리량입니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (key_alias) (rate(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}[$__rate_interval]))",
+          "legendFormat": "{{key_alias}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: tokens/s",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "모델별 초당 토큰",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 입력과 출력을 합산한 초당 처리량입니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (model) (rate(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}[$__rate_interval]))",
+          "legendFormat": "{{model}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: tokens/s",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "입력과 출력",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 일반·스트리밍 응답을 포함합니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum (rate(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"prompt\"}[$__rate_interval]))",
+          "legendFormat": "입력",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum (rate(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\",kind=\"completion\"}[$__rate_interval]))",
+          "legendFormat": "출력",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: tokens/s",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "백엔드와 처리 결과",
+      "description": "키·모델·백엔드·처리 결과 필터를 적용합니다. 결과가 서로 다른 시도는 분리합니다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (backend, outcome) (rate(llm_tokens_total{job=\"continuum_router\",key_alias=~\"${key}\",model=~\"${model}\",backend=~\"${backend}\",outcome=~\"${outcome}\"}[$__rate_interval]))",
+          "legendFormat": "{{backend}} · {{outcome}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "editorMode": "code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: tokens/s",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "키별 요청 거부  ·  백엔드 선택 전, 키 필터만 적용",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 21,
+          "type": "bargauge",
+          "title": "키별 거부 누계 · 상위 10개",
+          "description": "인증 전 실패와 상태 점검도 포함합니다. unattributed는 귀속되지 않은 요청, other는 상한을 넘긴 키의 합계입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 51,
+            "w": 12,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "topk(10, sum by (key_alias) (request_rejected_total{job=\"continuum_router\",key_alias=~\"${key}\"}))",
+              "legendFormat": "{{key_alias}}",
+              "format": "time_series",
+              "instant": true,
+              "range": false,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "noValue": "—",
+              "color": {
+                "mode": "continuous-BlPu"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "showUnfilled": true,
+            "namePlacement": "top",
+            "valueMode": "color"
+          }
+        },
+        {
+          "id": 22,
+          "type": "bargauge",
+          "title": "단계별 거부 누계",
+          "description": "채팅 외의 요청도 포함합니다. HTTP 오류 건수와 합산하지 않습니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 51,
+            "w": 12,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (stage) (request_rejected_total{job=\"continuum_router\",key_alias=~\"${key}\"})",
+              "legendFormat": "{{stage}}",
+              "format": "time_series",
+              "instant": true,
+              "range": false,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "noValue": "—",
+              "color": {
+                "mode": "continuous-BlPu"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "showUnfilled": true,
+            "namePlacement": "top",
+            "valueMode": "color"
+          }
+        },
+        {
+          "id": 23,
+          "type": "timeseries",
+          "title": "키와 단계별 분당 거부",
+          "description": "거부 요청을 키와 처리 단계로 구분합니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 58,
+            "w": 24,
+            "h": 7
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum by (key_alias, stage) (rate(request_rejected_total{job=\"continuum_router\",key_alias=~\"${key}\"}[$__rate_interval]))",
+              "legendFormat": "{{key_alias}} · {{stage}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "row",
+      "title": "모델·백엔드별 성능  ·  아래 두 패널은 모델 및 백엔드 필터 적용",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 25,
+          "type": "timeseries",
+          "title": "모델별 사용 건수",
+          "description": "백엔드에서 집계한 사용 건수입니다. HTTP 요청 수나 사용자별 호출 수와 다를 수 있습니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 66,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum by (model, backend) (rate(model_usage_total{job=\"continuum_router\",model=~\"${model}\",backend=~\"${backend}\"}[$__rate_interval]))",
+              "legendFormat": "{{model}} · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 26,
+          "type": "timeseries",
+          "title": "모델 사용 1건당 토큰",
+          "description": "모든 키와 처리 결과를 포함합니다. 같은 모델과 백엔드의 사용 건수가 양수일 때만 표시합니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 66,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (model, backend) (rate(llm_tokens_total{job=\"continuum_router\",model=~\"${model}\",backend=~\"${backend}\"}[$__rate_interval])) / (sum by (model, backend) (rate(model_usage_total{job=\"continuum_router\",model=~\"${model}\",backend=~\"${backend}\"}[$__rate_interval])) > 0)",
+              "legendFormat": "{{model}} · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: tokens",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "row",
+      "title": "백엔드 상태와 지연  ·  백엔드 필터만 적용",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 74,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 28,
+          "type": "timeseries",
+          "title": "첫 토큰 또는 헤더까지의 시간",
+          "description": "streamed_first_token은 스트리밍 첫 토큰, response_headers는 응답 헤더 도착 기준입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 75,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le, backend, source) (rate(continuum_backend_ttft_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P50 · {{backend}} · {{source}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le, backend, source) (rate(continuum_backend_ttft_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P95 · {{backend}} · {{source}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.99, sum by (le, backend, source) (rate(continuum_backend_ttft_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P99 · {{backend}} · {{source}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 29,
+          "type": "timeseries",
+          "title": "응답 대기 시간",
+          "description": "백엔드에 요청을 전달한 뒤 헤더 수신 또는 전송 오류까지 걸린 시간입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 75,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le, backend, outcome) (rate(continuum_backend_response_wait_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P50 · {{backend}} · {{outcome}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le, backend, outcome) (rate(continuum_backend_response_wait_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P95 · {{backend}} · {{outcome}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.99, sum by (le, backend, outcome) (rate(continuum_backend_response_wait_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P99 · {{backend}} · {{outcome}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 30,
+          "type": "timeseries",
+          "title": "처리 중인 요청",
+          "description": "현재 처리 중인 요청을 프로토콜별로 구분합니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 83,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (backend, http_version) (continuum_backend_http_in_flight{job=\"continuum_router\",backend=~\"${backend}\"})",
+              "legendFormat": "{{backend}} · {{http_version}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 31,
+          "type": "timeseries",
+          "title": "연결과 부하",
+          "description": "연결 수와 라우터가 보고한 부하입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 83,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "http_active_connections{job=\"continuum_router\",backend=~\"${backend}\"}",
+              "legendFormat": "연결 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "backend_current_load{job=\"continuum_router\",backend=~\"${backend}\"}",
+              "legendFormat": "부하 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 32,
+          "type": "timeseries",
+          "title": "백엔드 상태",
+          "description": "1은 정상, 0은 비정상입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 91,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "backend_healthy{job=\"continuum_router\",backend=~\"${backend}\"}",
+              "legendFormat": "{{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 33,
+          "type": "timeseries",
+          "title": "상태 검사 소요 시간",
+          "description": "라우터에서 공급자로 수행한 상태 검사입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 91,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le, backend) (rate(backend_health_check_duration_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P50 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le, backend) (rate(backend_health_check_duration_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P95 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.99, sum by (le, backend) (rate(backend_health_check_duration_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P99 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 34,
+          "type": "timeseries",
+          "title": "백엔드 오류 분류",
+          "description": "백엔드 식별자가 unknown인 오류는 전체 선택에서 확인합니다. 채팅 이외의 내부 요청도 포함될 수 있습니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 99,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum by (backend, error_type) (rate(errors_total{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval]))",
+              "legendFormat": "{{backend}} · {{error_type}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 35,
+          "type": "timeseries",
+          "title": "모델 목록 조회 지연",
+          "description": "공급자별로 모델 목록을 확인하는 데 걸린 시간입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 99,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le, backend) (rate(model_backend_fetch_duration_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P50 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le, backend) (rate(model_backend_fetch_duration_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P95 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.99, sum by (le, backend) (rate(model_backend_fetch_duration_seconds_bucket{job=\"continuum_router\",backend=~\"${backend}\"}[$__rate_interval])))",
+              "legendFormat": "P99 · {{backend}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "type": "row",
+      "title": "채팅 트래픽과 제한  ·  라우터 전체",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 107,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 37,
+          "type": "timeseries",
+          "title": "HTTP 상태 코드별 채팅",
+          "description": "성공과 실패를 포함한 채팅 요청 수입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 108,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum by (status_code) (rate(http_requests_total{job=\"continuum_router\",method=\"POST\",endpoint=~\"/v1/chat(/completions)?\"}[$__rate_interval]))",
+              "legendFormat": "HTTP {{status_code}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 38,
+          "type": "timeseries",
+          "title": "채팅 응답 완료 시간",
+          "description": "스트리밍은 응답 종료까지의 시간입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 108,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"continuum_router\",method=\"POST\",endpoint=~\"/v1/chat(/completions)?\"}[$__rate_interval])))",
+              "legendFormat": "P50",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"continuum_router\",method=\"POST\",endpoint=~\"/v1/chat(/completions)?\"}[$__rate_interval])))",
+              "legendFormat": "P95",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"continuum_router\",method=\"POST\",endpoint=~\"/v1/chat(/completions)?\"}[$__rate_interval])))",
+              "legendFormat": "P99",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 39,
+          "type": "timeseries",
+          "title": "채팅 요청 크기",
+          "description": "요청 본문의 크기 분포입니다. 본문 내용은 수집하지 않습니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 116,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_size_bytes_bucket{job=\"continuum_router\",endpoint=~\"/v1/chat(/completions)?\"}[$__rate_interval])))",
+              "legendFormat": "P50",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_size_bytes_bucket{job=\"continuum_router\",endpoint=~\"/v1/chat(/completions)?\"}[$__rate_interval])))",
+              "legendFormat": "P95",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_size_bytes_bucket{job=\"continuum_router\",endpoint=~\"/v1/chat(/completions)?\"}[$__rate_interval])))",
+              "legendFormat": "P99",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 40,
+          "type": "timeseries",
+          "title": "우선순위와 응답 상태",
+          "description": "백엔드 처리 시점 기준의 요청 수입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 116,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum by (priority, status_class) (rate(continuum_request_priority_requests_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "{{priority}} · {{status_class}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 41,
+          "type": "timeseries",
+          "title": "우선순위별 첫 응답 시간",
+          "description": "공급자 전달 시점부터 측정합니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 124,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le, priority) (rate(continuum_request_priority_ttft_seconds_bucket{job=\"continuum_router\"}[$__rate_interval])))",
+              "legendFormat": "P50 · {{priority}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le, priority) (rate(continuum_request_priority_ttft_seconds_bucket{job=\"continuum_router\"}[$__rate_interval])))",
+              "legendFormat": "P95 · {{priority}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.99, sum by (le, priority) (rate(continuum_request_priority_ttft_seconds_bucket{job=\"continuum_router\"}[$__rate_interval])))",
+              "legendFormat": "P99 · {{priority}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 42,
+          "type": "timeseries",
+          "title": "대기 요청과 테넌트",
+          "description": "라우터 요청 대기열입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 124,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "rate_limit_fair_queue_depth{job=\"continuum_router\"}",
+              "legendFormat": "대기 요청",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "rate_limit_fair_queue_tenants{job=\"continuum_router\"}",
+              "legendFormat": "대기 테넌트",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 43,
+          "type": "timeseries",
+          "title": "호출 제한 검사",
+          "description": "라우터 전체의 요청 제한 검사입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 132,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum (rate(rate_limit_checks_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "검사",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "60 * sum (rate(rate_limit_bypassed_requests_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "검사 제외",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "60 * sum (rate(rate_limit_whitelisted_requests_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "허용 목록",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "60 * sum (rate(model_rate_limit_exceeded_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "모델 카탈로그 제한",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 44,
+          "type": "timeseries",
+          "title": "우선순위 미적용",
+          "description": "우선순위 전달을 생략한 이유별 횟수입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 132,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum by (reason) (rate(continuum_request_priority_skipped_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "{{reason}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "type": "row",
+      "title": "캐시와 모델 목록  ·  라우터 전체",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 140,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 46,
+          "type": "timeseries",
+          "title": "응답 캐시 적중률",
+          "description": "라우터가 보고한 이동 적중률입니다. 캐시 비활성 시 0일 수 있습니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 141,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "continuum_response_cache_hit_rate{job=\"continuum_router\"}",
+              "legendFormat": "적중률",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 47,
+          "type": "timeseries",
+          "title": "캐시 항목 수",
+          "description": "캐시 종류별 현재 항목 수입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 141,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "continuum_response_cache_entries{job=\"continuum_router\"}",
+              "legendFormat": "응답",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "continuum_response_cache_semantic_entries{job=\"continuum_router\"}",
+              "legendFormat": "의미 기반",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "model_cache_size{job=\"continuum_router\"}",
+              "legendFormat": "모델 목록",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 48,
+          "type": "timeseries",
+          "title": "응답 캐시 크기",
+          "description": "라우터가 추정한 메모리 사용량입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 149,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "continuum_response_cache_size_bytes{job=\"continuum_router\"}",
+              "legendFormat": "메모리",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 49,
+          "type": "timeseries",
+          "title": "캐시 적중과 미스",
+          "description": "모델 목록 캐시와 응답 캐시의 변화입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 149,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum (rate(model_cache_hits_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "목록 적중",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "60 * sum (rate(model_cache_misses_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "목록 미스",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "60 * sum (rate(continuum_cache_l1_hit_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "L1 적중",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "60 * sum (rate(continuum_cache_l2_hit_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "L2 적중",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "E",
+              "expr": "60 * sum (rate(continuum_cache_l2_miss_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "L2 미스",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "F",
+              "expr": "60 * sum (rate(continuum_response_cache_evictions_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "응답 캐시 제거",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 50,
+          "type": "timeseries",
+          "title": "모델 목록 갱신",
+          "description": "모델 카탈로그 수집 경로의 오류입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 157,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum (rate(model_fetch_attempts_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "시도",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "60 * sum (rate(model_refresh_failures_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "실패",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "60 * sum (rate(model_transient_errors_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "일시 오류",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "60 * sum (rate(model_permanent_errors_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "지속 오류",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "E",
+              "expr": "60 * sum (rate(model_backends_unavailable_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "전체 공급자 실패",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "F",
+              "expr": "60 * sum (rate(model_empty_responses_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "빈 응답",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 51,
+          "type": "timeseries",
+          "title": "백그라운드 갱신",
+          "description": "카탈로그 갱신과 중복 요청 병합 추이입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 157,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum (rate(model_background_refresh_successes_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "성공",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "60 * sum (rate(model_background_refresh_failures_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "실패",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "60 * sum (rate(model_coalesced_requests_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "공유된 요청",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "60 * sum (rate(model_stale_while_revalidate_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "이전 캐시 제공",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "type": "row",
+      "title": "수집 상태와 기록 누락  ·  라우터 전체",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 165,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 53,
+          "type": "stat",
+          "title": "수집 성공",
+          "description": "1은 성공, 0은 실패입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 166,
+            "w": 4,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "min(up{job=\"continuum_router\"})",
+              "legendFormat": "수집 성공",
+              "format": "time_series",
+              "instant": true,
+              "range": false,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "green"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "auto",
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center"
+          }
+        },
+        {
+          "id": 54,
+          "type": "stat",
+          "title": "수집 시간",
+          "description": "현재 수집에 걸린 시간입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 4,
+            "y": 166,
+            "w": 5,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(scrape_duration_seconds{job=\"continuum_router\"})",
+              "legendFormat": "수집 시간",
+              "format": "time_series",
+              "instant": true,
+              "range": false,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "—",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 3
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "auto",
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center"
+          }
+        },
+        {
+          "id": 55,
+          "type": "stat",
+          "title": "수집한 샘플",
+          "description": "필터를 통과한 샘플 수입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 9,
+            "y": 166,
+            "w": 5,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(scrape_samples_post_metric_relabeling{job=\"continuum_router\"})",
+              "legendFormat": "수집한 샘플",
+              "format": "time_series",
+              "instant": true,
+              "range": false,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "noValue": "—",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "auto",
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center"
+          }
+        },
+        {
+          "id": 56,
+          "type": "stat",
+          "title": "샘플 한도 사용률",
+          "description": "샘플 한도 지표를 제공하는 Prometheus에서만 계산합니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 14,
+            "y": 166,
+            "w": 5,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100 * sum(scrape_samples_post_metric_relabeling{job=\"continuum_router\"}) / sum(scrape_sample_limit{job=\"continuum_router\"})",
+              "legendFormat": "샘플 한도 사용률",
+              "format": "time_series",
+              "instant": true,
+              "range": false,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "noValue": "—",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "purple"
+              },
+              "decimals": 1
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "auto",
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center"
+          }
+        },
+        {
+          "id": 57,
+          "type": "stat",
+          "title": "기존 집계와 차이",
+          "description": "현재 라우터 누계에서 기존 모델 지표를 뺀 값입니다. 차이는 누락 가능성의 단서이며 스트리밍 전용 카운터가 아닙니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 19,
+            "y": 166,
+            "w": 5,
+            "h": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum (llm_tokens_total{job=\"continuum_router\"}) - sum (model_tokens_processed{job=\"continuum_router\"})",
+              "legendFormat": "기존 집계와 차이",
+              "format": "time_series",
+              "instant": true,
+              "range": false,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "noValue": "—",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "auto",
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center"
+          }
+        },
+        {
+          "id": 58,
+          "type": "timeseries",
+          "title": "누적 토큰 원본 비교",
+          "description": "두 시계열을 더하지 않습니다. 기존 지표는 일부 스트리밍을 포함하지 않습니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 170,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum (llm_tokens_total{job=\"continuum_router\"})",
+              "legendFormat": "키별 집계 합계",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum (model_tokens_processed{job=\"continuum_router\"})",
+              "legendFormat": "기존 모델 합계",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 59,
+          "type": "timeseries",
+          "title": "수집한 샘플과 한도",
+          "description": "한도를 초과하면 전체 수집이 실패할 수 있습니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 170,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "scrape_samples_scraped{job=\"continuum_router\"}",
+              "legendFormat": "원본",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "scrape_samples_post_metric_relabeling{job=\"continuum_router\"}",
+              "legendFormat": "저장",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "scrape_sample_limit{job=\"continuum_router\"}",
+              "legendFormat": "샘플 상한",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 60,
+          "type": "timeseries",
+          "title": "사용량 기록 드롭과 전송 실패",
+          "description": "라우터 내부의 사용량 기록 경로입니다. Prometheus 수집 성공 여부와 별개입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 178,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum by (reason) (rate(usage_records_dropped_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "기록 제외 · {{reason}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "60 * sum by (target) (rate(usage_ledger_export_failures_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "내보내기 실패 · {{target}}",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "60 * sum (rate(usage_reconciliation_dropped_samples_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "대조 샘플 누락",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "60 * sum (rate(usage_chain_gaps_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "전송 공백",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 61,
+          "type": "timeseries",
+          "title": "로그·알림 처리 오류",
+          "description": "진단 로그와 알림의 기록 이상입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 178,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "60 * sum (rate(continuum_process_log_dropped_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "로그 제외",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "60 * sum (rate(continuum_process_log_truncated_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "로그 잘림",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "60 * sum (rate(continuum_process_log_write_errors_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "로그 기록 실패",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "60 * sum (rate(alert_dropped_total{job=\"continuum_router\"}[$__rate_interval]))",
+              "legendFormat": "알림 제외",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: 건/분",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 62,
+          "type": "timeseries",
+          "title": "내부 대기열",
+          "description": "라우터의 대기 중인 항목 수입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 186,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "continuum_process_log_queue_depth{job=\"continuum_router\"}",
+              "legendFormat": "로그",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "alert_queue_depth{job=\"continuum_router\"}",
+              "legendFormat": "알림",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "C",
+              "expr": "observability_callback_queue_depth{job=\"continuum_router\"}",
+              "legendFormat": "콜백",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "D",
+              "expr": "usage_spool_records{job=\"continuum_router\"}",
+              "legendFormat": "사용량 전송 대기",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 63,
+          "type": "timeseries",
+          "title": "대기 중인 데이터 크기",
+          "description": "메모리 또는 디스크에 대기 중인 데이터의 크기입니다.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 186,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "continuum_process_log_queue_bytes{job=\"continuum_router\"}",
+              "legendFormat": "로그",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "usage_spool_bytes{job=\"continuum_router\"}",
+              "legendFormat": "사용량",
+              "format": "time_series",
+              "instant": false,
+              "range": true,
+              "editorMode": "code",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "noValue": "—",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 9,
+                "showPoints": "auto",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true,
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
