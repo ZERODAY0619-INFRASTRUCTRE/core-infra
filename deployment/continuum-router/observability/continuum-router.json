@@ -7,7 +7,7 @@
     "prometheus"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "timezone": "browser",
   "refresh": "15s",
   "time": {
@@ -482,7 +482,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "모델별 입력 토큰",
-      "description": "모델별 초당 입력 토큰 수입니다.",
+      "description": "모델별 초당 입력 토큰 수입니다. 스트리밍을 포함하며 키별 상세 내역은 키별 토큰 사용량에서 확인합니다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -496,7 +496,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (model) (rate(model_tokens_processed{job=\"continuum_router\",type=\"input\"}[$__rate_interval]))",
+          "expr": "sum by (model) (rate(llm_tokens_total{job=\"continuum_router\",kind=\"prompt\"}[$__rate_interval]))",
           "legendFormat": "{{model}}",
           "instant": false,
           "range": true,
@@ -552,7 +552,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "모델별 출력 토큰",
-      "description": "모델별 초당 출력 토큰 수입니다.",
+      "description": "모델별 초당 출력 토큰 수입니다. 스트리밍을 포함하며 키별 상세 내역은 키별 토큰 사용량에서 확인합니다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -566,7 +566,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (model) (rate(model_tokens_processed{job=\"continuum_router\",type=\"output\"}[$__rate_interval]))",
+          "expr": "sum by (model) (rate(llm_tokens_total{job=\"continuum_router\",kind=\"completion\"}[$__rate_interval]))",
           "legendFormat": "{{model}}",
           "instant": false,
           "range": true,
@@ -704,7 +704,7 @@
       "id": 10,
       "type": "bargauge",
       "title": "모델별 누적 토큰",
-      "description": "현재 라우터 프로세스의 카운터입니다. 프로세스가 다시 시작되면 초기화됩니다.",
+      "description": "현재 라우터 프로세스가 보고한 입력(prompt)과 출력(completion) 누계입니다. 스트리밍을 포함하며 재시작 시 초기화됩니다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -718,8 +718,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (model, type) (model_tokens_processed{job=\"continuum_router\"})",
-          "legendFormat": "{{model}} · {{type}}",
+          "expr": "sum by (model, kind) (llm_tokens_total{job=\"continuum_router\"})",
+          "legendFormat": "{{model}} · {{kind}}",
           "instant": true,
           "range": false,
           "editorMode": "code",
@@ -766,6 +766,16 @@
         "namePlacement": "top",
         "valueMode": "color"
       }
+    }
+  ],
+  "links": [
+    {
+      "title": "키별 토큰 사용량",
+      "type": "link",
+      "url": "/d/continuum-usage",
+      "icon": "dashboard",
+      "keepTime": true,
+      "targetBlank": false
     }
   ]
 }

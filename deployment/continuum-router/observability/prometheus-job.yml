@@ -22,13 +22,56 @@
     - target_label: instance
       replacement: continuum-router
   metric_relabel_configs:
-    # Use the model counters instead of llm_tokens_total, which includes per-key identifiers.
+    # Keep only bounded inference, catalog, capacity and collection health families.
+    # The legacy model counter is retained for comparison, never added to llm_tokens_total.
     - source_labels: [__name__]
       action: keep
-      regex: 'backend_healthy|continuum_backend_http_in_flight|model_tokens_processed|http_requests_total|(http_request_duration_seconds|continuum_backend_ttft_seconds)_(bucket|sum|count)'
-    # Ignore health checks, model listing and management traffic.
+      regex: "(llm_tokens_total|model_tokens_processed|model_usage_total|request_rejected_total|\
+        http_requests_total|http_active_connections|errors_total|backend_(healthy|current_load|weight)|\
+        continuum_backend_http_in_flight|continuum_request_priority_(requests|skipped)_total|\
+        (http_request_duration_seconds|http_request_size_bytes|backend_health_check_duration_seconds|\
+        continuum_backend_(ttft|response_wait)_seconds|continuum_request_priority_ttft_seconds|\
+        model_(backend_fetch|refresh)_duration_seconds)_(bucket|sum|count)|\
+        continuum_response_cache_(entries|evictions_total|hit_rate|semantic_entries|size_bytes)|\
+        continuum_cache_(fallback_active|l1_hit_total|l2_(demotion|hit|miss|promotion)_total|redis_connections_(active|idle))|\
+        model_(cache_(hits_total|misses_total|size)|last_refresh_duration_seconds|\
+        (backends_unavailable|background_refresh_failures|background_refresh_successes|background_refreshes|\
+        coalesced_requests|empty_responses|fetch_attempts|permanent_errors|rate_limit_exceeded|\
+        refresh_failures|stale_while_revalidate|superseded_aggregations|transient_errors)_total)|\
+        rate_limit_(checks_total|bypassed_requests_total|whitelisted_requests_total|fair_queue_depth|fair_queue_tenants)|\
+        usage_(records_dropped_total|reconciliation_dropped_samples_total|ledger_export_failures_total|\
+        spool_bytes|spool_records|chain_gaps_total|durability_corrupt_total)|\
+        continuum_process_log_(dropped_total|truncated_total|write_errors_total|queue_bytes|queue_depth)|\
+        alert_dropped_total|alert_queue_depth|observability_callback_queue_depth)"
+    # Endpoint-less families describe the entire router, including failed authentication.
     - source_labels: [endpoint]
       action: keep
       regex: '(/v1/chat(/completions)?)?'
+    - action: labeldrop
+      regex: 'key_alias|__tmp_usage_.*'
+    - source_labels: [__name__, api_key_id]
+      regex: 'llm_tokens_total;(.+)'
+      target_label: __tmp_usage_key
+    - source_labels: [__name__, key_id]
+      regex: 'request_rejected_total;(.+)'
+      target_label: __tmp_usage_key
+    # Use the same 64-bit pseudonym across families. Never persist the input labels.
+    - action: hashmod
+      source_labels: [__tmp_usage_key]
+      modulus: 18446744073709551557
+      target_label: __tmp_usage_hash
+    - source_labels: [__name__, __tmp_usage_hash]
+      regex: '(?:llm_tokens_total|request_rejected_total);([0-9]+)'
+      replacement: 'key-$1'
+      target_label: key_alias
+    # Preserve the router's aggregate buckets without making them look like individual keys.
+    - source_labels: [__name__, __tmp_usage_key]
+      regex: '(?:llm_tokens_total|request_rejected_total);(unattributed|invalid|other|unknown|anonymous)'
+      replacement: '$1'
+      target_label: key_alias
+    - source_labels: [__name__, __tmp_usage_key]
+      regex: '(?:llm_tokens_total|request_rejected_total);'
+      replacement: 'missing'
+      target_label: key_alias
     - action: labelkeep
-      regex: '__name__|job|instance|backend|http_version|endpoint|method|status_code|le|source|model|type'
+      regex: '__name__|job|instance|backend|http_version|endpoint|method|status_code|le|source|model|type|key_alias|kind|outcome|stage|error_type|priority|status_class|reason|target'
