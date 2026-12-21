@@ -1,5 +1,6 @@
+use crate::application::schedule::PrefillGate;
 use crate::application::stream::{self, Output, RequestLoad};
-use crate::domains::telemetry::Counters;
+use crate::domains::{idle::Phase, telemetry::Counters};
 use crate::infrastructure::metrics::Shared;
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
@@ -113,19 +114,46 @@ impl Session {
     }
 }
 
+enum ForwardError {
+    Timeout,
+    Gateway,
+}
+
 async fn forward(
     req: Request<Incoming>,
     session: Arc<Session>,
     port: u16,
     active: Arc<Counters>,
     pressure: Shared,
-) -> Result<Response<Output>, Box<dyn std::error::Error + Send + Sync>> {
+    gate: Arc<PrefillGate>,
+    server: routing_policy::settings::Server,
+) -> Result<Response<Output>, ForwardError> {
     let (mut parts, body) = req.into_parts();
     let chat = parts.method == Method::POST && parts.uri == "/v1/chat/completions";
     if !(chat || parts.method == Method::GET && parts.uri == "/v1/models") {
         return Ok(reject(StatusCode::NOT_FOUND));
     }
-    let load = chat.then(|| RequestLoad::begin(active, pressure));
+    let mut load = chat.then(|| RequestLoad::begin(active, pressure).with_gate(Arc::clone(&gate)));
+    if let Some(request) = load.as_mut() {
+        let estimated = parts
+            .headers
+            .get(header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.trim().parse::<usize>().ok())
+            .unwrap_or(server.policy.step_bytes);
+        request.bytes.store(estimated, Ordering::Relaxed);
+        let interval =
+            Duration::from_secs(server.policy.interval.min(server.policy.first_byte_minimum));
+        let permit = gate
+            .acquire(estimated, request.started, interval, || {
+                request.allowance(Phase::FirstByte)
+            })
+            .await
+            .map_err(|_| ForwardError::Timeout)?;
+        request.set_permit(permit);
+        // Reset before streaming so forwarded frames record exact bytes without double-counting.
+        request.bytes.store(0, Ordering::Relaxed);
+    }
     let bytes = load.as_ref().map(|r| r.bytes.clone());
     let body = body.map_frame(move |frame| {
         if let (Some(count), Some(data)) = (&bytes, frame.data_ref()) {
@@ -134,16 +162,32 @@ async fn forward(
         frame
     });
     strip(&mut parts.headers);
-    parts
-        .headers
-        .insert(header::HOST, format!("127.0.0.1:{port}").parse()?);
+    parts.headers.insert(
+        header::HOST,
+        format!("127.0.0.1:{port}")
+            .parse()
+            .map_err(|_| ForwardError::Gateway)?,
+    );
     parts.headers.insert(
         header::ACCEPT_ENCODING,
         header::HeaderValue::from_static("identity"),
     );
-    let response = session
-        .send(port, Request::from_parts(parts, body.boxed_unsync()))
-        .await?;
+    let header_budget = match &load {
+        Some(request) => Duration::from_secs(server.response.max(server.policy.first_byte_maximum))
+            .saturating_sub(request.started.elapsed())
+            .max(Duration::from_secs(1)),
+        None => Duration::from_secs(server.response),
+    };
+    let response = match time::timeout(
+        header_budget,
+        session.send(port, Request::from_parts(parts, body.boxed_unsync())),
+    )
+    .await
+    {
+        Ok(Ok(response)) => response,
+        Ok(Err(_)) => return Err(ForwardError::Gateway),
+        Err(_) => return Err(ForwardError::Timeout),
+    };
     let (mut parts, body) = response.into_parts();
     if let Some(request) = &load {
         request.headers(parts.status.as_u16());
@@ -160,6 +204,8 @@ async fn forward(
             .is_some_and(|s| s.trim().eq_ignore_ascii_case("text/event-stream"));
     if sse {
         parts.headers.remove(header::CONTENT_LENGTH);
+    } else if let Some(request) = load.as_mut() {
+        request.release_prefill();
     }
     Ok(Response::from_parts(parts, stream::relay(body, load, sse)))
 }
@@ -168,6 +214,7 @@ pub async fn listen(
     port: u16,
     target: u16,
     pressure: Shared,
+    gate: Arc<PrefillGate>,
     server: routing_policy::settings::Server,
     active: Arc<Counters>,
 ) -> io::Result<()> {
@@ -190,6 +237,7 @@ pub async fn listen(
         }
         let count = active.clone();
         let snapshot = pressure.clone();
+        let route_gate = gate.clone();
         tokio::spawn(async move {
             let _permit = permit;
             let connection = Arc::<Session>::default();
@@ -197,23 +245,22 @@ pub async fn listen(
                 let active = count.clone();
                 let session = connection.clone();
                 let pressure = snapshot.clone();
+                let gate = route_gate.clone();
                 async move {
-                    let response = match time::timeout(
-                        Duration::from_secs(server.response),
-                        forward(req, session, target, active.clone(), pressure),
-                    )
-                    .await
-                    {
-                        Ok(Ok(response)) => response,
-                        Ok(Err(_)) => {
-                            active.gateway_errors.fetch_add(1, Ordering::Relaxed);
-                            reject(StatusCode::BAD_GATEWAY)
-                        }
-                        Err(_) => {
-                            active.response_timeouts.fetch_add(1, Ordering::Relaxed);
-                            reject(StatusCode::GATEWAY_TIMEOUT)
-                        }
-                    };
+                    let response =
+                        match forward(req, session, target, active.clone(), pressure, gate, server)
+                            .await
+                        {
+                            Ok(response) => response,
+                            Err(ForwardError::Gateway) => {
+                                active.gateway_errors.fetch_add(1, Ordering::Relaxed);
+                                reject(StatusCode::BAD_GATEWAY)
+                            }
+                            Err(ForwardError::Timeout) => {
+                                active.response_timeouts.fetch_add(1, Ordering::Relaxed);
+                                reject(StatusCode::GATEWAY_TIMEOUT)
+                            }
+                        };
                     Ok::<_, Infallible>(response)
                 }
             });

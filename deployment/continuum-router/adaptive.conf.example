@@ -14,10 +14,15 @@ connections_per_route = 256
 header_seconds = 10
 response_seconds = 120
 
-# Keep the native router guard above the largest per-request budget.
+# Keep the native router guards above the largest per-request budgets.
 router_seconds = 195
+router_first_byte_seconds = 255
 minimum_seconds = 60
 maximum_seconds = 180
+first_byte_minimum_seconds = 60
+first_byte_maximum_seconds = 240
+prefill_bytes_budget = 1048576
+aging_seconds = 60
 step_bytes = 131072
 step_seconds = 15
 peer_seconds = 10
