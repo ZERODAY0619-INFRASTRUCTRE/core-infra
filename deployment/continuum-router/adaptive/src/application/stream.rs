@@ -271,6 +271,9 @@ where
                                     request.observe_gap(gap);
                                 }
                                 peak = request.allowance(Phase::ChunkInterval);
+                                if first && let Some(obs) = &mut observation {
+                                    obs.counters.chunk_budget.record(peak.as_secs());
+                                }
                             } else {
                                 peak = Duration::ZERO;
                             }

@@ -3,12 +3,65 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
 pub const PATH: &str = "/etc/continuum/adaptive.conf";
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HealthCheck {
+    pub endpoint: String,
+    pub timeout: u64,
+    pub interval: u64,
+    pub warmup_interval: u64,
+}
+
 #[derive(Debug, Clone)]
 pub struct Route {
     pub name: String,
     pub listener: u16,
     pub target: u16,
+    pub health: Option<HealthCheck>,
+    pub replay_disabled: bool,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RetryPolicy {
+    pub max_attempts: u64,
+    pub initial_delay_ms: u64,
+    pub max_delay_seconds: u64,
+    pub timeout_seconds: u64,
+    pub status_codes: Vec<u16>,
+    pub errors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModelAggregation {
+    pub cache_ttl_seconds: u64,
+    pub background_refresh_seconds: u64,
+    pub allow_force_refresh: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValkeyBackend {
+    pub port: u16,
+    pub tls: bool,
+    pub pool_size: u64,
+    pub key_prefix: String,
+    pub connect_timeout_ms: u64,
+    pub command_timeout_ms: u64,
+    pub fallback_to_memory: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CacheBackend {
+    Memory { capacity: u64 },
+    Redis(ValkeyBackend),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResponseCache {
+    pub ttl_seconds: u64,
+    pub max_response_bytes: usize,
+    pub max_stream_buffer_bytes: usize,
+    pub backend: CacheBackend,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Policy {
     pub minimum: u64,
@@ -44,10 +97,51 @@ pub struct Server {
 pub struct Settings {
     pub routes: Vec<Route>,
     pub server: Server,
+    pub retry: Option<RetryPolicy>,
+    pub model_aggregation: Option<ModelAggregation>,
+    pub response_cache: Option<ResponseCache>,
 }
 
 fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid adaptive configuration")
+}
+
+fn optional_bool(values: &mut BTreeMap<&str, &str>, name: &str, default: bool) -> io::Result<bool> {
+    match values.remove(name) {
+        None => Ok(default),
+        Some("true") => Ok(true),
+        Some("false") => Ok(false),
+        Some(_) => Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("invalid boolean {name}"),
+        )),
+    }
+}
+
+fn valid_endpoint(value: &str) -> bool {
+    value.starts_with('/')
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/-_.".contains(&b))
+}
+
+fn valid_key_prefix(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b":-_./".contains(&b))
+}
+
+pub fn valkey_secret(input: &str) -> Option<&str> {
+    let trimmed = input.trim_end_matches(['\r', '\n']);
+    (trimmed.len() >= 32
+        && trimmed.len() <= 256
+        && trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)))
+    .then_some(trimmed)
 }
 fn required(values: &mut BTreeMap<&str, &str>, name: &str, max: u64) -> io::Result<u64> {
     values
@@ -124,9 +218,220 @@ pub fn parse(text: &str) -> io::Result<Settings> {
             name: name.to_owned(),
             listener,
             target,
+            health: None,
+            replay_disabled: false,
         });
     }
     values.retain(|key, _| !key.starts_with("route."));
+    let health_entries: Vec<_> = values
+        .iter()
+        .filter(|(k, _)| k.starts_with("health."))
+        .map(|(k, v)| (*k, *v))
+        .collect();
+    for (key, value) in health_entries {
+        let name = key.strip_prefix("health.").ok_or_else(invalid)?;
+        let route = routes
+            .iter_mut()
+            .find(|r| r.name == name)
+            .ok_or_else(invalid)?;
+        let mut parts = value.split_whitespace();
+        let endpoint = parts
+            .next()
+            .filter(|s| valid_endpoint(s))
+            .ok_or_else(invalid)?
+            .to_owned();
+        let timeout = parts
+            .next()
+            .and_then(|s| s.parse::<u64>().ok())
+            .filter(|n| (1..=60).contains(n))
+            .ok_or_else(invalid)?;
+        let interval = parts
+            .next()
+            .and_then(|s| s.parse::<u64>().ok())
+            .filter(|n| (5..=86_400).contains(n))
+            .ok_or_else(invalid)?;
+        let warmup_interval = parts
+            .next()
+            .and_then(|s| s.parse::<u64>().ok())
+            .filter(|n| (1..=interval).contains(n))
+            .ok_or_else(invalid)?;
+        if parts.next().is_some() {
+            return Err(invalid());
+        }
+        route.health = Some(HealthCheck {
+            endpoint,
+            timeout,
+            interval,
+            warmup_interval,
+        });
+    }
+    values.retain(|key, _| !key.starts_with("health."));
+
+    let replay_entries: Vec<_> = values
+        .iter()
+        .filter(|(k, _)| k.starts_with("replay."))
+        .map(|(k, v)| (*k, *v))
+        .collect();
+    for (key, value) in replay_entries {
+        let name = key.strip_prefix("replay.").ok_or_else(invalid)?;
+        let route = routes
+            .iter_mut()
+            .find(|r| r.name == name)
+            .ok_or_else(invalid)?;
+        if value != "disabled" {
+            return Err(invalid());
+        }
+        route.replay_disabled = true;
+    }
+    values.retain(|key, _| !key.starts_with("replay."));
+
+    let retry = if values.contains_key("retry_max_attempts") {
+        let max_attempts = required(&mut values, "retry_max_attempts", 10)?;
+        let initial_delay_ms = optional(&mut values, "retry_initial_delay_ms", 10, 10_000, 100)?;
+        let max_delay_seconds = optional(&mut values, "retry_max_delay_seconds", 1, 60, 5)?;
+        let timeout_seconds = optional(&mut values, "retry_timeout_seconds", 1, 120, 5)?;
+        let status_codes = match values.remove("retry_status_codes") {
+            None => vec![502, 503],
+            Some(raw) => raw
+                .split(',')
+                .map(|part| {
+                    part.trim()
+                        .parse::<u16>()
+                        .ok()
+                        .filter(|code| (400..=599).contains(code))
+                        .ok_or_else(invalid)
+                })
+                .collect::<io::Result<Vec<_>>>()?,
+        };
+        let errors = match values.remove("retry_errors") {
+            None => vec!["connection_error".to_owned()],
+            Some(raw) => raw
+                .split(',')
+                .map(|part| {
+                    let token = part.trim();
+                    if matches!(
+                        token,
+                        "connection_error" | "timeout" | "server_error" | "rate_limited"
+                    ) {
+                        Ok(token.to_owned())
+                    } else {
+                        Err(invalid())
+                    }
+                })
+                .collect::<io::Result<Vec<_>>>()?,
+        };
+        if status_codes.is_empty() || errors.is_empty() {
+            return Err(invalid());
+        }
+        Some(RetryPolicy {
+            max_attempts,
+            initial_delay_ms,
+            max_delay_seconds,
+            timeout_seconds,
+            status_codes,
+            errors,
+        })
+    } else {
+        None
+    };
+
+    let model_aggregation = if values.contains_key("model_cache_ttl_seconds") {
+        let cache_ttl_seconds = optional(&mut values, "model_cache_ttl_seconds", 10, 86_400, 300)?;
+        let background_refresh_seconds = optional(
+            &mut values,
+            "model_background_refresh_seconds",
+            5,
+            86_400,
+            60,
+        )?;
+        let allow_force_refresh = optional_bool(&mut values, "model_allow_force_refresh", false)?;
+        Some(ModelAggregation {
+            cache_ttl_seconds,
+            background_refresh_seconds,
+            allow_force_refresh,
+        })
+    } else {
+        None
+    };
+
+    let response_cache = match values.remove("response_cache_backend") {
+        None | Some("off") => {
+            for unused in [
+                "response_cache_capacity",
+                "response_cache_ttl_seconds",
+                "response_cache_max_response_bytes",
+                "response_cache_max_stream_buffer_bytes",
+                "valkey_port",
+                "valkey_tls",
+                "valkey_pool_size",
+                "valkey_key_prefix",
+                "valkey_connect_timeout_ms",
+                "valkey_command_timeout_ms",
+                "valkey_fallback_to_memory",
+            ] {
+                if values.contains_key(unused) {
+                    return Err(invalid());
+                }
+            }
+            None
+        }
+        Some(kind @ ("memory" | "redis")) => {
+            let ttl_seconds = optional(&mut values, "response_cache_ttl_seconds", 5, 86_400, 300)?;
+            let max_response_bytes = optional(
+                &mut values,
+                "response_cache_max_response_bytes",
+                1024,
+                10_485_760,
+                262_144,
+            )? as usize;
+            let max_stream_buffer_bytes = optional(
+                &mut values,
+                "response_cache_max_stream_buffer_bytes",
+                1024,
+                10_485_760,
+                1_048_576,
+            )? as usize;
+            let backend = if kind == "memory" {
+                let capacity = optional(&mut values, "response_cache_capacity", 1, 100_000, 128)?;
+                CacheBackend::Memory { capacity }
+            } else {
+                let _ = values.remove("response_cache_capacity");
+                let port = optional(&mut values, "valkey_port", 1, 65_535, 6380)? as u16;
+                if !ports.insert(port) {
+                    return Err(invalid());
+                }
+                let tls = optional_bool(&mut values, "valkey_tls", true)?;
+                let pool_size = optional(&mut values, "valkey_pool_size", 1, 64, 4)?;
+                let key_prefix = match values.remove("valkey_key_prefix") {
+                    None => "cr:resp:".to_owned(),
+                    Some(raw) if valid_key_prefix(raw) => raw.to_owned(),
+                    Some(_) => return Err(invalid()),
+                };
+                let connect_timeout_ms =
+                    optional(&mut values, "valkey_connect_timeout_ms", 100, 30_000, 3000)?;
+                let command_timeout_ms =
+                    optional(&mut values, "valkey_command_timeout_ms", 50, 30_000, 1000)?;
+                let fallback_to_memory =
+                    optional_bool(&mut values, "valkey_fallback_to_memory", true)?;
+                CacheBackend::Redis(ValkeyBackend {
+                    port,
+                    tls,
+                    pool_size,
+                    key_prefix,
+                    connect_timeout_ms,
+                    command_timeout_ms,
+                    fallback_to_memory,
+                })
+            };
+            Some(ResponseCache {
+                ttl_seconds,
+                max_response_bytes,
+                max_stream_buffer_bytes,
+                backend,
+            })
+        }
+        Some(_) => return Err(invalid()),
+    };
     let workers = match values.remove("worker_threads") {
         None | Some("auto") => None,
         Some(raw) => Some(
@@ -191,7 +496,13 @@ pub fn parse(text: &str) -> io::Result<Settings> {
     {
         return Err(invalid());
     }
-    Ok(Settings { routes, server })
+    Ok(Settings {
+        routes,
+        server,
+        retry,
+        model_aggregation,
+        response_cache,
+    })
 }
 
 #[test]
@@ -229,6 +540,12 @@ fn optional_first_byte_and_scheduler_settings_preserve_compatibility() {
                 && !l.starts_with("router_first_byte_")
                 && !l.starts_with("prefill_bytes_budget")
                 && !l.starts_with("aging_seconds")
+                && !l.starts_with("health.")
+                && !l.starts_with("replay.")
+                && !l.starts_with("retry_")
+                && !l.starts_with("model_")
+                && !l.starts_with("response_cache_")
+                && !l.starts_with("valkey_")
         })
         .collect::<Vec<_>>()
         .join("\n");
@@ -238,10 +555,50 @@ fn optional_first_byte_and_scheduler_settings_preserve_compatibility() {
     assert_eq!(legacy.server.first_byte_guard, 195);
     assert_eq!(legacy.server.prefill_bytes_budget, 1_048_576);
     assert_eq!(legacy.server.aging_seconds, 60);
+    assert!(legacy.retry.is_none());
+    assert!(legacy.model_aggregation.is_none());
+    assert!(legacy.response_cache.is_none());
 
     let disabled =
         parse(&text.replace("prefill_bytes_budget = 1048576", "prefill_bytes_budget = 0")).unwrap();
     assert_eq!(disabled.server.prefill_bytes_budget, 0);
+
+    let full = parse(text).unwrap();
+    assert!(full.routes.iter().all(|r| r.health.is_some()));
+    assert!(
+        full.routes
+            .iter()
+            .find(|r| r.name == "baze-example")
+            .unwrap()
+            .replay_disabled
+    );
+    assert_eq!(full.retry.as_ref().unwrap().max_attempts, 1);
+    assert_eq!(
+        full.model_aggregation.as_ref().unwrap().cache_ttl_seconds,
+        300
+    );
+    assert!(matches!(
+        full.response_cache.as_ref().unwrap().backend,
+        CacheBackend::Memory { capacity: 128 }
+    ));
+
+    let redis_cfg = text.replace(
+        "response_cache_backend = memory",
+        "response_cache_backend = redis\nvalkey_port = 6380\nvalkey_tls = true",
+    );
+    let redis = parse(&redis_cfg).unwrap();
+    assert!(matches!(
+        redis.response_cache.as_ref().unwrap().backend,
+        CacheBackend::Redis(ValkeyBackend {
+            port: 6380,
+            tls: true,
+            ..
+        })
+    ));
+    assert!(parse(&redis_cfg.replace("valkey_port = 6380", "valkey_port = 9090")).is_err());
+    assert!(valkey_secret("a".repeat(32).as_str()).is_some());
+    assert!(valkey_secret("short").is_none());
+    assert!(valkey_secret(&format!("{}@bad", "a".repeat(32))).is_none());
 }
 
 #[test]

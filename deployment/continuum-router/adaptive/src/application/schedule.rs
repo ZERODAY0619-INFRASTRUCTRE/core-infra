@@ -77,6 +77,15 @@ impl PrefillGate {
             .active_bytes()
     }
 
+    pub fn snapshot(&self, now: Instant) -> [f64; 3] {
+        let (active_bytes, queued) = {
+            let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            (state.scheduler.active_bytes(), state.scheduler.queued())
+        };
+        let effective = self.effective_budget(now);
+        [active_bytes as f64, queued as f64, effective as f64]
+    }
+
     fn effective_budget(&self, now: Instant) -> usize {
         self.pressure
             .lock()

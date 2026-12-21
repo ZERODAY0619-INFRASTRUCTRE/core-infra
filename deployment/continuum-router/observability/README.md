@@ -138,7 +138,10 @@ Prometheus는 수집 중 `api_key_id`와 `key_id`를 같은 규칙으로 가명 
 | `responses_total{class}` | 헤더를 받은 채팅의 상태 코드 그룹. 429는 4xx에서 제외 |
 | `response_timeouts_total`, `gateway_errors_total` | 헤더 전 대기 초과와 연결·프로토콜 오류. 모델 조회 포함 |
 | `input_bytes`, `headers_seconds`, `first_data_seconds` | 전달한 본문 크기, 요청 시작부터 헤더와 첫 data 필드까지의 시간 |
-| `budget_seconds`, `budget_component_seconds_total{component}` | 시작 시 적용한 제한과 상한 적용 전 base, input, peers, ttft 가산 시간 |
+| `budget_seconds`, `chunk_budget_seconds`, `budget_component_seconds_total{component}` | 시작 시 첫 바이트 제한, 첫 SSE 데이터 이후 청크 간격 제한, 상한 적용 전 base, input, peers, ttft 가산 시간 |
+| `prefill_active_bytes`, `prefill_queued`, `prefill_effective_budget_bytes` | 현재 프리필 중인 입력 바이트, SJF 대기열 요청 수, TTFT에 따라 조절되는 동적 프리필 예산 |
+| `prefill_queue_seconds`, `prefill_queue_timeouts_total` | 프리필 입장 대기 시간 분포와 대기 시간 초과 건수 |
+| `gap_ewma_seconds`, `gap_penalty_seconds` | 처리기가 관측한 프레임 간격 이동평균과 현재 청크 간격 가산 시간 |
 | `budget_capped_total`, `fallback_total` | 시작 시 상한 적용 건수와 유효한 라우터 부하 표본 없이 시작한 건수 |
 | `gap_seconds`, `longest_gap_seconds` | 데이터 프레임 사이 간격, 초기 대기와 시간 초과를 포함한 스트림별 최대 공백 |
 | `duration_seconds`, `timeout_idle_seconds` | 요청 시작부터 SSE 본문 해제까지의 시간, 대기 초과 시 실제 공백 |
@@ -154,6 +157,6 @@ Prometheus는 수집 중 `api_key_id`와 `key_id`를 같은 규칙으로 가명 
 라우터의 첫 토큰 시간, 데이터 프레임 수, 실제 토큰 수를 서로 구분한다.
 `budget_seconds`는 초기값이다. 이후 부하가 변하면 실제 만료 시점도 달라질 수 있다.
 
-기본 구성은 백엔드당 222개 시계열을 만든다. 5000개 표본 제한을 유지할 때는 한 작업의
-대상 하나당 백엔드 22개까지 수용한다. 요청 ID, 사용자, 키, 메시지, 원본 URL은 레이블에 넣지 않는다.
+기본 구성은 백엔드당 272개 시계열을 만든다. 5000개 표본 제한을 유지할 때는 한 작업의
+대상 하나당 백엔드 18개까지 수용한다. 요청 ID, 사용자, 키, 메시지, 원본 URL은 레이블에 넣지 않는다.
 설정한 백엔드 이름은 그대로 노출되므로 개인 식별 정보가 없는 이름을 사용한다.

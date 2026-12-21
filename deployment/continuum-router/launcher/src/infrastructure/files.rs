@@ -8,6 +8,7 @@ pub const SOURCE: &str = "/var/lib/aigo/router_config.yaml";
 pub const RUNTIME: &str = "/run/aigo/router.yaml";
 pub const METRICS: &str = "/run/secrets/metrics-token";
 pub const SCOPED: &str = "/run/continuum-scoped";
+pub const VALKEY_PASSWORD: &str = "/run/secrets/valkey-password";
 
 pub fn read_source() -> io::Result<String> {
     fs::read_to_string(SOURCE)

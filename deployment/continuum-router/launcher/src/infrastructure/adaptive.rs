@@ -20,6 +20,14 @@ pub fn apply(config: &str, settings: &routing_policy::settings::Settings) -> io:
     let mut backends = 0;
     let mut intervals = 0;
     let mut first_bytes = 0;
+    if settings.retry.is_some() && config.lines().any(|l| l.starts_with("retry:"))
+        || settings.model_aggregation.is_some()
+            && config.lines().any(|l| l.starts_with("model_aggregation:"))
+        || settings.response_cache.is_some()
+            && config.lines().any(|l| l.starts_with("response_cache:"))
+    {
+        return Err(invalid());
+    }
     for line in config.lines() {
         if !line.starts_with([' ', '-']) && !line.is_empty() {
             section = line;
@@ -61,9 +69,20 @@ pub fn apply(config: &str, settings: &routing_policy::settings::Settings) -> io:
                     return Err(invalid());
                 }
                 has_url = true;
-                output.push_str(&format!("  url: http://127.0.0.1:{}/v1", route.listener));
-                output.push('\n');
+                output.push_str(&format!("  url: http://127.0.0.1:{}/v1\n", route.listener));
+                if route.replay_disabled {
+                    output.push_str("  replay: disabled\n");
+                }
+                if let Some(health) = &route.health {
+                    output.push_str(&format!(
+                        "  health_check:\n    endpoint: {}\n    timeout: {}s\n    interval: {}s\n    warmup_check_interval: {}s\n",
+                        health.endpoint, health.timeout, health.interval, health.warmup_interval
+                    ));
+                }
                 continue;
+            }
+            ("backends:", s) if s.starts_with("  health_check:") || s.starts_with("  replay:") => {
+                return Err(invalid());
             }
             ("timeouts:", "timeouts:") => {
                 output.push_str(&format!(
@@ -123,6 +142,55 @@ pub fn apply(config: &str, settings: &routing_policy::settings::Settings) -> io:
     {
         return Err(invalid());
     }
+    if let Some(retry) = &settings.retry {
+        let codes = retry
+            .status_codes
+            .iter()
+            .map(u16::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let errors = retry
+            .errors
+            .iter()
+            .map(|e| format!("\"{e}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        output.push_str(&format!(
+            "retry:\n  max_attempts: {}\n  initial_delay: {}ms\n  max_delay: {}s\n  backoff_multiplier: 2.0\n  jitter: true\n  timeout: {}s\n  retryable_status_codes: [{codes}]\n  retryable_errors: [{errors}]\n",
+            retry.max_attempts, retry.initial_delay_ms, retry.max_delay_seconds, retry.timeout_seconds
+        ));
+    }
+    if let Some(model) = &settings.model_aggregation {
+        output.push_str(&format!(
+            "model_aggregation:\n  cache_ttl: {}s\n  allow_force_refresh: {}\n  background_refresh:\n    enabled: true\n    check_interval: {}s\n",
+            model.cache_ttl_seconds, model.allow_force_refresh, model.background_refresh_seconds
+        ));
+    }
+    if let Some(cache) = &settings.response_cache {
+        match &cache.backend {
+            routing_policy::settings::CacheBackend::Memory { capacity } => {
+                output.push_str(&format!(
+                    "response_cache:\n  enabled: true\n  backend: memory\n  capacity: {}\n  ttl: {}s\n  max_response_size: {}\n  max_stream_buffer_size: {}\n",
+                    capacity, cache.ttl_seconds, cache.max_response_bytes, cache.max_stream_buffer_bytes
+                ));
+            }
+            routing_policy::settings::CacheBackend::Redis(valkey) => {
+                // Only an environment reference enters the runtime YAML; never write the secret.
+                output.push_str(&format!(
+                    "response_cache:\n  enabled: true\n  backend: redis\n  ttl: {}s\n  max_response_size: {}\n  max_stream_buffer_size: {}\n  redis:\n    url: \"${{VALKEY_URL}}\"\n    pool_size: {}\n    key_prefix: \"{}\"\n    connect_timeout_ms: {}\n    command_timeout_ms: {}\n    tls: {}\n    fallback_to_memory: {}\n",
+                    cache.ttl_seconds,
+                    cache.max_response_bytes,
+                    cache.max_stream_buffer_bytes,
+                    valkey.pool_size,
+                    valkey.key_prefix,
+                    valkey.connect_timeout_ms,
+                    valkey.command_timeout_ms,
+                    valkey.tls,
+                    valkey.fallback_to_memory,
+                ));
+            }
+        }
+    }
     Ok(output)
 }
 
@@ -140,7 +208,23 @@ fn routes_are_fixed_and_unknown_layouts_fail_closed() {
         result.contains("    streaming:\n      first_byte: 255s\n      chunk_interval: 195s\n")
     );
     assert!(result.contains("    audio:\n      first_byte: 60s\n"));
+    assert!(result.contains("  replay: disabled\n"));
+    assert!(result.contains("  health_check:\n    endpoint: /v1/models\n    timeout: 5s\n"));
+    assert!(result.contains("retry:\n  max_attempts: 1\n"));
+    assert!(result.contains("model_aggregation:\n  cache_ttl: 300s\n"));
+    assert!(result.contains("response_cache:\n  enabled: true\n  backend: memory\n"));
     assert!(apply(&result).is_err());
+
+    let redis_settings =
+        routing_policy::settings::parse(&include_str!("../../../adaptive.conf.example").replace(
+            "response_cache_backend = memory",
+            "response_cache_backend = redis",
+        ))
+        .unwrap();
+    let redis_out = self::apply(source, &redis_settings).unwrap();
+    assert!(redis_out.contains("  backend: redis\n"));
+    assert!(redis_out.contains("    url: \"${VALKEY_URL}\"\n"));
+    assert!(!redis_out.contains("rediss://"));
     assert!(apply(&source.replace("39081", "12345")).is_err());
     assert!(apply(&source.replace("chunk_interval: 60s", "chunk_interval: 310s")).is_err());
     assert!(apply(&source.replace("first_byte: 120s", "first_byte: 300s")).is_err());

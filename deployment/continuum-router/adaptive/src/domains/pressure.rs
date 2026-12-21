@@ -90,7 +90,7 @@ impl Pressure {
         })
     }
 
-    pub fn snapshot(&self, now: Instant) -> [f64; 7] {
+    pub fn snapshot(&self, now: Instant) -> [f64; 9] {
         let fresh = self.fresh(now);
         let age = self
             .last
@@ -100,6 +100,8 @@ impl Pressure {
             .filter(|_| fresh)
             .map_or(f64::NAN, |(_, s)| s.active as f64);
         let ttft = self.recent_mean(now).filter(|_| fresh).unwrap_or(f64::NAN);
+        let gap = self.recent_gap(now).unwrap_or(f64::NAN);
+        let gap_penalty = self.penalty(self.recent_gap(now)) as f64;
         [
             u8::from(fresh) as f64,
             age,
@@ -108,6 +110,8 @@ impl Pressure {
             self.estimate(now).1 as f64,
             self.samples as f64,
             self.misses as f64,
+            gap,
+            gap_penalty,
         ]
     }
 

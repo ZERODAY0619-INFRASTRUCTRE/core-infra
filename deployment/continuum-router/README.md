@@ -186,6 +186,26 @@ JSON을 오염시키지 않도록 연결을 종료한다.
   30초가 지난 표본은 무시하고 로컬 요청 수와 본문 크기를 쓴다. 첫 토큰과 청크 간격 표본은
   새 관측 없이 120초가 지나거나 카운터가 초기화되면 폐기한다.
 
+### 백엔드 헬스 체크, 재시도, 모델 집계와 응답 캐시 (Valkey)
+
+런처는 `adaptive.conf`의 선택 항목으로 아래 정책을 실행용 YAML에 검증 후 주입한다.
+
+- **백엔드별 `health_check`와 `replay`**: `health.<백엔드> = <경로> <타임아웃> <주기> <워밍업주기>`
+  형식으로 `/v1/models` 직접 프로브를 지정해 내장 404 폴백(5분 캐시)을 피한다.
+  과금되는 외부 공급자에는 `replay.<백엔드> = disabled`를 지정해 중복 재전송을 막는다.
+- **전역 `retry`와 `model_aggregation`**: 단일 백엔드 재시도 폭주를 막기 위해
+  `retry_max_attempts = 1`, `retry_status_codes = 502,503`, `retry_errors = connection_error`를
+  권장한다. 정적 카탈로그 환경에서는 `model_cache_ttl_seconds = 300`, `model_allow_force_refresh = false`로
+  백그라운드 팬아웃을 줄인다.
+- **응답 캐시(`response_cache`)와 Valkey**: `response_cache_backend`는 `off`, `memory`, `redis`를
+  지원한다. `memory` 모드는 `temperature == 0` 또는 미지정 요청을 라우터 메모리(기본 128건, 5분 TTL,
+  최대 256 KiB 응답 / 1 MiB 스트림 버퍼)에 캐시한다. `redis` 모드는 선택형
+  [compose.valkey.yaml](compose.valkey.yaml)과 [valkey.conf](valkey.conf)를 함께 사용하며,
+  루프백 전용 TLS 1.3(`127.0.0.1:6380`, `rediss://`)과 `fallback_to_memory: true`(fail-open)로 동작한다.
+  비밀번호는 UID `41983`(`ROUTER_VALKEY_PASSWORD_FILE`)과 UID `999`(`VALKEY_PASSWORD_FILE`) 각각의
+  `0600` 전용 파일로 마운트하며, YAML이나 `.env`에는 비밀번호 원문을 기록하지 않는다.
+  공개 Caddy 수신기는 `X-Cache` 헤더를 제거해 외부에 캐시 적중 여부를 노출하지 않는다.
+
 ### 빌드와 복귀
 
 기본 AI:GO 이미지를 먼저 검증한다. 컨테이너와 호환되는 libc 또는 정적 musl을 사용해 대상 아키텍처의 호스트에서 이 디렉터리를 기준으로 실행한다.
