@@ -126,3 +126,133 @@ Tailnet만 사용하며 BAZE 설정이나 모델 목록이 필요 없다.
 4. 공개를 중단하려면 PCPM에서 해당 호스트만 비활성화한다. 서버까지 중지하려면
    `systemctl disable --now continuum-router`를 실행한다. 상태와 키 파일은 유지한다.
    재개할 때는 CPM 네임스페이스, 이미지 ID와 소켓 응답을 다시 확인한 뒤 호스트를 활성화한다.
+
+## 요청별 SSE 대기 시간
+
+백엔드별 대기 시간과 종료 사유는 [Adaptive SSE 익스포터와 Grafana 설정](observability/README.md#adaptive-sse-익스포터)을 따른다.
+
+선택형 `compose.adaptive.yaml`은 Rust 런처와 스트림 처리기에 같은 설정 파일을
+읽기 전용으로 마운트한다. `cp adaptive.conf.example adaptive.conf`로 시작한다.
+실제 설정은 Git에서 제외한다. 각 백엔드에 대해 다음 형식으로 한 줄씩 작성한다.
+
+```ini
+route.tailnet-example = 39091 39081
+route.baze-example = 39096 39086
+```
+
+`route.` 뒤에는 AI:GO 백엔드 이름을 정확히 적는다. 첫 포트는 처리기가 수신하는 포트이고
+둘째는 기존 Caddy의 대상 포트다. 사용하지 않는 예시 경로는 삭제한다. 대상은 IPv4 루프백으로
+제한한다. 백엔드 이름과 대상 포트가 AI:GO 설정과 일치해야 한다. 포트 중복, 알 수 없는 키,
+모델별 시간 재정의, 원본 청크 제한보다 낮은 라우터 상한은 기동 시 거부한다.
+`metrics_port`를 바꾸면 외부 수집기의 Caddy 경로도 맞춘다. 인증 토큰은 파일에 넣지 않는다.
+
+설정은 시작할 때 읽는다. 변경 후 두 서비스를 함께 다시 만든다. 실행 중에는 요청별 대기
+시간만 자동으로 조절한다. 아래 수치는 예시 파일 기준이다. 런처는 AI:GO 원본을 보존하고
+실행용 YAML에 수신 포트와 195초 상한을 적용한다. 첫 응답과 전체 시간 제한은 유지한다.
+
+### OpenAI Chat Completions와 Pi
+
+`GET /v1/models`와 `POST /v1/chat/completions`만 전달한다. Responses API는 지원하지 않는다.
+첫 SSE 데이터 전의 주석과 빈 줄을 제거해 라우터가 연결 유지 신호를 첫 토큰으로 집계하지 않게 한다.
+이후 추론 필드, 분할된 tool_calls, finish_reason 뒤의 usage와 [DONE]은 그대로 전달한다.
+백엔드의 429와 Retry-After를 유지한다. 자체 HTTP 오류는 JSON error 객체로 보낸다.
+이벤트 경계에서 대기 시간이 끝나면 stream_idle_timeout 오류를 보내고, 이벤트 중간이라면
+JSON을 오염시키지 않도록 연결을 종료한다.
+
+### 계산 기준
+
+- 요청 본문 128 KiB마다 기본 60초에 15초를 더한다. 본문에는 도구와 이미지도 포함된다.
+- 다른 요청당 10초씩 최대 60초를 더한다. 같은 경로의 로컬 요청 수와
+  `continuum_backend_http_in_flight`에서 각각 자신 한 건을 빼고 큰 값을 사용한다.
+- `continuum_backend_ttft_seconds_sum`과 `_count`의 구간 증가량으로 첫 토큰까지 걸린
+  평균 시간을 구한다. `source="streamed_first_token"`만 사용한다. 새 표본에 40%,
+  이전 평균에 60% 가중치를 준다. 5초 초과분은 올림해 최대 45초를 더한다.
+  첫 수집은 기준값만 저장한다. 이 지표는 청크 간격을 직접 측정하지 않는다.
+- 최종 범위는 60~180초다. 10초마다 부하를 다시 계산한다. SSE data 필드가 도착해야
+  무응답 시간이 초기화된다. 라우터 2.4.0은 백엔드의 첫 주석도 TTFT로 집계할 수 있어
+  연결 유지 신호는 라우터에서만 보낸다.
+- 메트릭은 루프백 9090에서 수집 후 10초 간격으로 갱신한다. 제한은 2초와 2 MiB다.
+  30초가 지난 표본은 무시하고 로컬 요청 수와 본문 크기를 쓴다. 첫 토큰 표본은
+  새 관측 없이 120초가 지나거나 카운터가 초기화되면 폐기한다.
+
+### 빌드와 복귀
+
+기본 AI:GO 이미지를 먼저 검증한다. 컨테이너와 호환되는 libc 또는 정적 musl을 사용해 대상 아키텍처의 호스트에서 이 디렉터리를 기준으로 실행한다.
+
+```sh
+set -eu
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+for package in launcher adaptive; do
+    (cd "$package" && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings &&
+        cargo test --locked && cargo build --locked --release)
+    cp "$package/target/release/continuum-$package" "$stage/"
+done
+docker build --network=none --pull=false -f adaptive/Dockerfile -t localhost/tomori/continuum-adaptive:rust-1 "$stage"
+docker image inspect -f '{{.Id}}' localhost/tomori/continuum-adaptive:rust-1
+```
+
+비공개 환경 파일의 `ADAPTIVE_IMAGE_ID`에 검증된 이미지 ID를 넣는다.
+오버레이를 기존 COMPOSE_FILE 목록 끝에 추가한다. 메트릭 키만 읽기 전용으로 공유한다.
+운영 전 격리망에서 65초 청크 공백을 넣어 짧은 요청의 제한과 128 KiB 이상 요청의
+두 번째 데이터 및 정상 종료를 확인한다. 오류 응답에도 [DONE]이 올 수 있으므로
+error 이벤트를 함께 검사한다. 복귀 시에는 기존 오버레이 목록으로 스택을 내린 뒤
+adaptive 항목을 빼고 기본 이미지로 시작한다. PR 검토와 복귀 시험이 배포보다 먼저다.
+
+### 격리 시험에서 메트릭 효과 구분하기
+
+같은 ARM64 이미지와 합성 OpenAI 백엔드를 외부 연결 없는 네트워크에서 실행한다.
+운영 키와 모델 응답은 사용하지 않는다. 각 대조군에서 라우터를 새로 시작한다.
+
+1. 기본 60초 정책에서 첫 data 이후 65초를 기다렸다가 다음 data를 보낸다.
+   응답 본문의 `chunk_interval` 오류와 `timeout_ms=60000`을 확인한다.
+2. 적응형 정책을 켜고 128 KiB 이상의 요청으로 같은 간격을 시험한다.
+   첫 토큰 표본 없이도 두 번째 data와 정상 종료가 와야 한다.
+3. 128 KiB 미만 요청 하나를 즉시 끝내고 첫 수집을 기다린다. 다음 요청은
+   응답 헤더 직후 22초를 기다린 뒤 첫 data를 보낸다. 수집 후 TTFT 합계가
+   약 22초 증가해야 한다. 15초로 측정되면 프록시가 첫 토큰 전에 주석을 보냈는지 확인한다.
+4. 다른 요청이 없는 상태에서 128 KiB 미만 요청에 65초 공백을 넣는다.
+   이때는 최근 TTFT 가산으로 완료돼야 한다. 표본이 만료된 뒤에는 동일한 짧은 요청이
+   60초에 `timeout_error`로 끝나야 한다.
+
+### 동시 연결과 지연 측정
+
+`worker_threads = auto`는 프로세스에 할당된 병렬도에 맞춰 Tokio 작업 스레드를
+최대 8개 사용한다. 기존 설정에서 이 항목을 생략해도 같다. 1~64 사이의 정수로
+직접 지정할 수 있다. `connections_per_route`는 백엔드별 동시 연결 수와 수신 대기열
+크기를 설정한다. 대기열에는 커널 상한도 적용된다. 기본값은 256이다.
+연결당 클라이언트 소켓과 업스트림 소켓을 각각 사용할 수 있으므로 한도를 높일 때는
+파일 디스크립터와 컨테이너 메모리 사용량을 함께 확인한다.
+
+같은 HTTP/1 연결에서 이전 응답 처리가 끝난 경우에만 업스트림 연결을 재사용한다.
+Hyper가 전송 전 실패한 요청을 돌려준 경우에만 새 연결로 보낸다.
+SSE 프레임이 오면 마지막 수신 시각을 기록하고, 타이머가 깨어날 때 부하와
+무응답 시간을 다시 계산한다. 두 소켓 모두 TCP_NODELAY를 사용한다.
+
+다음 예제는 운영 경로와 분리된 루프백에서 실행한다. `adaptive` 디렉터리에서
+Bash로 실행하며 입력은 1 KiB 문자열을 포함하는 합성 채팅이다.
+
+```bash
+set -eu
+cargo build --locked --release --bins --examples
+work=$(mktemp -d)
+export ADAPTIVE_CONFIG="$work/fixture.conf" METRICS_TOKEN_FILE="$work/token"
+unset ADAPTIVE_EXPORTER_PORT
+printf '%064d' 1 > "$METRICS_TOKEN_FILE"
+sed -e '/^route.baze-example/d' -e 's/39091 39081/24401 24402/' \
+    -e 's/metrics_port = 9090/metrics_port = 24403/' \
+    -e 's/connections_per_route = 256/connections_per_route = 1024/' \
+    ../adaptive.conf.example > "$ADAPTIVE_CONFIG"
+target/release/continuum-adaptive &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; unlink "$ADAPTIVE_CONFIG"; unlink "$METRICS_TOKEN_FILE"; rmdir "$work"' EXIT
+sleep 1
+kill -0 "$pid"
+target/release/examples/latency 24401 24402 1024 20 2
+```
+
+인자는 처리기 포트, 모의 백엔드 포트, 동시 연결 수, 연결당 요청 수, 청크 간격(ms) 순이다.
+각 연결에서 한 응답을 끝까지 읽은 뒤 다음 요청을 보낸다. `first_us`와 `total_us`는
+각각 요청 시작부터 첫 본문과 응답 완료까지의 P50·P95·P99(µs)다.
+최초 클라이언트 연결 시간은 제외한다. 처리량이 변하면 다음 요청의 도착률도 바뀐다.
+모델 추론, Caddy, 외부 네트워크가 포함된 운영 지연은 별도로 측정한다.

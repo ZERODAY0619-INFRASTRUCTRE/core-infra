@@ -60,6 +60,16 @@ impl Launch {
         Ok(Self { command, config })
     }
 
+    pub fn metrics_port(&mut self, port: u16) {
+        if let Some(base) = self.config.strip_suffix(SCRAPE) {
+            self.config = format!(
+                "{}{}",
+                base,
+                SCRAPE.replace("port: 9090", &format!("port: {port}"))
+            );
+        }
+    }
+
     pub fn restrict(
         &mut self,
         grants: &[Grant<'_>],

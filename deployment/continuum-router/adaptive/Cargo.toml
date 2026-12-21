@@ -1,0 +1,16 @@
+[package]
+name = "continuum-adaptive"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+routing_policy = { package = "continuum-launcher", path = "../launcher" }
+async-stream = "0.3"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time", "sync"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

@@ -1,0 +1,29 @@
+# Append this job to scrape_configs. The private target file contains a single MagicDNS hostname and port.
+- job_name: continuum_adaptive
+  scheme: https
+  metrics_path: /adaptive/metrics
+  scrape_interval: 15s
+  scrape_timeout: 8s
+  follow_redirects: false
+  body_size_limit: 4MB
+  sample_limit: 5000
+  authorization:
+    type: Bearer
+    credentials_file: /etc/prometheus/targets/continuum/token
+  tls_config:
+    min_version: TLS13
+    ca_file: /etc/prometheus/targets/continuum/server-ca.crt
+    cert_file: /etc/prometheus/targets/continuum/client.crt
+    key_file: /etc/prometheus/targets/continuum/client.key
+  file_sd_configs:
+    - files: [/etc/prometheus/targets/continuum/endpoints.yml]
+      refresh_interval: 30s
+  relabel_configs:
+    - target_label: instance
+      replacement: continuum-router
+  metric_relabel_configs:
+    - source_labels: [__name__]
+      action: keep
+      regex: 'continuum_adaptive_.*'
+    - action: labelkeep
+      regex: '__name__|instance|job|backend|le|component|class|outcome'

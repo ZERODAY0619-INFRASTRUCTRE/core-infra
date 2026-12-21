@@ -1,5 +1,6 @@
 *
 !SHA256SUMS
+!adaptive.conf.example
 !launcher/
 launcher/*
 !launcher/Cargo.toml

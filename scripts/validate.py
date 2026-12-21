@@ -28,6 +28,7 @@ def check_continuum_overlay():
     # as a mount separator. Resolve paths against fixtures, never the host environment.
     environment = {name: os.environ[name] for name in ("HOME", "PATH", "DOCKER_CONFIG") if name in os.environ}
     environment.update(
+        ADAPTIVE_IMAGE_ID="sha256:" + "a"*64,
         TAILSCALE_NAMESPACE="fixture", UPSTREAM_BASE_URL="http://model.invalid",
         AIGO_STATE_DIR="/fixture/state", CA_BUNDLE="/fixture/ca",
         PCPM_SOCKET_DIR="/fixture/socket", METRICS_TOKEN_FILE="/fixture/token",
@@ -46,6 +47,24 @@ def check_continuum_overlay():
     enabled = render_router("compose.baze.yaml")
     for parent, overlays in ((base, []), (enabled, ["compose.baze.yaml"])):
         scoped = render_router(*overlays, "compose.scoped.yaml")
+        adaptive = render_router(*overlays, "compose.scoped.yaml", "compose.adaptive.yaml")["services"]
+        ingress = adaptive["ingress"]
+        exporter_port = ingress["environment"].pop("ADAPTIVE_EXPORTER_PORT")
+        assert exporter_port == adaptive["adaptive"]["environment"]["ADAPTIVE_EXPORTER_PORT"]
+        receiver = next(m for m in ingress["volumes"] if m["target"] == "/etc/caddy/adaptive/metrics.caddy")
+        assert receiver["read_only"] and receiver["source"] == str(directory / "observability/adaptive.caddy")
+        ingress["volumes"].remove(receiver)
+        assert ingress == scoped["services"]["ingress"]
+        assert adaptive["router"]["environment"]["TOMORI_ADAPTIVE"] == "1"
+        assert adaptive["router"]["environment"]["TOMORI_SCOPED_KEYS"] == "1"
+        proxy = adaptive["adaptive"]
+        assert proxy["image"] == adaptive["router"]["image"] == environment["ADAPTIVE_IMAGE_ID"]
+        assert proxy["network_mode"] == adaptive["router"]["network_mode"]
+        assert not proxy.get("ports") and proxy["read_only"]
+        mounts = {v["target"]: v for v in proxy["volumes"]}
+        assert set(mounts) == {"/run/secrets/metrics-token", "/etc/continuum/adaptive.conf"}
+        assert all(v["read_only"] for v in mounts.values())
+        assert mounts["/etc/continuum/adaptive.conf"] in adaptive["router"]["volumes"]
         assert scoped["services"]["ingress"] == parent["services"]["ingress"]
         router = scoped["services"]["router"]
         assert router["environment"].pop("TOMORI_SCOPED_KEYS") == "1"

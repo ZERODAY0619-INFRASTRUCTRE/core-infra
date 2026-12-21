@@ -87,6 +87,7 @@ https://:39082 {
 	}
 	@scrape expression `{method} == "GET" && {http.request.orig_uri} == "/metrics"`
 	route {
+		import /etc/caddy/adaptive/*.caddy
 		reverse_proxy @scrape 127.0.0.1:9090 {
 			header_up Host 127.0.0.1:9090
 			header_up -Cookie

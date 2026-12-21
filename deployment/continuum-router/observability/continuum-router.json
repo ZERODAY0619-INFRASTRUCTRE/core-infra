@@ -7,7 +7,7 @@
     "prometheus"
   ],
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "timezone": "browser",
   "refresh": "15s",
   "time": {
@@ -775,6 +775,14 @@
       "url": "/d/continuum-usage",
       "icon": "dashboard",
       "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Adaptive SSE",
+      "url": "/d/continuum-adaptive",
+      "keepTime": true,
+      "includeVars": false,
       "targetBlank": false
     }
   ]

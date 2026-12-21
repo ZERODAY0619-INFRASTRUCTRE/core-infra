@@ -1,0 +1,8 @@
+# Imported only by the mTLS listener when the adaptive overlay is present.
+@adaptive_metrics expression `{method} == "GET" && {http.request.orig_uri} == "/adaptive/metrics"`
+reverse_proxy @adaptive_metrics 127.0.0.1:{$ADAPTIVE_EXPORTER_PORT} {
+    rewrite /metrics
+    header_up Host {upstream_hostport}
+    header_up -Cookie
+    header_down -Set-Cookie
+}

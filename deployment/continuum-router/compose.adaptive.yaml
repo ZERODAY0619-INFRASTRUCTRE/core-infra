@@ -1,0 +1,51 @@
+services:
+  ingress:
+    environment:
+      ADAPTIVE_EXPORTER_PORT: &exporter_port "${ADAPTIVE_EXPORTER_PORT:?Set the adaptive metrics loopback port}"
+    volumes:
+      - type: bind
+        source: ./observability/adaptive.caddy
+        target: /etc/caddy/adaptive/metrics.caddy
+        read_only: true
+        bind:
+          create_host_path: false
+  router:
+    image: ${ADAPTIVE_IMAGE_ID:?Set the verified adaptive AI:GO image ID}
+    environment:
+      TOMORI_ADAPTIVE: "1"
+    volumes:
+      - &settings
+        type: bind
+        source: ./adaptive.conf
+        target: /etc/continuum/adaptive.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      adaptive:
+        condition: service_started
+  adaptive:
+    image: ${ADAPTIVE_IMAGE_ID:?Set the verified adaptive AI:GO image ID}
+    environment:
+      ADAPTIVE_EXPORTER_PORT: *exporter_port
+    entrypoint: ["/opt/aigo/continuum-adaptive"]
+    command: []
+    network_mode: container:${TAILSCALE_NAMESPACE:?Set the guarded CPM namespace}
+    pull_policy: never
+    restart: on-failure
+    read_only: true
+    user: "41983:41983"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 96
+    mem_limit: 256m
+    volumes:
+      - *settings
+      - type: bind
+        source: ${METRICS_TOKEN_FILE:?Set the private scrape token file}
+        target: /run/secrets/metrics-token
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: none

@@ -1,5 +1,5 @@
 //! Prepare one launch. Validate the complete policy before publishing anything.
-use crate::infrastructure::{files, router};
+use crate::infrastructure::{adaptive, files, router};
 use routing_policy::{access, metrics};
 use std::io::{self, Error, ErrorKind};
 use std::path::Path;
@@ -24,7 +24,21 @@ pub fn serve() -> io::Result<()> {
     let input = files::read_private(Path::new(files::METRICS))?;
     let token = metrics::token(&input)
         .ok_or_else(|| Error::new(ErrorKind::InvalidData, "invalid scrape token"))?;
-    let mut process = router::Launch::new(files::read_source()?, token)?;
+    let source = files::read_source()?;
+    let mut metrics_port = 9090;
+    let config = match std::env::var("TOMORI_ADAPTIVE") {
+        Err(std::env::VarError::NotPresent) => source,
+        Ok(value) if value == "1" => {
+            let settings = routing_policy::settings::parse(&std::fs::read_to_string(
+                routing_policy::settings::PATH,
+            )?)?;
+            metrics_port = settings.server.metrics;
+            adaptive::apply(&source, &settings)?
+        }
+        _ => return Err(Error::new(ErrorKind::InvalidInput, "invalid adaptive mode")),
+    };
+    let mut process = router::Launch::new(config, token)?;
+    process.metrics_port(metrics_port);
     if enabled {
         load_access(&mut process, Path::new(files::SCOPED))?;
     }
