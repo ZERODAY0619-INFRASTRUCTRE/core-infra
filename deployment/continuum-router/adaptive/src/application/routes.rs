@@ -1,3 +1,4 @@
+use crate::application::schedule::PrefillGate;
 use crate::infrastructure::{exporter, http, metrics};
 use routing_policy::settings;
 use std::io;
@@ -23,6 +24,11 @@ pub async fn serve(config: settings::Settings) -> io::Result<()> {
     let mut tasks = JoinSet::new();
     for (route, state) in config.routes.into_iter().zip(snapshots) {
         let counters = std::sync::Arc::default();
+        let gate = PrefillGate::new(
+            config.server.prefill_bytes_budget,
+            config.server.aging_seconds,
+            state.clone(),
+        );
         exports.push(exporter::Backend {
             name: route.name,
             pressure: state.clone(),
@@ -32,6 +38,7 @@ pub async fn serve(config: settings::Settings) -> io::Result<()> {
             route.listener,
             route.target,
             state,
+            gate,
             config.server,
             counters,
         ));
