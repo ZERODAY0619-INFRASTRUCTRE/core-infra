@@ -33,6 +33,10 @@ def check_continuum_overlay():
         AIGO_STATE_DIR="/fixture/state", CA_BUNDLE="/fixture/ca",
         PCPM_SOCKET_DIR="/fixture/socket", METRICS_TOKEN_FILE="/fixture/token",
         METRICS_PKI_DIR="/fixture/pki",
+        ROUTER_VALKEY_PASSWORD_FILE="/fixture/router-valkey-pass",
+        VALKEY_PASSWORD_FILE="/fixture/valkey-pass",
+        VALKEY_PKI_DIR="/fixture/valkey-pki",
+        VALKEY_CA_BUNDLE="/fixture/valkey-ca-bundle",
     )
 
     def render_router(*overlays):
@@ -65,6 +69,18 @@ def check_continuum_overlay():
         assert set(mounts) == {"/run/secrets/metrics-token", "/etc/continuum/adaptive.conf"}
         assert all(v["read_only"] for v in mounts.values())
         assert mounts["/etc/continuum/adaptive.conf"] in adaptive["router"]["volumes"]
+        valkey_stack = render_router(*overlays, "compose.scoped.yaml", "compose.adaptive.yaml", "compose.valkey.yaml")["services"]
+        valkey = valkey_stack["valkey"]
+        assert valkey["network_mode"] == adaptive["router"]["network_mode"]
+        assert not valkey.get("ports") and valkey["read_only"]
+        assert valkey["user"] == "999:1000" and valkey["cap_drop"] == ["ALL"]
+        vmounts = {v["target"]: v for v in valkey["volumes"]}
+        assert set(vmounts) == {"/etc/valkey/valkey.conf", "/run/valkey-tls", "/run/secrets/valkey-password"}
+        assert all(v["read_only"] for v in vmounts.values())
+        assert valkey_stack["router"]["environment"]["SSL_CERT_FILE"] == "/run/valkey-tls/ca-bundle.crt"
+        rmounts = {v["target"]: v for v in valkey_stack["router"]["volumes"]}
+        assert "/run/secrets/valkey-password" in rmounts and rmounts["/run/secrets/valkey-password"]["read_only"]
+        assert "/run/valkey-tls/ca-bundle.crt" in rmounts and rmounts["/run/valkey-tls/ca-bundle.crt"]["read_only"]
         assert scoped["services"]["ingress"] == parent["services"]["ingress"]
         router = scoped["services"]["router"]
         assert router["environment"].pop("TOMORI_SCOPED_KEYS") == "1"

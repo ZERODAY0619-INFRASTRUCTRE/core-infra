@@ -33,6 +33,10 @@ impl Scheduler {
         self.active_bytes
     }
 
+    pub fn queued(&self) -> usize {
+        self.waiters.len()
+    }
+
     pub fn can_admit(&self, bytes: usize, effective_budget: usize) -> bool {
         if effective_budget == 0 {
             return true;

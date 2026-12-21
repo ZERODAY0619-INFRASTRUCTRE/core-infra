@@ -133,7 +133,8 @@ async fn forward(
     if !(chat || parts.method == Method::GET && parts.uri == "/v1/models") {
         return Ok(reject(StatusCode::NOT_FOUND));
     }
-    let mut load = chat.then(|| RequestLoad::begin(active, pressure).with_gate(Arc::clone(&gate)));
+    let mut load = chat
+        .then(|| RequestLoad::begin(Arc::clone(&active), pressure).with_gate(Arc::clone(&gate)));
     if let Some(request) = load.as_mut() {
         let estimated = parts
             .headers
@@ -144,12 +145,21 @@ async fn forward(
         request.bytes.store(estimated, Ordering::Relaxed);
         let interval =
             Duration::from_secs(server.policy.interval.min(server.policy.first_byte_minimum));
-        let permit = gate
+        let permit = match gate
             .acquire(estimated, request.started, interval, || {
                 request.allowance(Phase::FirstByte)
             })
             .await
-            .map_err(|_| ForwardError::Timeout)?;
+        {
+            Ok(permit) => permit,
+            Err(()) => {
+                active
+                    .prefill_queue_timeouts
+                    .fetch_add(1, Ordering::Relaxed);
+                return Err(ForwardError::Timeout);
+            }
+        };
+        active.prefill_queue.elapsed(request.started.elapsed());
         request.set_permit(permit);
         // Reset before streaming so forwarded frames record exact bytes without double-counting.
         request.bytes.store(0, Ordering::Relaxed);

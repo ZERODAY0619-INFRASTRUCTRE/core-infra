@@ -32,6 +32,7 @@ pub async fn serve(config: settings::Settings) -> io::Result<()> {
         exports.push(exporter::Backend {
             name: route.name,
             pressure: state.clone(),
+            gate: Some(gate.clone()),
             counters: std::sync::Arc::clone(&counters),
         });
         tasks.spawn(http::listen(

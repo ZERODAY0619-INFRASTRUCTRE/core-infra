@@ -1,5 +1,6 @@
 //! Prometheus text exposition on a private, authenticated listener.
 use super::metrics::Shared;
+use crate::application::schedule::PrefillGate;
 use crate::domains::telemetry::{CLASSES, COMPONENTS, Counters, Histogram, OUTCOMES};
 use http_body_util::Full;
 use hyper::{
@@ -23,6 +24,7 @@ use tokio::{net::TcpListener, sync::Semaphore};
 pub struct Backend {
     pub name: String,
     pub pressure: Shared,
+    pub gate: Option<Arc<PrefillGate>>,
     pub counters: Arc<Counters>,
 }
 
@@ -100,6 +102,11 @@ fn render(routes: &[Backend]) -> String {
         "response_timeouts_total",
         response_timeouts,
         "Upstream response header timeouts."
+    );
+    counter!(
+        "prefill_queue_timeouts_total",
+        prefill_queue_timeouts,
+        "Chat requests timed out while waiting in the prefill admission queue."
     );
     counter!(
         "gateway_errors_total",
@@ -192,7 +199,19 @@ fn render(routes: &[Backend]) -> String {
         "budget_seconds",
         budget,
         1.0,
-        "Initial per-stream idle budget after clipping."
+        "Initial per-stream first-byte budget after clipping."
+    );
+    distribution!(
+        "chunk_budget_seconds",
+        chunk_budget,
+        1.0,
+        "Per-stream chunk-interval budget when the first SSE data arrives."
+    );
+    distribution!(
+        "prefill_queue_seconds",
+        prefill_queue,
+        1000.0,
+        "Wait time in the prefill admission queue before upstream dispatch."
     );
     distribution!(
         "headers_seconds",
@@ -253,6 +272,11 @@ fn render(routes: &[Backend]) -> String {
             "router_misses_total",
             "Scrapes with no usable backend sample.",
         ),
+        (
+            "gap_ewma_seconds",
+            "Recent observed inter-chunk gap mean after smoothing.",
+        ),
+        ("gap_penalty_seconds", "Current inter-chunk gap adjustment."),
     ]
     .iter()
     .enumerate()
@@ -268,6 +292,40 @@ fn render(routes: &[Backend]) -> String {
             help,
         );
         for (route, values) in routes.iter().zip(&stats) {
+            let _ = writeln!(
+                output,
+                "continuum_adaptive_{name}{{backend=\"{}\"}} {}",
+                route.name, values[i]
+            );
+        }
+    }
+    let gates: Vec<_> = routes
+        .iter()
+        .map(|b| {
+            b.gate
+                .as_ref()
+                .map_or([0.0, 0.0, 0.0], |gate| gate.snapshot(now))
+        })
+        .collect();
+    for (i, (name, help)) in [
+        (
+            "prefill_active_bytes",
+            "Total input bytes of requests currently in prefill.",
+        ),
+        (
+            "prefill_queued",
+            "Chat requests currently waiting in the prefill queue.",
+        ),
+        (
+            "prefill_effective_budget_bytes",
+            "Current dynamic prefill admission byte budget.",
+        ),
+    ]
+    .iter()
+    .enumerate()
+    {
+        family(&mut output, name, "gauge", help);
+        for (route, values) in routes.iter().zip(&gates) {
             let _ = writeln!(
                 output,
                 "continuum_adaptive_{name}{{backend=\"{}\"}} {}",
@@ -367,6 +425,7 @@ mod tests {
         let routes = ["a", "b"].map(|name| Backend {
             name: name.to_owned(),
             pressure: Default::default(),
+            gate: None,
             counters: Default::default(),
         });
         let counts = &routes[0].counters;

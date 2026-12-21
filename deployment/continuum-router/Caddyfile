@@ -28,6 +28,7 @@
 			header_up -X-Forwarded-For
 			header_up -X-Forwarded-Host
 			header_down -X-Continuum-*
+			header_down -X-Cache
 			header_down -Set-Cookie
 		}
 	}

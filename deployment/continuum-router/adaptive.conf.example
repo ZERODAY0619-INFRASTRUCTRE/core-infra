@@ -1,6 +1,11 @@
 # Each route maps the exact AI:GO backend name to listener and Caddy ports.
 route.tailnet-example = 39091 39081
 route.baze-example = 39096 39086
+# Optional per-backend health check: <endpoint> <timeout_s> <interval_s> <warmup_s>
+health.tailnet-example = /v1/models 5 30 5
+health.baze-example = /v1/models 5 300 30
+# Prevent automatic replay on metered external providers.
+replay.baze-example = disabled
 
 # All sockets use IPv4 loopback. Keep the metrics key in its separate secret mount.
 metrics_port = 9090
@@ -30,3 +35,24 @@ peer_limit = 6
 ttft_grace_seconds = 5
 ttft_limit_seconds = 45
 recent_percent = 40
+
+# Limit automatic retries on single-backend models to avoid retry storms.
+retry_max_attempts = 1
+retry_initial_delay_ms = 100
+retry_max_delay_seconds = 5
+retry_timeout_seconds = 5
+retry_status_codes = 502,503
+retry_errors = connection_error
+
+# Model catalog cache tuning.
+model_cache_ttl_seconds = 300
+model_background_refresh_seconds = 60
+model_allow_force_refresh = false
+
+# Deterministic response cache (off | memory | redis).
+# For redis/Valkey, mount the password at /run/secrets/valkey-password via compose.valkey.yaml.
+response_cache_backend = memory
+response_cache_capacity = 128
+response_cache_ttl_seconds = 300
+response_cache_max_response_bytes = 262144
+response_cache_max_stream_buffer_bytes = 1048576

@@ -26,6 +26,7 @@ pub fn serve() -> io::Result<()> {
         .ok_or_else(|| Error::new(ErrorKind::InvalidData, "invalid scrape token"))?;
     let source = files::read_source()?;
     let mut metrics_port = 9090;
+    let mut valkey_url = None;
     let config = match std::env::var("TOMORI_ADAPTIVE") {
         Err(std::env::VarError::NotPresent) => source,
         Ok(value) if value == "1" => {
@@ -33,12 +34,24 @@ pub fn serve() -> io::Result<()> {
                 routing_policy::settings::PATH,
             )?)?;
             metrics_port = settings.server.metrics;
+            if let Some(cache) = &settings.response_cache
+                && let routing_policy::settings::CacheBackend::Redis(valkey) = &cache.backend
+            {
+                let raw = files::read_private(Path::new(files::VALKEY_PASSWORD))?;
+                let secret = routing_policy::settings::valkey_secret(&raw)
+                    .ok_or_else(|| Error::new(ErrorKind::InvalidData, "invalid valkey password"))?;
+                let scheme = if valkey.tls { "rediss" } else { "redis" };
+                valkey_url = Some(format!("{scheme}://:{secret}@localhost:{}", valkey.port));
+            }
             adaptive::apply(&source, &settings)?
         }
         _ => return Err(Error::new(ErrorKind::InvalidInput, "invalid adaptive mode")),
     };
     let mut process = router::Launch::new(config, token)?;
     process.metrics_port(metrics_port);
+    if let Some(url) = valkey_url.as_deref() {
+        process.valkey_url(url);
+    }
     if enabled {
         load_access(&mut process, Path::new(files::SCOPED))?;
     }

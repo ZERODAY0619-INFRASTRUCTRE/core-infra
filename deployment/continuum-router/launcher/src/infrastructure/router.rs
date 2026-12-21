@@ -70,6 +70,10 @@ impl Launch {
         }
     }
 
+    pub fn valkey_url(&mut self, url: &str) {
+        self.command.env("VALKEY_URL", url);
+    }
+
     pub fn restrict(
         &mut self,
         grants: &[Grant<'_>],
