@@ -103,3 +103,57 @@ Prometheus는 수집 중 `api_key_id`와 `key_id`를 같은 규칙으로 가명 
 [Serve TCP](https://tailscale.com/docs/reference/tailscale-cli/serve),
 [Prometheus 수집 설정](https://prometheus.io/docs/prometheus/latest/configuration/configuration/),
 [Grafana 파일 프로비저닝](https://grafana.com/docs/grafana/latest/administration/provisioning/)을 참고한다.
+
+## Adaptive SSE 익스포터
+
+선택형 [adaptive 오버레이](../compose.adaptive.yaml)를 사용할 때만 설치한다.
+라우터 수집 작업과 익스포터 수집 작업은 같은 mTLS 인증서와 전용 Bearer 토큰을 사용한다.
+기존 라우터 작업은 그대로 둔다. 외부 추론 API에는 메트릭 경로를 추가하지 않는다.
+
+1. [설정 예시](../.env.example)의 `ADAPTIVE_EXPORTER_PORT`를 비공개 환경 파일에 지정한다.
+   예시 값은 39100이다. 이 포트는 네트워크 네임스페이스의 IPv4 루프백에만 바인딩한다.
+   라우터 메트릭 포트, 추론 수신 포트, Caddy 대상 포트와 겹치면 기동이 중단된다.
+   처리기를 단독 실행할 때 이 변수가 없으면 익스포터는 열리지 않는다.
+2. [수신 규칙](adaptive.caddy)을 오버레이와 함께 배치한다. Caddy는 전용 mTLS 수신기에서
+   `GET /adaptive/metrics`만 익스포터의 `/metrics`로 전달한다. 기존 Tailscale Serve 포트를 재사용한다.
+3. [Prometheus 작업](prometheus-adaptive-job.yml)을 기존 `scrape_configs`에 추가하고
+   `promtool check config`를 통과한 후 다시 읽는다. 대상은 인증서의 DNS SAN과 일치하는
+   MagicDNS 이름을 쓴다. IP 주소로 접속하면 SNI가 없어 421이 반환될 수 있다.
+4. `up{job="continuum_adaptive"}`가 1인지 확인한다. [Adaptive SSE](continuum-adaptive.json)와
+   링크를 추가한 [Router](continuum-router.json)를 기존 Grafana의 AI Telemetry 파일
+   프로비저닝 디렉터리에 설치한다. UID가 prometheus인 데이터 소스를 사용한다.
+   대시보드 상단에서 백엔드와 기간을 선택한다. 같은 기간의 모델별 사용량은
+   [토큰 대시보드](continuum-usage.json)에서 확인한다.
+5. 복귀할 때는 새 작업과 대시보드 파일을 먼저 제거하고 이전 Router 대시보드를 복원한다.
+   오버레이를 제거하면 Caddy의 추가 경로도 사라진다. 기존 인증서와 라우터 작업은 유지한다.
+
+### 지표 해석
+
+모든 이름 앞에 `continuum_adaptive_`가 붙는다. 시간 분포는 초, 입력 크기는 바이트 단위다.
+히스토그램은 버킷 경계로 분위수를 추정한다. 표본이 없는 구간은 빈 값으로 표시한다.
+
+| 지표 | 관측 범위 |
+| --- | --- |
+| `requests_total`, `in_flight`, `streams` | 채팅 시작 누계, 현재 채팅 수, 현재 SSE 본문 수 |
+| `responses_total{class}` | 헤더를 받은 채팅의 상태 코드 그룹. 429는 4xx에서 제외 |
+| `response_timeouts_total`, `gateway_errors_total` | 헤더 전 대기 초과와 연결·프로토콜 오류. 모델 조회 포함 |
+| `input_bytes`, `headers_seconds`, `first_data_seconds` | 전달한 본문 크기, 요청 시작부터 헤더와 첫 data 필드까지의 시간 |
+| `budget_seconds`, `budget_component_seconds_total{component}` | 시작 시 적용한 제한과 상한 적용 전 base, input, peers, ttft 가산 시간 |
+| `budget_capped_total`, `fallback_total` | 시작 시 상한 적용 건수와 유효한 라우터 부하 표본 없이 시작한 건수 |
+| `gap_seconds`, `longest_gap_seconds` | 데이터 프레임 사이 간격, 초기 대기와 시간 초과를 포함한 스트림별 최대 공백 |
+| `duration_seconds`, `timeout_idle_seconds` | 요청 시작부터 SSE 본문 해제까지의 시간, 대기 초과 시 실제 공백 |
+| `response_bytes_total`, `preamble_bytes_total`, `data_frames_total` | 전달한 SSE 바이트, 제거한 선행 주석과 빈 줄 바이트, data 필드가 관측된 HTTP 프레임 수 |
+| `router_fresh`, `router_age_seconds`, `router_in_flight` | 표본 유효 여부, 마지막 유효 표본의 경과 시간, 유효할 때의 라우터 동시 요청 수 |
+| `router_samples_total`, `router_misses_total` | 백엔드별 유효 표본 수와 수집 실패·필수 지표 누락 횟수 |
+| `ttft_ewma_seconds`, `ttft_penalty_seconds` | 라우터의 첫 토큰 지연 이동평균과 현재 적용 가능한 가산 시간 |
+| `stream_ends_total{outcome}` | done, eof_without_done, first_data_timeout, gap_timeout, read_error, dropped |
+
+`done`은 [DONE] 필드 수신을 뜻한다. 모델 오류 뒤에도 이 필드가 올 수 있다.
+`dropped`는 명시적인 종료를 관측하기 전에 본문이 해제된 경우다. 클라이언트 취소로 단정할 수 없다.
+첫 SSE 데이터는 도구 호출이나 역할 정보일 수 있고 한 프레임에 여러 이벤트가 올 수 있다.
+라우터의 첫 토큰 시간, 데이터 프레임 수, 실제 토큰 수를 서로 구분한다.
+`budget_seconds`는 초기값이다. 이후 부하가 변하면 실제 만료 시점도 달라질 수 있다.
+
+기본 구성은 백엔드당 222개 시계열을 만든다. 5000개 표본 제한을 유지할 때는 한 작업의
+대상 하나당 백엔드 22개까지 수용한다. 요청 ID, 사용자, 키, 메시지, 원본 URL은 레이블에 넣지 않는다.
+설정한 백엔드 이름은 그대로 노출되므로 개인 식별 정보가 없는 이름을 사용한다.

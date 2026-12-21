@@ -1,0 +1,27 @@
+# Each route maps the exact AI:GO backend name to listener and Caddy ports.
+route.tailnet-example = 39091 39081
+route.baze-example = 39096 39086
+
+# All sockets use IPv4 loopback. Keep the metrics key in its separate secret mount.
+metrics_port = 9090
+scrape_seconds = 10
+scrape_timeout_seconds = 2
+metrics_max_bytes = 2097152
+stale_seconds = 30
+ttft_expiry_seconds = 120
+worker_threads = auto
+connections_per_route = 256
+header_seconds = 10
+response_seconds = 120
+
+# Keep the native router guard above the largest per-request budget.
+router_seconds = 195
+minimum_seconds = 60
+maximum_seconds = 180
+step_bytes = 131072
+step_seconds = 15
+peer_seconds = 10
+peer_limit = 6
+ttft_grace_seconds = 5
+ttft_limit_seconds = 45
+recent_percent = 40

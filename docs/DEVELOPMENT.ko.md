@@ -16,6 +16,7 @@ Compose, Caddyfile, SQL, systemd 단위 파일은 각 프로그램이 읽는 형
 | mTLS 전환 절차와 실행 환경 연동 | 같은 패키지의 `src/application/`, `src/infrastructure/` |
 | Continuum Router 키별 모델 허용 범위와 수집 토큰 규칙 | `deployment/continuum-router/launcher/src/domains/` |
 | Continuum Router 기동 순서, 파일과 프로세스 연동 | 같은 패키지의 `src/application/launch.rs`, `src/infrastructure/` |
+| Continuum Router 요청별 대기 시간과 메트릭 | `deployment/continuum-router/adaptive/src/domains/`의 계산 규칙, `application/`의 스트림 처리, `infrastructure/`의 HTTP와 메트릭 수집 |
 | Continuum Router 메트릭 수집과 대시보드 | `deployment/continuum-router/observability/` |
 | 이메일 확인과 비밀번호 복구 요청의 발신자·수신자와 유효 시간 | `deployment/keycloak/mail-relay/src/domains/verification.rs` |
 | 발송 허용, 중복 방지와 복구 메일 발송 횟수 제한 | `domains/delivery.rs` |
