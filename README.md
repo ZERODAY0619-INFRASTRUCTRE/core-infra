@@ -180,4 +180,6 @@ init forwards SIGTERM to the Python server during host shutdown.
 
 운영 엣지에서는 패키지의 `netguard-compose@cpm.service`가 기존 Compose 프로젝트 `cpm`을 관리한다. 프로젝트 루트에 `compose.release.yaml`을 배포한다. `deployment/systemd/netguard-cpm.env.example`는 `/etc/netguard/instances/cpm.env`에, 인스턴스 드롭인 `60-cpm.conf`는 `/etc/systemd/system/netguard-compose@cpm.service.d/`에 설치한다. 네임스페이스 복구 서비스와 스크립트도 함께 배포한다.
 
+운영 배포 전에 Vaultwarden 서명 릴리스의 `bin/release verify`와 `bin/pcpm-image verify`를 실행한다. 일반 웹 이미지를 PCPM에 덮어쓰면 관리자가 설정을 저장할 때 TLS 전달 규칙이 사라진다. `scripts/check_native_sni.py`는 운영 오버라이드까지 합친 이미지 ID와 읽기 전용 소켓 마운트를 검사한다. 이미지 변경 시 서명본과 `compose.release.yaml`을 함께 갱신하고 기동 후 Vaultwarden의 `tests/native-live`로 실제 SNI 전달을 검증한다.
+
 인스턴스 등록은 `sudo netguard service create compose cpm`을 사용한다. 드롭인 설치 후 `sudo systemctl daemon-reload`와 `sudo netguard service check compose cpm`을 실행한다. 기존 `cpm.service`의 부팅 등록과 실행을 해제한 뒤 `sudo netguard service enable compose cpm --now`로 전환한다. 이후 상태와 로그는 `sudo netguard service status compose cpm`, `sudo netguard service logs compose cpm`으로 확인한다. `netguard service restart compose cpm`은 전체 CPM 프로젝트를 중단한 뒤 다시 시작한다.

@@ -5,6 +5,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
+from check_native_sni import check_native_sni
 from images import COMPONENTS, ROOT, TAG, check_names, compose
 
 
@@ -19,6 +20,24 @@ def render(project, *files, settings=None, base=None):
 
 
 class ReleaseNames(unittest.TestCase):
+    def test_release_keeps_native_sni_on_pcpm_only(self):
+        services = render("cpm", "compose.yaml", "compose.release.yaml",
+                          settings={"CPM_WEB_TAG": "2.13.0-oidc-r1"})["services"]
+        web = services["pcpm-web"]
+        self.assertEqual(web["image"], "localhost/tomori/ingressi:2.13.0-oidc-r3")
+        self.assertEqual(web["container_name"], "cpm-pcpm-web-2.13.0-oidc-r3")
+        self.assertNotIn("build", web)
+        self.assertEqual(services["icpm-web"]["image"], "localhost/tomori/ingressi:2.13.0-oidc-r1")
+        for role in ("icpm-caddy", "pcpm-caddy"):
+            mounts = [v for v in services[role]["volumes"] if v["target"] == "/run/forward"]
+            if role == "icpm-caddy":
+                self.assertEqual(mounts, [])
+                continue
+            mount, = mounts
+            self.assertEqual(mount["source"], "/var/lib/vaultwarden/native-socket")
+            self.assertTrue(mount["read_only"])
+            self.assertFalse(mount["bind"].get("create_host_path", False))
+
     def test_adaptive_release_tag(self):
         import tomllib
 
@@ -32,6 +51,23 @@ class ReleaseNames(unittest.TestCase):
             result = subprocess.run(command + args, cwd=directory, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("positive --revision", result.stderr)
+
+    def test_native_sni_preflight_rejects_overlay_drift(self):
+        services = render("cpm", "compose.yaml", "compose.release.yaml")["services"]
+        approved = {
+            "pcpm-web": {"image": "sha256:approved", "container_name": "cpm-pcpm-web-2.13.0-oidc-r3"},
+            "pcpm-caddy": {"volumes": [{"source": "/var/lib/vaultwarden/native-socket", "target": "/run/forward"}]},
+        }
+        check_native_sni(services, approved, "sha256:approved")
+        with self.assertRaisesRegex(ValueError, "image"):
+            check_native_sni(services, approved, "sha256:other")
+        with patch.dict(services["pcpm-web"], image=services["icpm-web"]["image"]):
+            with self.assertRaisesRegex(ValueError, "image"):
+                check_native_sni(services, approved, "sha256:approved")
+        mount, = [v for v in services["pcpm-caddy"]["volumes"] if v["target"] == "/run/forward"]
+        for change in ({"read_only": False}, {"bind": {"create_host_path": True}}, {"source": "/tmp"}):
+            with patch.dict(mount, change), self.assertRaisesRegex(ValueError, "socket"):
+                check_native_sni(services, approved, "sha256:approved")
 
     def test_build_ignores_site_settings_and_matches_compose(self):
         with patch.dict(os.environ, CPM_WEB_IMAGE="example.invalid/web:wrong", CPM_WEB_TAG="wrong"):
