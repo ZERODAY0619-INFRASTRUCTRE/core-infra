@@ -47,8 +47,23 @@ def check_names(model):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("component", choices=COMPONENTS)
+    parser.add_argument("component", choices=[*COMPONENTS, "continuum-adaptive"])
+    parser.add_argument("--revision", type=int, help="Positive revision for continuum-adaptive")
     args = parser.parse_args()
+    if args.component == "continuum-adaptive":
+        import tomllib
+
+        if not args.revision or args.revision < 1:
+            parser.error("continuum-adaptive requires a positive --revision")
+        manifest = ROOT / "deployment/continuum-router/adaptive/Cargo.toml"
+        version = tomllib.loads(manifest.read_text())["package"]["version"]
+        tag = f"{version}-rust-r{args.revision}"
+        if not TAG.fullmatch(tag):
+            parser.error("Invalid adaptive version-flavor tag")
+        print(f"localhost/tomori/continuum-adaptive:{tag}")
+        return
+    if args.revision is not None:
+        parser.error("--revision only applies to continuum-adaptive")
     model = compose()
     check_names(model)
     image = model["services"][COMPONENTS[args.component]]["image"]

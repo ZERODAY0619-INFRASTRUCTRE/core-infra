@@ -233,6 +233,12 @@ JSON을 오염시키지 않도록 연결을 종료한다.
 
 ```sh
 set -eu
+image=$(python3 ../../scripts/images.py continuum-adaptive --revision "${REVISION:?Set a new positive revision}")
+existing=$(docker image ls -q "$image")
+if [ -n "$existing" ]; then
+    echo "Image tag already exists: $image" >&2
+    exit 1
+fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 for package in launcher adaptive; do
@@ -240,10 +246,14 @@ for package in launcher adaptive; do
         cargo test --locked && cargo build --locked --release)
     cp "$package/target/release/continuum-$package" "$stage/"
 done
-docker build --network=none --pull=false -f adaptive/Dockerfile -t localhost/tomori/continuum-adaptive:rust-1 "$stage"
-docker image inspect -f '{{.Id}}' localhost/tomori/continuum-adaptive:rust-1
+docker build --network=none --pull=false -f adaptive/Dockerfile -t "$image" --iidfile "$stage/iid" "$stage"
+id=$(docker image inspect -f '{{.Id}}' "$image")
+test "$id" = "$(cat "$stage/iid")"
+printf '%s %s\n' "$image" "$id"
 ```
 
+빌드 전에 같은 버전에서 아직 쓰지 않은 양의 정수를 `REVISION`으로 내보낸다.
+태그는 Cargo 버전에 따라 `localhost/tomori/continuum-adaptive:<버전>-rust-r<번호>`로 생성한다.
 비공개 환경 파일의 `ADAPTIVE_IMAGE_ID`에 검증된 이미지 ID를 넣는다.
 오버레이를 기존 COMPOSE_FILE 목록 끝에 추가한다. 메트릭 키만 읽기 전용으로 공유한다.
 운영 전 격리망에서 65초 청크 공백을 넣어 짧은 요청의 제한과 128 KiB 이상 요청의
