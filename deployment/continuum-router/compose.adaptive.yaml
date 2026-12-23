@@ -38,7 +38,9 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 96
-    mem_limit: 256m
+    # Round 5 GB down to a 4 KiB page so Docker and cgroup memory limits match.
+    mem_limit: 4999999488
+    memswap_limit: 4999999488
     volumes:
       - *settings
       - type: bind

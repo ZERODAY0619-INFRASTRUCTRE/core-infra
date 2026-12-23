@@ -475,9 +475,16 @@ pub fn parse(text: &str) -> io::Result<Settings> {
         &mut values,
         "prefill_bytes_budget",
         0,
-        100_000_000,
+        4_800_000_000,
         1_048_576,
-    )? as usize;
+    )?
+    .try_into()
+    .map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "prefill_bytes_budget exceeds usize",
+        )
+    })?;
     let aging_seconds = optional(&mut values, "aging_seconds", 1, 600, 60)?;
     let server = Server {
         workers,
@@ -570,13 +577,18 @@ fn optional_first_byte_and_scheduler_settings_preserve_compatibility() {
     assert!(legacy.model_aggregation.is_none());
     assert!(legacy.response_cache.is_none());
 
-    let budget = "prefill_bytes_budget = 100000000";
+    let budget = "prefill_bytes_budget = 4800000000";
     let disabled = parse(&text.replace(budget, "prefill_bytes_budget = 0")).unwrap();
     assert_eq!(disabled.server.prefill_bytes_budget, 0);
-    assert!(parse(&text.replace(budget, "prefill_bytes_budget = 100000001")).is_err());
+    let one_gb = text.replace(budget, "prefill_bytes_budget = 1000000000");
+    assert_eq!(
+        parse(&one_gb).unwrap().server.prefill_bytes_budget,
+        1_000_000_000
+    );
+    assert!(parse(&text.replace(budget, "prefill_bytes_budget = 4800000001")).is_err());
 
     let full = parse(text).unwrap();
-    assert_eq!(full.server.prefill_bytes_budget, 100_000_000);
+    assert_eq!(full.server.prefill_bytes_budget, 4_800_000_000);
     assert_eq!(full.server.policy.gap_delay_limit, 120);
     assert_eq!(full.server.policy.gap_expiry, 600);
     assert!(full.routes.iter().all(|r| r.health.is_some()));
