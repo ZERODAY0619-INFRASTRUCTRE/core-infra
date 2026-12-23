@@ -19,6 +19,20 @@ def render(project, *files, settings=None, base=None):
 
 
 class ReleaseNames(unittest.TestCase):
+    def test_adaptive_release_tag(self):
+        import tomllib
+
+        directory = ROOT / "deployment/continuum-router"
+        version = tomllib.loads((directory / "adaptive/Cargo.toml").read_text())["package"]["version"]
+        command = ["python3", "../../scripts/images.py", "continuum-adaptive"]
+        name = subprocess.check_output(command + ["--revision", "2"], cwd=directory, text=True)
+        self.assertEqual(name.strip(), f"localhost/tomori/continuum-adaptive:{version}-rust-r2")
+        self.assertTrue(TAG.fullmatch(name.strip().split(":")[-1]))
+        for args in ([], ["--revision", "0"], ["--revision", "-1"]):
+            result = subprocess.run(command + args, cwd=directory, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("positive --revision", result.stderr)
+
     def test_build_ignores_site_settings_and_matches_compose(self):
         with patch.dict(os.environ, CPM_WEB_IMAGE="example.invalid/web:wrong", CPM_WEB_TAG="wrong"):
             model = compose()
