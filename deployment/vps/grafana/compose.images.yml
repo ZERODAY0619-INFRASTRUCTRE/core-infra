@@ -1,7 +1,7 @@
 services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME}-postgres-18.7-alpine
-    image: postgres@sha256:ac1095d3d8f13389d89c7e136adc59e9052b550bb5be1cd5f32348e81502a35a
+    image: postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
   transport:
     container_name: ${COMPOSE_PROJECT_NAME}-transport-2.11.9-tls
     image: caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
@@ -24,5 +24,5 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}-loki-3.7.11-logs
     image: grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
   grafana:
-    container_name: ${COMPOSE_PROJECT_NAME}-web-13.4.0-home-guard
-    image: localhost/tomori/grafana:13.4.0-home-guard
+    container_name: ${COMPOSE_PROJECT_NAME}-web-13.4.1-home-guard
+    image: localhost/tomori/grafana:13.4.1-home-guard

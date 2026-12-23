@@ -1,10 +1,10 @@
-FROM rust:1.100.1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS launcher
+FROM rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS launcher
 WORKDIR /build
 COPY launcher/ ./
 COPY adaptive.conf.example /adaptive.conf.example
 RUN --network=none cargo test --locked --offline && cargo build --locked --offline --release
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 ARG TARGETARCH
 
 # The server archive includes its compatible Continuum Router and model metadata.

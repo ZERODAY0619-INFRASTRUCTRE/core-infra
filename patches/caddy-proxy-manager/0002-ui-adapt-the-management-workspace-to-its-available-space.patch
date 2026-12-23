@@ -1,7 +1,7 @@
-From 8285b121e61b3067f492d73e3519ebbdd8eb6187 Mon Sep 17 00:00:00 2001
+From 25d3e65b595e0db2076e4b86172b2b959ca76702 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 02/11] ui: adapt the management workspace to its available
+Subject: [PATCH 02/12] ui: adapt the management workspace to its available
  space
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
