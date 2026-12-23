@@ -356,54 +356,6 @@
       }
     ]
   },
-  "pcpm-authentik-relay": {
-    "network_mode": "service:pcpm-caddy-namespace",
-    "cap_drop": [
-      "ALL"
-    ],
-    "security_opt": [
-      "no-new-privileges:true"
-    ],
-    "read_only": true,
-    "restart": "no",
-    "depends_on": {
-      "pcpm-caddy-namespace": {
-        "condition": "service_started",
-        "restart": true,
-        "required": true
-      },
-      "pcpm-caddy-net": {
-        "condition": "service_healthy",
-        "required": true
-      },
-      "tailscale": {
-        "condition": "service_healthy",
-        "required": true
-      }
-    },
-    "healthcheck": {
-      "test": [
-        "CMD",
-        "wget",
-        "--quiet",
-        "--tries=1",
-        "-O",
-        "/dev/null",
-        "http://127.0.0.1:8927/outpost.goauthentik.io/ping"
-      ],
-      "timeout": "5s",
-      "interval": "10s",
-      "retries": 6,
-      "start_period": "10s"
-    },
-    "volumes": [
-      {
-        "type": "bind",
-        "target": "/etc/caddy/authentik-outpost.Caddyfile",
-        "read_only": true
-      }
-    ]
-  },
   "pcpm-caddy": {
     "network_mode": "service:pcpm-caddy-namespace",
     "cap_drop": [
@@ -657,10 +609,6 @@
     "restart": "no",
     "depends_on": {
       "pcpm-anubis": {
-        "condition": "service_healthy",
-        "required": true
-      },
-      "pcpm-authentik-relay": {
         "condition": "service_healthy",
         "required": true
       },

@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 import os
 
 DOMAIN = os.environ['ANUBIS_PROTECTED_DOMAIN']
+REALM = os.environ.get('SSO_REALM', 'master')
 
 def main():
     for label in ('dashboard', 'sso'):
@@ -56,10 +57,10 @@ def main():
         assert not re.search(r'<script[^>]*id="anubis_challenge"', body)
         print(f'PASS: {host}: trusted HTTPS, challenge, real PoW and backend HTTP {status}')
         if label == 'sso':
-            status, headers, body = request('/application/o/pcpm/.well-known/openid-configuration', use_cookie=False)
+            status, headers, body = request(f'/realms/{REALM}/.well-known/openid-configuration', use_cookie=False)
             assert status == 200 and headers.get('x-anubis-gate') == 'passed'
             assert json.loads(body).get('issuer')
-            status, headers, body = request('/application/o/userinfo/', use_cookie=False)
+            status, headers, body = request(f'/realms/{REALM}/protocol/openid-connect/userinfo/', use_cookie=False)
             assert status in (401,403) and headers.get('x-anubis-gate') == 'passed'
             print('PASS: unauthenticated OIDC discovery available; UserInfo still requires authentication')
 

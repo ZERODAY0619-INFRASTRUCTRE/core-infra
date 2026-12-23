@@ -12,7 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET_KEY = re.compile(r'SECRET|PASSWORD|TOKEN|AUTHKEY|PRIVATE_KEY|LICENSE_KEY', re.I)
-SITE_KEYS = {'METRICS_SCRAPER_IP', 'METRICS_LISTEN_IP', 'PUBLIC_BIND_IP', 'HOST_TAILNET_IP', 'SSO_HOST', 'ANUBIS_PROTECTED_DOMAIN', 'AUTHENTIK_UPSTREAM_IP'}
+SITE_KEYS = {'METRICS_SCRAPER_IP', 'METRICS_LISTEN_IP', 'PUBLIC_BIND_IP', 'HOST_TAILNET_IP', 'SSO_HOST', 'ANUBIS_PROTECTED_DOMAIN'}
 # Immutable upstream Cypress fixture: test/cypress/fixtures/test.example.com-key.pem.
 # Allow only this already-public test key, never arbitrary PEM files or paths.
 PUBLIC_TEST_KEY_BLOBS = {

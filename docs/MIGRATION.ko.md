@@ -22,6 +22,7 @@ PCPM의 원본 f1257934를 기준으로 통합한 뒤 당시 정식 릴리스 v1
    `ADMIN_PASSWORD` → `ICPM_ADMIN_PASSWORD`, `OAUTH_CLIENT_ID` → `ICPM_OAUTH_CLIENT_ID`,
    `OAUTH_CLIENT_SECRET` → `ICPM_OAUTH_CLIENT_SECRET`으로 루트 `.env`에 입력한다.
    PCPM도 같은 순서로 최종 값을 읽고 `PCPM_` 접두사를 붙인다.
+   현재 기본 구성에서는 `OAUTH_CLIENT_*` 대신 각 앱의 `VERIFIED_OIDC_*` 네 값을 사용한다.
 3. 기존 Tailscale 키는 `TS_AUTHKEY`, Anubis의 `ED25519_PRIVATE_KEY_HEX`는
    `ANUBIS_PRIVATE_KEY_HEX`로 입력한다. GeoIP 계정/키에는 `ICPM_` 또는 `PCPM_` 접두사를 붙인다.
 4. 기존 루트의 프로파일, ClickHouse 비밀번호, BASE_URL과 SESSION_SECRET을 보존한다.
@@ -167,7 +168,7 @@ docker ps --no-trunc --format '{{.Names}} {{.Image}}'
 - 기존 서비스 관리 방식과 systemd 타이머를 함께 전환한다. 같은 서버에서 두 구성을 동시에 올리지 않는다.
 - 새 설치 경로에서 `python3 deployment/validate.py`로 실제 비밀값/방화벽 계약을 검사한다.
   이후 계획한 점검 시간에 서비스를 전환하고 네임스페이스 의존 서비스도 함께 재생성한다.
-- 두 관리 UI 로그인, OAuth 역할 동기화, Authentik 보호 경로, 외부 Anubis, 인증서,
+- 두 관리 UI 로그인, OAuth 역할 동기화, Keycloak 보호 경로, 외부 Anubis, 인증서,
   오류 페이지의 진단 복사, Metrics, ClickHouse를 확인한다. 관측기 systemd 경로도 확인한다.
 
 이전 투표 수집기가 있는 설치에서는 전환 후 다음 명령으로 해당 컨테이너를 정리한다. 기존 투표 기록은 명명된 볼륨에 남는다.
@@ -198,7 +199,7 @@ python3 deployment/validate.py --live
 systemctl status cpm-tailnet-observer.timer
 ```
 
-`--live`는 Authentik relay를 포함한 서비스 계약, 실제 네트워크 namespace 연결과
+`--live`는 Keycloak 단독 서비스 계약, 실제 네트워크 namespace 연결과
 두 web의 ClickHouse 연결을 검사한다. 추가로 두 관리 UI 로그인과 인증된 API 조회,
 OAuth 제공자 discovery, 기존 DB 무결성·주요 데이터 개수·프록시 호스트 보존을 확인한다.
 OAuth discovery 성공만으로 실제 사용자의 SSO 로그인·역할 동기화까지 검증되지는 않는다.
