@@ -16,7 +16,7 @@ for component in "$@"; do
   image=$(python3 "$ROOT/scripts/images.py" "$component")
   case "$component" in
     web|caddy)
-      APP_VERSION="$APP_VERSION" "$ROOT/deployment/brotli/build-secure-$component.sh" "$image"
+      APP_VERSION="$APP_VERSION" "$ROOT/deployment/security-hardening/build-secure-$component.sh" "$image"
       ;;
     anubis)
       docker build --network "${CPM_BUILD_NETWORK:-host}" \
@@ -26,15 +26,15 @@ for component in "$@"; do
         -f "$APP/docker/anubis/Dockerfile" -t "$image-base" "$APP"
       docker build --network "${CPM_BUILD_NETWORK:-host}" \
         --build-arg "BASE_IMAGE=$image-base" \
-        -f "$ROOT/deployment/brotli/anubis-secure.Dockerfile" \
-        -t "$image" "$ROOT/deployment/brotli"
+        -f "$ROOT/deployment/security-hardening/anubis-secure.Dockerfile" \
+        -t "$image" "$ROOT/deployment/security-hardening"
       ;;
     netguard)
       docker build --network "${CPM_BUILD_NETWORK:-host}" -t "$image" "$ROOT/deployment/netguard"
       ;;
     clickhouse)
       docker build --network "${CPM_BUILD_NETWORK:-host}" \
-        -f "$ROOT/deployment/brotli/clickhouse-secure.Dockerfile" -t "$image" "$ROOT/deployment/brotli"
+        -f "$ROOT/deployment/security-hardening/clickhouse-secure.Dockerfile" -t "$image" "$ROOT/deployment/security-hardening"
       ;;
   esac
   printf 'Built %s\n' "$image"

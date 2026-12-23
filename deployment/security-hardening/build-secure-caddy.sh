@@ -7,7 +7,7 @@ security_source_directory="$script_directory/caddy-go-security"
 python3 "$root_directory/scripts/app-source.py" check
 revision=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["patched_tree"][:12])' "$root_directory/patches/caddy-proxy-manager/upstream.json")
 caddy_tree=$(git -C "$source_directory" rev-parse 'HEAD:docker/caddy')
-if [ "$caddy_tree" != "aebcdafc89a1096bb859928b51b03ae98a9c9ab4" ]; then
+if [ "$caddy_tree" != "f2f90142b2e207a073ed2a75bbc6a43e3f7360ee" ]; then
   echo "Review the Caddy security overrides against the changed docker/caddy source before building." >&2
   exit 1
 fi
