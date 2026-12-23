@@ -62,7 +62,7 @@ def main():
 
         try:
             apply(DEFAULTS)
-            theme = (ROOT / 'deployment/brotli/anubis/theme.css').read_text()
+            theme = (ROOT / 'deployment/security-hardening/anubis/theme.css').read_text()
             revision = hashlib.sha256(theme.encode()).hexdigest()[:16]
             published = json.loads(execute("""
                 const origin = 'http://127.0.0.1:8923';

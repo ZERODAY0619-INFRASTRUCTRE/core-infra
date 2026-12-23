@@ -40,7 +40,7 @@ Compose의 `environment`는 `.env`의 접두사 변수를 각 서비스가 기�
 1. 기존 프로젝트 이름과 볼륨 연결을 먼저 기록한다. CPM 운영 유닛은 `-p cpm`을 사용한다.
    컨테이너 이름을 바꾸려고 프로젝트 이름을 변경하면 다른 볼륨을 사용할 수 있다.
 2. `./scripts/build.sh all`로 관리 웹, Caddy, Anubis, NetGuard와 ClickHouse를 빌드한다.
-   GeoIPUpdate를 사용하는 환경은 `deployment/brotli/build-brotli-images.sh`도 실행한다.
+   GeoIPUpdate를 사용하는 환경은 `deployment/security-hardening/build-brotli-images.sh`도 실행한다.
    `python3 scripts/images.py web`처럼 구성 요소별 기본 빌드 태그를 확인한다.
 3. 기존 `.env`의 `CPM_WEB_IMAGE`, `CPM_CADDY_IMAGE`, `CPM_ANUBIS_IMAGE`를 확인한다.
    기본 빌드를 사용하면 이 세 항목을 비운다. 다른 저장소의 이미지를 사용하면 전체 참조와

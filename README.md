@@ -68,9 +68,9 @@ DNS에서 쓰는 이름은 표시 이름 옆에 괄호로 병기할 수 있다.
 웹 이미지를 빌드한다. 별도 보안 패치를 다시 적용하지 않는다. Bun 1.4.5와 갱신된 잠금 파일을 사용한다.
 Caddy는 Go 1.27.5, Coraza 3.8.1 및 x/net 0.65.0으로 다시 빌드한다. Anubis는 공식 1.29.1 실행 파일과 Bun 1.4.5를 사용하고 Debian 패키지를 갱신한다. 의존성 변경은 원본 앱 패치 시리즈에 포함된다.
 
-`deployment/brotli/build-brotli-images.sh`는 공식 Alpine APK의 SHA-256을 검사한 뒤,
-GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpine 패키지를 갱신한다. ClickHouse는 `deployment/brotli/clickhouse-secure.Dockerfile`로 기존 서버 버전을 유지하며 빌드한다.
-`deployment/brotli/build-bun-images.sh`는 이 호스트의 기존 웹·Anubis 이미지 ID를
+`deployment/security-hardening/build-brotli-images.sh`는 공식 Alpine APK의 SHA-256을 검사한 뒤,
+GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpine 패키지를 갱신한다. ClickHouse는 `deployment/security-hardening/clickhouse-secure.Dockerfile`로 기존 서버 버전을 유지하며 빌드한다.
+`deployment/security-hardening/build-bun-images.sh`는 이 호스트의 기존 웹·Anubis 이미지 ID를
 검사한 뒤 Bun만 교체하는 긴급 복구용 빌드다. 새 앱 빌드에는 `scripts/build.sh`를 사용한다.
 
 Compose의 웹 서비스에는 자동 빌드 설정이 없다. 배포 전 보안 이미지를 빌드하고,
