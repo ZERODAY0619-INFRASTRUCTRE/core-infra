@@ -475,7 +475,7 @@ pub fn parse(text: &str) -> io::Result<Settings> {
         &mut values,
         "prefill_bytes_budget",
         0,
-        67_108_864,
+        100_000_000,
         1_048_576,
     )? as usize;
     let aging_seconds = optional(&mut values, "aging_seconds", 1, 600, 60)?;
@@ -570,11 +570,13 @@ fn optional_first_byte_and_scheduler_settings_preserve_compatibility() {
     assert!(legacy.model_aggregation.is_none());
     assert!(legacy.response_cache.is_none());
 
-    let disabled =
-        parse(&text.replace("prefill_bytes_budget = 1048576", "prefill_bytes_budget = 0")).unwrap();
+    let budget = "prefill_bytes_budget = 100000000";
+    let disabled = parse(&text.replace(budget, "prefill_bytes_budget = 0")).unwrap();
     assert_eq!(disabled.server.prefill_bytes_budget, 0);
+    assert!(parse(&text.replace(budget, "prefill_bytes_budget = 100000001")).is_err());
 
     let full = parse(text).unwrap();
+    assert_eq!(full.server.prefill_bytes_budget, 100_000_000);
     assert_eq!(full.server.policy.gap_delay_limit, 120);
     assert_eq!(full.server.policy.gap_expiry, 600);
     assert!(full.routes.iter().all(|r| r.health.is_some()));
