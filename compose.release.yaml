@@ -1,2 +1,17 @@
 # NetGuard uses the production CPM project and its existing named volumes.
 name: cpm
+
+services:
+  pcpm-web:
+    # The private release adds the Vaultwarden SNI handler to the manager.
+    image: localhost/tomori/ingressi:2.13.0-oidc-r3
+    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-web-2.13.0-oidc-r3
+    pull_policy: never
+  pcpm-caddy:
+    volumes:
+      - type: bind
+        source: /var/lib/vaultwarden/native-socket
+        target: /run/forward
+        read_only: true
+        bind:
+          create_host_path: false
