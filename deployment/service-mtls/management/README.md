@@ -27,15 +27,17 @@ TCP 터널만 연결하면 앱은 수신 프록시의 주소를 보거나 사용
    와일드카드나 공용 주소는 사용하지 않는다. 로컬 Caddy 이미지 ID를 확인한 뒤
    `docker compose config --quiet`와 `docker compose up -d`를 실행한다.
    소유자를 교체할 때는 수신기도 새 네임스페이스에서 다시 생성한다.
-3. [방화벽 추가 규칙](guard.nft) 앞에 nftables의 `define`으로 `admin_address`와 `admin_peers`를
-   2단계와 같은 값으로 지정한다. `admin_relay`는 Tailscale 컨테이너가 ICPM 브리지에서 쓰는 고정 IPv4다.
-   예를 들어 `define admin_address = <IPv4>`에서 자리표시자를 실제 주소로 바꾼다.
-   주소와 CIDR을 검증하고 전체 설정을 공개 저장소 밖에서만 조립한다.
+3. [Tailscale 템플릿](../../../config/templates/policy/tailscale.nft.tmpl)에 관리망 규칙이 포함돼 있다.
+   `METRICS_LISTEN_IP`는 2단계의 `ADMIN_ADDRESS`와 같아야 한다. `admin_peers`와 `ADMIN_PEERS`의 범위도 대조한다.
+   `admin_relay`는 Tailscale 컨테이너가 ICPM 브리지에서 쓰는 고정 IPv4다.
+   기본 템플릿은 PCPM의 로컬 재접속만 3001에서 26902로 보낸다. 전용 Caddy의 22902 → 21902 경로는 그대로 둔다.
+   별도 26902 수신기가 없는 [기본 터널 예제](plan.example.json)에서는 [기존 규칙](guard.nft)처럼
+   `management_relay`의 목적지를 21902로 조정한다. 규칙을 두 번 덧붙이지 않는다.
 4. 기존 템플릿과 생성 파일을 백업하고 자동 복귀를 예약한다.
-   비공개 배포본의 `config/templates/policy/tailscale.nft.tmpl` 끝에 3단계 내용을 한 번만 덧붙인다.
-   별도 출력 디렉터리로 설정을 생성한다. 기존 정책과 비교해 추가 규칙 외에 차이가 없는지 확인한다.
-   네임스페이스 안에서 `nft --check`로 전체 교체와 추가 규칙을 각각 검사한다.
-   실행 중에는 추가 규칙만 한 트랜잭션으로 적용한다. 기존 단일 파일 마운트와 다음 기동용 파일을 모두 확인한다.
+   별도 출력 디렉터리에 렌더링한 뒤 `management_relay` 체인이 한 번만 정의됐는지 확인한다.
+   Tailscale 네임스페이스에서 전체 교체안을 `nft --check`로 검사한다.
+   적용 후 마운트된 정책과 다음 기동용 파일을 대조한다. 운영 호스트에서는
+   `/opt/infra-mldsa87/bin/management-link verify`로 여섯 경로의 HTTP 307 응답을 확인한다.
 5. 직접 접속 두 경로와 기존 HTTPS 두 경로를 확인한다. `activate`, `check` 후
    기존 연결이 끝나면 평문 연결이 없는지 확인한다. 상위 절차에 따라 부팅 보호와 정기 검사를 활성화한다.
    접속자 IP와 원래 호스트, 로그인 이동, 헬스 체크와 차단 정책을 확인한 뒤에만 자동 복귀를 해제한다.
