@@ -45,7 +45,7 @@ caddy adapt --config "$candidate/Caddyfile" --adapter caddyfile > "$candidate/fr
 
 ```sh
 docker build -t localhost/tomori/netguard:0.2.0-sso deployment/keycloak/guard
-docker build --platform linux/arm64 -t localhost/tomori/keycloak:26.8.2-jdk25-uds deployment/keycloak/server
+docker build --platform linux/arm64 -t localhost/tomori/keycloak:26.8.4-jdk25-uds deployment/keycloak/server
 docker compose --env-file "$SSO_ENV" -f deployment/keycloak/compose.yaml \
   -f deployment/keycloak/compose.names.yaml config --quiet
 ```

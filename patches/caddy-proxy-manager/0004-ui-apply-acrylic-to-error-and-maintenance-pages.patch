@@ -1,7 +1,7 @@
-From 2cef9011e0861b407453191c6bf1ded7aad7dbe4 Mon Sep 17 00:00:00 2001
+From ee3f158bed6add44f62b21f1eb022e728bc6c25b Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 04/11] ui: apply acrylic to error and maintenance pages
+Subject: [PATCH 04/12] ui: apply acrylic to error and maintenance pages
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
 

@@ -1,7 +1,7 @@
-From eee7389b7e73ec3305e0ed50e1790411ae52e7fb Mon Sep 17 00:00:00 2001
+From 865e20276db3e552dba8f9ee2f2045ac463c45cd Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Fri, 4 Dec 2026 08:26:47 +0900
-Subject: [PATCH 01/11] infra: preserve TOMORI deployment behavior on Ingressi
+Subject: [PATCH 01/12] infra: preserve TOMORI deployment behavior on Ingressi
  2.12.0
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>

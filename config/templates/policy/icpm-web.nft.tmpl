@@ -18,7 +18,7 @@ table inet cpm {
         meta nfproto ipv6 drop
         ct state established,related accept
         oifname "lo" ip daddr 127.0.0.1 accept
-        # Authentik discovery, token, userinfo and signing keys via the public SSO TLS frontend.
+        # OIDC discovery, token, userinfo and signing keys via the public SSO TLS frontend.
         NETGUARD_ALLOW
     }
 }

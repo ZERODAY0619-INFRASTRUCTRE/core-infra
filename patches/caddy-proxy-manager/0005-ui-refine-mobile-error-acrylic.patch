@@ -1,7 +1,7 @@
-From 8f4cdbbe4dcfe8d99c6a586072524263d18afd85 Mon Sep 17 00:00:00 2001
+From f7971378a49af4d96e41f295c8b474cc5ac9b26d Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 05/11] ui: refine mobile error acrylic
+Subject: [PATCH 05/12] ui: refine mobile error acrylic
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
 

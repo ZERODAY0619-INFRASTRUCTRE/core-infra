@@ -1,7 +1,7 @@
-From 5c7e479e8085c384792038defd40aaff9b29c574 Mon Sep 17 00:00:00 2001
+From 9356b33245431c8606e28c64c79e43abb4479c03 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Sun, 13 Dec 2026 05:01:30 +0900
-Subject: [PATCH 11/11] build: pin the web and Anubis images to Bun 1.4.5
+Subject: [PATCH 11/12] build: pin the web and Anubis images to Bun 1.4.5
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>
 

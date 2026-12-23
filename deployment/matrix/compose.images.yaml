@@ -12,8 +12,8 @@ services:
     pull_policy: never
   homeserver:
     security_opt: [no-new-privileges:true]
-    container_name: ${COMPOSE_PROJECT_NAME}-homeserver-1.167.0-oidc
-    image: localhost/tomori/synapse:1.167.0-oidc
+    container_name: ${COMPOSE_PROJECT_NAME}-homeserver-1.167.1-oidc
+    image: localhost/tomori/synapse:1.167.1-oidc
     pull_policy: never
   bridge:
     security_opt: [no-new-privileges:true]

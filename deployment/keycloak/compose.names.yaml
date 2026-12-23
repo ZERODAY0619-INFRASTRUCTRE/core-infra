@@ -7,8 +7,8 @@ services:
     image: &guard localhost/tomori/netguard:0.2.0-sso
     container_name: ${COMPOSE_PROJECT_NAME}-front-guard-0.2.0-sso
   keycloak:
-    image: localhost/tomori/keycloak:26.8.2-jdk25-uds
-    container_name: ${COMPOSE_PROJECT_NAME}-keycloak-26.8.2-jdk25-uds
+    image: localhost/tomori/keycloak:26.8.4-jdk25-uds
+    container_name: ${COMPOSE_PROJECT_NAME}-keycloak-26.8.4-jdk25-uds
   keycloak-guard:
     image: *guard
     container_name: ${COMPOSE_PROJECT_NAME}-keycloak-guard-0.2.0-sso

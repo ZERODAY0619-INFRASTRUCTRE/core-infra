@@ -48,7 +48,7 @@ cp -n .env.example .env
 | --- | --- | --- |
 | 관리 웹 | `localhost/tomori/ingressi:2.13.0-oidc-r1` | `cpm-icpm-web-2.13.0-oidc-r1` |
 | Caddy | `localhost/tomori/caddy:2.11.9-coraza-r2` | `cpm-pcpm-caddy-2.11.9-coraza-r2` |
-| Keycloak | `localhost/tomori/keycloak:26.8.2-jdk25-uds` | `sso-keycloak-26.8.2-jdk25-uds` |
+| Keycloak | `localhost/tomori/keycloak:26.8.4-jdk25-uds` | `sso-keycloak-26.8.4-jdk25-uds` |
 
 `python3 scripts/images.py web`는 공개 Compose 기본값에서 웹 이미지 이름을 읽는다.
 빌드와 CI도 이 도구로 같은 태그를 사용한다. 원본 소스 식별자는 패치 명세와 이미지의 OCI revision 레이블에서 확인한다.
@@ -66,7 +66,7 @@ DNS에서 쓰는 이름은 표시 이름 옆에 괄호로 병기할 수 있다.
 
 `scripts/build.sh`는 보안 의존성 갱신이 포함된 앱 패치 시리즈를 검증한 뒤
 웹 이미지를 빌드한다. 별도 보안 패치를 다시 적용하지 않는다. Bun 1.4.5와 갱신된 잠금 파일을 사용한다.
-Caddy는 Go 1.27.5, Coraza 3.8.1 및 x/net 0.65.0으로 다시 빌드한다. Anubis는 공식 1.29.0 실행 파일과 Bun 1.4.5를 사용하고 Debian 패키지를 갱신한다. 의존성 변경은 원본 앱 패치 시리즈에 포함된다.
+Caddy는 Go 1.27.5, Coraza 3.8.1 및 x/net 0.65.0으로 다시 빌드한다. Anubis는 공식 1.29.1 실행 파일과 Bun 1.4.5를 사용하고 Debian 패키지를 갱신한다. 의존성 변경은 원본 앱 패치 시리즈에 포함된다.
 
 `deployment/brotli/build-brotli-images.sh`는 공식 Alpine APK의 SHA-256을 검사한 뒤,
 GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpine 패키지를 갱신한다. ClickHouse는 `deployment/brotli/clickhouse-secure.Dockerfile`로 기존 서버 버전을 유지하며 빌드한다.
@@ -92,23 +92,15 @@ ID 토큰의 `iss`와 일치하는 HTTPS 발급자 주소를, `VERIFIED_OIDC_AUD
 같은 origin이어야 한다. 네 값은 사이트의 비공개 배포 설정에 보관한다.
 
 선택한 공급자는 로그인 화면의 첫 번째 버튼이 된다. 앱은 인증 코드 교환에서 받은 ES512 ID
-토큰의 서명과 nonce를 검증하고 사용자 정보의 `sub`를 대조한다. 공급자 ID를 비워 두면
-기존 로그인 순서를 사용한다. 기존 OAuth 설정은 예비 공급자에 계속 적용된다.
+토큰의 서명과 nonce를 검증하고 사용자 정보의 `sub`를 대조한다. 네 값이 모두 없으면 기동이
+중단된다.
 
-PCPM의 네 값이 모두 있으면 `netguard-compose@cpm.service`는 Authentik 릴레이를 먼저
-기동하고 나머지 서비스의 준비 상태를 기다린다. 릴레이 이미지가 없거나 원격 outpost가
-응답하지 않아도 PCPM은 기동한다. 다른 필수 서비스가 실패하면 기동도 실패한다.
-기동 후 릴레이를 한 번 더 시도한다. 릴레이 상태는 `docker compose -p cpm ps --all pcpm-authentik-relay`로
-확인한다. outpost가 복구되면 기존 Authentik 보호 경로가 다시 요청을 처리한다.
-PCPM 값을 비워 둔 배포에서는 기존과 같이 릴레이가 정상이어야 PCPM이 기동한다.
+### Keycloak 단독 구성
 
-### Authentik을 사용하지 않는 별도 배포
-
-기존 로그인과 계정 복구에 outpost가 필요한 동안은 위 구성을 유지한다.
-두 관리 앱에 Keycloak 공급자를 등록했고 기존 경로가 모두 이전된 배포에서만
-[`--keycloak-only` 절차](docs/ENV.ko.md#keycloak-단독-구성)를 사용한다.
-이 구성은 릴레이, 기존 OAuth 환경변수와 Authentik 전용 Anubis 예외를 제외한다.
-기존 계정이나 데이터베이스에 등록된 공급자를 삭제하지 않는다.
+기본 구성은 Keycloak만 사용한다. 두 관리 앱에 Keycloak 공급자를 등록하고 각 앱의
+`VERIFIED_OIDC_` 네 값을 모두 입력한다. 릴레이, 기존 OAuth 환경변수와 Authentik 전용
+Anubis 예외는 기본 구성에 포함되지 않는다. 기존 계정이나 데이터베이스에 등록된 공급자를
+삭제하지 않는다. 절차는 [Keycloak 단독 구성](docs/ENV.ko.md#keycloak-단독-구성)을 따른다.
 
 ## GitHub Actions 검증
 
@@ -150,18 +142,17 @@ Caddy가 보내는 기본 오류 응답은 필요한 스타일을 HTML에 포함
 
 ## 2026-12-04 운영 버전
 
-이 릴리스는 Caddy 2.11.9, ClickHouse 26.9.54.4, Synapse 1.167.0, PostgreSQL 17.12와 18.7, Tailscale 1.106.5를 기준으로 한다. 운영 호스트에서 실제로 실행 중인 이미지와 버전은 별도 배포 목록으로 확인한다.
+이 릴리스는 Caddy 2.11.9, ClickHouse 26.9.59.12, Synapse 1.167.1, PostgreSQL 17.12와 18.7, Tailscale 1.106.6를 기준으로 한다. 운영 호스트에서 실제로 실행 중인 이미지와 버전은 별도 배포 목록으로 확인한다.
 
 | VPS 서비스 | 배포 버전 |
 | --- | --- |
-| 인증 | Authentik 2026.11.0, PostgreSQL 18.7 |
-| 관측 | Grafana 13.3.2, Loki 3.7.11, OpenTelemetry Collector 0.166.0, Caddy 2.11.9 |
+| 관측 | Grafana 13.4.1, Loki 3.7.11, OpenTelemetry Collector 0.166.0, Caddy 2.11.9 |
 | The Lounge | 4.5.2 |
-| MonitoRSS 7.5.1 저장소와 메시지 큐 | MongoDB 9.0.8, PostgreSQL 18.7, RabbitMQ 4.4.1, Redis 8.12.0 |
+| MonitoRSS 7.5.1 저장소와 메시지 큐 | MongoDB 9.0.8, PostgreSQL 18.7, RabbitMQ 4.4.2, Redis 8.12.0 |
 
 기존 설치에서 구성을 렌더링하기 전에 로컬 환경 파일에 모니터링 클라이언트의 Tailscale 주소를 `METRICS_SCRAPER_IP`로, CPM Tailscale 컨테이너 주소를 `METRICS_LISTEN_IP`로 지정한다.
 
-`deployment/vps/<서비스>/compose.images.yml`은 해당 서비스의 기존 Compose 파일과 운영 오버라이드 뒤에 추가한다. 기존 볼륨·환경·서비스 정의가 필요하다. Grafana, Authentik 및 MonitoRSS feed-requests의 커스텀 이미지는 각 디렉터리에서 해당 오버라이드의 이미지 이름으로 빌드한다. Matrix 보안 이미지 레시피는 `deployment/matrix/`에 있다.
+`deployment/vps/<서비스>/compose.images.yml`은 해당 서비스의 기존 Compose 파일과 운영 오버라이드 뒤에 추가한다. 기존 볼륨·환경·서비스 정의가 필요하다. Grafana 및 MonitoRSS feed-requests의 커스텀 이미지는 각 디렉터리에서 해당 오버라이드의 이미지 이름으로 빌드한다. Matrix 보안 이미지 레시피는 `deployment/matrix/`에 있다.
 
 ### Netguard 재시작 복구
 

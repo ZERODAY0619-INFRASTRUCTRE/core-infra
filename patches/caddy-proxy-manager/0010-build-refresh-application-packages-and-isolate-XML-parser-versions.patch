@@ -1,7 +1,7 @@
-From 7ab6932630d8f3f1f35a3eea6e2ca47dc64732fe Mon Sep 17 00:00:00 2001
+From 8cd7eb685572699c903edcaa2bc8c4bb469cc3cd Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Sun, 13 Dec 2026 04:58:46 +0900
-Subject: [PATCH 10/11] build: refresh application packages and isolate XML
+Subject: [PATCH 10/12] build: refresh application packages and isolate XML
  parser versions
 
 From: CPM Patch Builder <cpm-patch-builder@localhost>

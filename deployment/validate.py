@@ -2,6 +2,7 @@
 """Read-only Compose contract and nft syntax checks; never print secrets."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -12,20 +13,19 @@ ROOT = Path(__file__).resolve().parent.parent
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
 
-def validate_live_namespaces(services, compose, keycloak_only):
+def validate_live_namespaces(services, compose):
     """Catch healthy sidecars still attached to a replaced guard container."""
     ids = run(*compose, "ps", "--all", "--quiet").split()
     assert ids, "No deployed containers found"
     containers = json.loads(run("docker", "inspect", *ids))
     deployed = {c["Config"]["Labels"]["com.docker.compose.service"]: c for c in containers}
-    if keycloak_only:
-        assert "pcpm-authentik-relay" not in deployed, "The project still has an Authentik relay"
-        for name in ("icpm-web", "pcpm-web"):
-            live = dict(item.split("=", 1) for item in deployed[name]["Config"]["Env"] if "=" in item)
-            assert not any(live.get(key) for key in ("OAUTH_ISSUER", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET"))
-            for field in ("PROVIDER_ID", "AUDIENCE", "ISSUER", "JWKS_URI"):
-                key = "INGRESSI_VERIFIED_OIDC_" + field
-                assert live.get(key) == services[name]["environment"][key], f"Unexpected {name} {field}"
+    assert "pcpm-authentik-relay" not in deployed, "The project still has an Authentik relay"
+    for name in ("icpm-web", "pcpm-web"):
+        live = dict(item.split("=", 1) for item in deployed[name]["Config"]["Env"] if "=" in item)
+        assert not any(live.get(key) for key in ("OAUTH_ISSUER", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET"))
+        for field in ("PROVIDER_ID", "AUDIENCE", "ISSUER", "JWKS_URI"):
+            key = "INGRESSI_VERIFIED_OIDC_" + field
+            assert live.get(key) == services[name]["environment"][key], f"Unexpected {name} {field}"
     for name, service in services.items():
         target = service.get("network_mode", "")
         if not target.startswith("service:"):
@@ -48,16 +48,14 @@ def validate_live_namespaces(services, compose, keycloak_only):
 def main():
     sys.path.insert(0, str(ROOT / "scripts"))
     from images import check_names
-    from site_config import settings, render
+    from site_config import check_keycloak_services, settings, render
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
-    parser.add_argument("--keycloak-only", action="store_true", help="Validate the deployment without the recovery relay.")
     args = parser.parse_args()
-    site = settings(ROOT / ".env", keycloak_only=args.keycloak_only)
-    render(site, ROOT / "deployment/generated", keycloak_only=args.keycloak_only)
+    site = settings(ROOT / ".env")
+    check_keycloak_services(ROOT / ".env", os.environ, site["SSO_HOST"])
+    render(site, ROOT / "deployment/generated")
     compose = ["docker", "compose", "--env-file", str(ROOT / ".env"), "-f", str(ROOT / "compose.yaml")]
-    if args.keycloak_only:
-        compose.extend(["-f", str(ROOT / "compose.keycloak-only.yaml")])
     config = json.loads(run(*compose, "config", "--format", "json"))
     check_names(config)
     services = config["services"]
@@ -65,18 +63,15 @@ def main():
     assert analytics <= {"icpm-clickhouse", "pcpm-clickhouse"}
     geoip = {name for name in services if name.endswith("-geoipupdate")}
     assert geoip <= {"icpm-geoipupdate", "pcpm-geoipupdate"}
-    required = 13 if args.keycloak_only else 14
+    required = 13
     assert len(services) == required + len(analytics) + len(geoip), "Unexpected service count"
-    assert ("pcpm-authentik-relay" in services) == (not args.keycloak_only)
+    assert "pcpm-authentik-relay" not in services
     # Public SSO issuer and the two narrowly scoped TLS paths must move together.
     sso_host = site["SSO_HOST"]
     for prefix, address in (("icpm", site["PUBLIC_BIND_IP"]), ("pcpm", "172.30.81.2")):
         environment = services[prefix + "-web"]["environment"]
-        if args.keycloak_only:
-            assert environment["INGRESSI_VERIFIED_OIDC_ISSUER"].startswith(f"https://{sso_host}/")
-            assert not any(key in environment for key in ("OAUTH_ISSUER", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET"))
-        else:
-            assert environment["OAUTH_ISSUER"] == f"https://{sso_host}/application/o/{prefix}/"
+        assert environment["INGRESSI_VERIFIED_OIDC_ISSUER"].startswith(f"https://{sso_host}/")
+        assert not any(key in environment for key in ("OAUTH_ISSUER", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET"))
         assert f"{sso_host}={address}" in services[prefix + "-web-net"]["extra_hosts"]
         policy = (ROOT / "deployment/generated/policy" / f"{prefix}-web.nft").read_text()
         assert f"ip daddr {address} tcp dport 443 accept" in policy
@@ -92,7 +87,7 @@ def main():
         assert service["restart"] == "no", "Restart can bypass health gates"
         assert not service.get("privileged")
         assert not any("docker.sock" in v.get("source", "") for v in service.get("volumes", []))
-        if name in {"pcpm-caddy", "pcpm-authentik-relay"}:
+        if name == "pcpm-caddy":
             assert service["depends_on"]["tailscale"]["condition"] == "service_healthy"
         if name.endswith("-namespace"):
             assert service["cap_drop"] == ["ALL"] and not service.get("cap_add")
@@ -120,16 +115,6 @@ def main():
             assert "--advertise-exit-node=false" in service["environment"]["TS_EXTRA_ARGS"]
             if not service["environment"].get("TS_AUTHKEY"):
                 print("NOTE: Fill TS_AUTHKEY in the root .env before first start.")
-        elif name == "pcpm-authentik-relay":
-            assert not service.get("ports") and not service.get("networks")
-            assert not service.get("cap_add")
-            assert set(service["cap_drop"]) == {"ALL"}
-            assert service["network_mode"] == "service:pcpm-caddy-namespace"
-            assert service["read_only"]
-            assert service["depends_on"]["pcpm-caddy-net"]["condition"] == "service_healthy"
-            assert service["command"] == ["caddy", "run", "--config", "/etc/caddy/authentik-outpost.Caddyfile", "--adapter", "caddyfile"]
-            assert len(service["volumes"]) == 1 and service["volumes"][0]["read_only"]
-            assert services["pcpm-web"]["depends_on"][name]["condition"] == "service_healthy"
         elif name == "pcpm-anubis":
             assert not service.get("ports") and not service.get("networks")
             assert not service.get("cap_add")
@@ -206,7 +191,7 @@ def main():
         run("nft", "--check", "--file", str(rules))
         print(f"PASS: nft syntax {name}")
     if args.live:
-        validate_live_namespaces(services, compose, args.keycloak_only)
+        validate_live_namespaces(services, compose)
         print("Live namespaces and ClickHouse connectivity verified; authenticated API behavior and tailnet ACLs are not checked here.")
     else:
         print("Static checks only; use --live after deployment to check namespace attachment and ClickHouse connectivity.")

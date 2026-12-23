@@ -77,8 +77,8 @@ services:
       - ./deployment/generated/policy/tailscale.nft:/etc/cpm/rules.nft:ro
 
   tailscale:
-    container_name: ${COMPOSE_PROJECT_NAME}-tailscale-1.106.5-tailnet
-    image: tailscale/tailscale@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
+    container_name: ${COMPOSE_PROJECT_NAME}-tailscale-1.106.6-tailnet
+    image: tailscale/tailscale@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     restart: "no"
     network_mode: service:tailscale-namespace
     cap_drop: [ALL]
@@ -171,19 +171,16 @@ services:
       SESSION_SECRET: ${ICPM_SESSION_SECRET:-}
       ADMIN_USERNAME: ${ICPM_ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ICPM_ADMIN_PASSWORD:-}
-      OAUTH_CLIENT_ID: ${ICPM_OAUTH_CLIENT_ID:-}
-      OAUTH_CLIENT_SECRET: ${ICPM_OAUTH_CLIENT_SECRET:-}
-      INGRESSI_VERIFIED_OIDC_PROVIDER_ID: ${ICPM_VERIFIED_OIDC_PROVIDER_ID:-}
-      INGRESSI_VERIFIED_OIDC_ISSUER: ${ICPM_VERIFIED_OIDC_ISSUER:-}
-      INGRESSI_VERIFIED_OIDC_AUDIENCE: ${ICPM_VERIFIED_OIDC_AUDIENCE:-}
-      INGRESSI_VERIFIED_OIDC_JWKS_URI: ${ICPM_VERIFIED_OIDC_JWKS_URI:-}
+      INGRESSI_VERIFIED_OIDC_PROVIDER_ID: ${ICPM_VERIFIED_OIDC_PROVIDER_ID:?Set ICPM_VERIFIED_OIDC_PROVIDER_ID}
+      INGRESSI_VERIFIED_OIDC_ISSUER: ${ICPM_VERIFIED_OIDC_ISSUER:?Set ICPM_VERIFIED_OIDC_ISSUER}
+      INGRESSI_VERIFIED_OIDC_AUDIENCE: ${ICPM_VERIFIED_OIDC_AUDIENCE:?Set ICPM_VERIFIED_OIDC_AUDIENCE}
+      INGRESSI_VERIFIED_OIDC_JWKS_URI: ${ICPM_VERIFIED_OIDC_JWKS_URI:?Set ICPM_VERIFIED_OIDC_JWKS_URI}
       CPM_EDGE_LABEL: Internal proxy
       <<: *web-env
       ANUBIS_PROTECTED_DOMAIN: ""
       AUTH_ALLOW_OAUTH_REGISTRATION: "true"
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-0}
       CADDY_API_URL: http://caddy:2019
-      OAUTH_ISSUER: https://${SSO_HOST:?Set SSO_HOST}/application/o/icpm/
       BASE_URL: ${ICPM_BASE_URL:-http://cpm-tailnet:3000}
       NEXTAUTH_URL: ${ICPM_BASE_URL:-http://cpm-tailnet:3000}
     group_add: ["10000"]
@@ -270,34 +267,11 @@ services:
       retries: 6
       start_period: 15s
 
-  pcpm-authentik-relay:
-    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-authentik-relay-${CPM_CADDY_TAG:-2.11.9-coraza-r2}
-    <<: *app
-    image: ${CPM_CADDY_IMAGE:-localhost/tomori/caddy:${CPM_CADDY_TAG:-2.11.9-coraza-r2}}
-    network_mode: service:pcpm-caddy-namespace
-    read_only: true
-    tmpfs: [/tmp]
-    environment:
-      XDG_CONFIG_HOME: /tmp/config
-      XDG_DATA_HOME: /tmp/data
-    command: ["caddy", "run", "--config", "/etc/caddy/authentik-outpost.Caddyfile", "--adapter", "caddyfile"]
-    volumes:
-      - ./deployment/generated/authentik-outpost.Caddyfile:/etc/caddy/authentik-outpost.Caddyfile:ro
-    depends_on:
-      tailscale: {condition: service_healthy}
-      pcpm-caddy-net: {condition: service_healthy}
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "-O", "/dev/null", "http://127.0.0.1:8927/outpost.goauthentik.io/ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 10s
-
   pcpm-anubis:
-    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-anubis-${CPM_ANUBIS_TAG:-1.29.0-managed-r1}
+    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-anubis-${CPM_ANUBIS_TAG:-1.29.1-managed-r1}
     <<: *app
-    # Pinned Anubis v1.29.0 with a non-root runtime-settings supervisor.
-    image: ${CPM_ANUBIS_IMAGE:-localhost/tomori/anubis:${CPM_ANUBIS_TAG:-1.29.0-managed-r1}}
+    # Pinned Anubis v1.29.1 with a non-root runtime-settings supervisor.
+    image: ${CPM_ANUBIS_IMAGE:-localhost/tomori/anubis:${CPM_ANUBIS_TAG:-1.29.1-managed-r1}}
     user: "10001:10001"
     network_mode: service:pcpm-caddy-namespace
     read_only: true
@@ -335,12 +309,10 @@ services:
       SESSION_SECRET: ${PCPM_SESSION_SECRET:-}
       ADMIN_USERNAME: ${PCPM_ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${PCPM_ADMIN_PASSWORD:-}
-      OAUTH_CLIENT_ID: ${PCPM_OAUTH_CLIENT_ID:-}
-      OAUTH_CLIENT_SECRET: ${PCPM_OAUTH_CLIENT_SECRET:-}
-      INGRESSI_VERIFIED_OIDC_PROVIDER_ID: ${PCPM_VERIFIED_OIDC_PROVIDER_ID:-}
-      INGRESSI_VERIFIED_OIDC_ISSUER: ${PCPM_VERIFIED_OIDC_ISSUER:-}
-      INGRESSI_VERIFIED_OIDC_AUDIENCE: ${PCPM_VERIFIED_OIDC_AUDIENCE:-}
-      INGRESSI_VERIFIED_OIDC_JWKS_URI: ${PCPM_VERIFIED_OIDC_JWKS_URI:-}
+      INGRESSI_VERIFIED_OIDC_PROVIDER_ID: ${PCPM_VERIFIED_OIDC_PROVIDER_ID:?Set PCPM_VERIFIED_OIDC_PROVIDER_ID}
+      INGRESSI_VERIFIED_OIDC_ISSUER: ${PCPM_VERIFIED_OIDC_ISSUER:?Set PCPM_VERIFIED_OIDC_ISSUER}
+      INGRESSI_VERIFIED_OIDC_AUDIENCE: ${PCPM_VERIFIED_OIDC_AUDIENCE:?Set PCPM_VERIFIED_OIDC_AUDIENCE}
+      INGRESSI_VERIFIED_OIDC_JWKS_URI: ${PCPM_VERIFIED_OIDC_JWKS_URI:?Set PCPM_VERIFIED_OIDC_JWKS_URI}
       CPM_EDGE_LABEL: Public proxy
       <<: *web-env
       MAINTENANCE_MODE: ${MAINTENANCE_MODE:-0}
@@ -351,14 +323,12 @@ services:
       ANUBIS_ROAMING_HOSTS: dashboard.${ANUBIS_PROTECTED_DOMAIN:?Set ANUBIS_PROTECTED_DOMAIN}
       ANUBIS_API_HOSTS: dashboard.${ANUBIS_PROTECTED_DOMAIN:?Set ANUBIS_PROTECTED_DOMAIN}
       CADDY_API_URL: http://caddy:2019
-      OAUTH_ISSUER: https://${SSO_HOST:?Set SSO_HOST}/application/o/pcpm/
       BASE_URL: ${PCPM_BASE_URL:-http://cpm-tailnet:3001}
       NEXTAUTH_URL: ${PCPM_BASE_URL:-http://cpm-tailnet:3001}
     group_add: ["10000"]
     depends_on:
       pcpm-web-net: {condition: service_healthy}
       pcpm-caddy: {condition: service_healthy}
-      pcpm-authentik-relay: {condition: service_healthy}
       pcpm-anubis: {condition: service_healthy}
       pcpm-clickhouse: {condition: service_healthy, required: false}
     volumes:
@@ -377,9 +347,9 @@ services:
       start_period: 40s
 
   icpm-clickhouse:
-    container_name: ${COMPOSE_PROJECT_NAME}-icpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    container_name: ${COMPOSE_PROJECT_NAME}-icpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     <<: *app
-    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     profiles: [clickhouse]
     user: "101:101"
     network_mode: service:icpm-web-net
@@ -405,9 +375,9 @@ services:
       nofile: {soft: 262144, hard: 262144}
 
   pcpm-clickhouse:
-    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     <<: *app
-    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     profiles: [clickhouse]
     user: "101:101"
     network_mode: service:pcpm-web-net

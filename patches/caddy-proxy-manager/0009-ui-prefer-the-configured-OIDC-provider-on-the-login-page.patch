@@ -1,7 +1,7 @@
-From ba41176b3189c6f408f94907314d8c4e3bac1afa Mon Sep 17 00:00:00 2001
+From 0eef51a971d0747649c05e6c34a60ed0a0c49b34 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Sat, 12 Dec 2026 05:07:34 +0900
-Subject: [PATCH 09/11] ui: prefer the configured OIDC provider on the login
+Subject: [PATCH 09/12] ui: prefer the configured OIDC provider on the login
  page
 
 From: Codex <codex@localhost>

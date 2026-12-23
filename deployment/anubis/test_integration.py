@@ -19,7 +19,7 @@ import time
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = 'ghcr.io/techarohq/anubis@sha256:8828275668b7bc675679f100970f9714f731388fbbf66ae94de8aca952e3fc4a'
+IMAGE = 'ghcr.io/techarohq/anubis@sha256:077444e53e9b6b92ed8c6a71074b5327911109a6a8e1c87b57aa8ef03919f76d'
 DOMAIN = 'proxy.example.com'
 
 def run(*args):
@@ -120,8 +120,8 @@ def main():
             print('PASS: hostname case, default port and trailing-dot forms protected')
             for headers in [
                 {'X-Real-IP': '127.0.0.1', 'X-Anubis-Status': 'PASS', 'X-Cpm-Anubis-Verified': 'yes'},
-                {'User-Agent': 'Googlebot', 'X-Forwarded-Host': f'sso.{DOMAIN}', 'X-Forwarded-Uri': '/application/o/token/'},
-                {'X-Original-Uri': '/application/o/token/', 'Forwarded': 'for=127.0.0.1'},
+                {'User-Agent': 'Googlebot', 'X-Forwarded-Host': f'sso.{DOMAIN}', 'X-Forwarded-Uri': '/realms/fixture/protocol/openid-connect/token/'},
+                {'X-Original-Uri': '/realms/fixture/protocol/openid-connect/token/', 'Forwarded': 'for=127.0.0.1'},
             ]:
                 assert 'anubis_challenge' in request(extra=headers)[2]
             print('PASS: fake identity, User-Agent and forwarding headers do not bypass')
@@ -129,11 +129,12 @@ def main():
             assert request('/keep?x=1', plain=True)[0] == 308
             assert request('/keep?x=1', plain=True)[1]['location'] == f'https://dashboard.{DOMAIN}/keep?x=1'
             print('PASS: unrelated host unaffected; HTTP redirects to HTTPS')
-            for path in ['/application/o/token/', '/application/o/userinfo/', '/application/o/pcpm/jwks/',
-                         '/application/o/pcpm/.well-known/openid-configuration']:
+            for path in ['/realms/fixture/protocol/openid-connect/token/', '/realms/fixture/protocol/openid-connect/userinfo/',
+                         '/realms/fixture/protocol/openid-connect/certs',
+                         '/realms/fixture/.well-known/openid-configuration']:
                 assert request(path, host=f'sso.{DOMAIN}')[2].startswith('backend:'), path
                 assert 'anubis_challenge' in request(path)[2], path
-            for path in ['/api/v3/core/users/', '/application/o/authorize/', '/application/o/token/extra']:
+            for path in ['/api/v3/core/users/', '/realms/fixture/protocol/openid-connect/authorize/', '/realms/fixture/protocol/openid-connect/token/extra']:
                 assert 'anubis_challenge' in request(path, host=f'sso.{DOMAIN}')[2], path
             print('PASS: only exact SSO protocol paths exempt; APIs and login remain protected')
             challenge = json.loads(re.search(r'<script[^>]*id="anubis_challenge"[^>]*>(.*?)</script>', html, re.S)[1])

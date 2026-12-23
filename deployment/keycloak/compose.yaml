@@ -52,7 +52,7 @@ services:
       database: {ipv4_address: "${SSO_DB_ADDRESS:?required}"}
   postgres:
     <<: *restricted
-    image: docker.io/library/postgres@sha256:b344e3ec34a1d978294daa8d242008c9ecfcebed771c70ded973b66f36d340c9
+    image: docker.io/library/postgres@sha256:b9b4c4309aca6f72bd8a820ebfd61a03fe45a1362d54c79e79aa11145ecf1fd1
     user: "70:70"
     network_mode: service:postgres-guard
     depends_on:
@@ -97,7 +97,7 @@ services:
       retries: 15
   keycloak:
     <<: *restricted
-    image: localhost/tomori/keycloak:26.8.2-jdk25-uds
+    image: localhost/tomori/keycloak:26.8.4-jdk25-uds
     pull_policy: never
     user: "1000:0"
     network_mode: service:keycloak-guard

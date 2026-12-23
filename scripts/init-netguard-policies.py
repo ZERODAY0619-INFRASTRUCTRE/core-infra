@@ -6,15 +6,15 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from site_config import ROOT, settings
+from site_config import ROOT, check_keycloak_services, settings
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--policy-dir', type=Path, default=Path('/etc/netguard'))
 parser.add_argument('--env-file', type=Path, default=ROOT / '.env')
-parser.add_argument('--keycloak-only', action='store_true', help='Check both OIDC providers without an Authentik relay.')
 args = parser.parse_args()
 try:
-    values = settings(args.env_file, keycloak_only=args.keycloak_only)
+    values = settings(args.env_file)
+    check_keycloak_services(args.env_file, os.environ, values['SSO_HOST'])
 except (ValueError, OSError) as error:
     raise SystemExit(str(error)) from None
 args.policy_dir.mkdir(parents=True, exist_ok=True)

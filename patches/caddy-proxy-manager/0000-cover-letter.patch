@@ -1,14 +1,14 @@
-From 5c7e479e8085c384792038defd40aaff9b29c574 Mon Sep 17 00:00:00 2001
+From 0fdfc6db97616243efcaa6f90a9ccdf89727f233 Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Thu, 1 Jan 1970 00:00:00 +0000
-Subject: [PATCH 00/11] cpm: update deployment customizations
+Subject: [PATCH 00/12] cpm: update deployment customizations
 
 Apply the numbered patches in series order to the pinned public
 upstream commit. This series preserves the shared ICPM/PCPM behavior.
 Review each patch and run the deployment and application checks before
 publishing. No review, testing or DCO trailers are synthesized.
 
-CPM Patch Builder (9):
+CPM Patch Builder (10):
   infra: preserve TOMORI deployment behavior on Ingressi 2.12.0
   ui: adapt the management workspace to its available space
   ui: apply Fluent materials to navigation and floating controls
@@ -18,6 +18,7 @@ CPM Patch Builder (9):
   ui: apply acrylic to the Anubis protection panel
   build: refresh application packages and isolate XML parser versions
   build: pin the web and Anubis images to Bun 1.4.5
+  build: refresh Anubis and Go base image digests
 
 Codex (2):
   auth: verify ES512 tokens for the configured OIDC provider
@@ -90,7 +91,7 @@ Codex (2):
  bun.lock                                      | 613 ++++++------------
  docker/anubis/Dockerfile                      |   9 +
  docker/anubis/supervisor.ts                   |  79 +++
- docker/caddy/Dockerfile                       |   4 +-
+ docker/caddy/Dockerfile                       |   6 +-
  docker/caddy/build.sh                         |   8 +
  docker/l4-port-manager/entrypoint.sh          |  18 +-
  docker/web/Dockerfile                         |   6 +-
@@ -209,7 +210,7 @@ Codex (2):
  tests/unit/ui-charts.test.ts                  |  15 +
  tests/unit/ui-components.test.ts              |   2 +-
  tests/unit/white-label-page-render.test.ts    |  10 +-
- 186 files changed, 4369 insertions(+), 1007 deletions(-)
+ 186 files changed, 4370 insertions(+), 1008 deletions(-)
  create mode 100644 .github/upstream-workflows/caddy-compatibility-pins.yml
  rename .github/{workflows => upstream-workflows}/dependabot-automerge.yml (100%)
  rename .github/{workflows => upstream-workflows}/docker-build-pr.yml (100%)

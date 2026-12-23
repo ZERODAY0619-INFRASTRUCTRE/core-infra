@@ -9,3 +9,4 @@
 0009-ui-prefer-the-configured-OIDC-provider-on-the-login-page.patch
 0010-build-refresh-application-packages-and-isolate-XML-parser-versions.patch
 0011-build-pin-the-web-and-Anubis-images-to-Bun-1.4.5.patch
+0012-build-refresh-Anubis-and-Go-base-image-digests.patch
