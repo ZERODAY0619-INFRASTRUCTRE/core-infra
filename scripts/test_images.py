@@ -70,7 +70,7 @@ class ReleaseNames(unittest.TestCase):
         self.assertEqual(set(model["services"]), set(roles))
         for role in ("front", "keycloak-tls", "postgres"):
             self.assertEqual(model["services"][role]["image"], base["services"][role]["image"])
-        self.assertEqual(model["services"]["keycloak"]["container_name"], "sso-keycloak-26.8.2-jdk25-uds")
+        self.assertEqual(model["services"]["keycloak"]["container_name"], "sso-keycloak-26.8.4-jdk25-uds")
         for role in ("front", "keycloak-tls"):
             self.assertTrue(model["services"][role]["container_name"].endswith("-2.11.9-tls"))
         for role in ("front-guard", "keycloak-guard", "postgres-guard"):

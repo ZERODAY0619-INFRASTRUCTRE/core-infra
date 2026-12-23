@@ -1,7 +1,7 @@
-From 05831e048f7a6479aeeb6091ba74a4fe8d7ed99c Mon Sep 17 00:00:00 2001
+From a1df6a34e87050bde509b8da8dd062ad520f7ece Mon Sep 17 00:00:00 2001
 From: zeroday0619 <escha@zeroday0619.dev>
 Date: Sat, 12 Dec 2026 05:06:53 +0900
-Subject: [PATCH 08/11] auth: verify ES512 tokens for the configured OIDC
+Subject: [PATCH 08/12] auth: verify ES512 tokens for the configured OIDC
  provider
 
 From: Codex <codex@localhost>

@@ -77,8 +77,8 @@ services:
       - ./deployment/generated/policy/tailscale.nft:/etc/cpm/rules.nft:ro
 
   tailscale:
-    container_name: ${COMPOSE_PROJECT_NAME}-tailscale-1.106.5-tailnet
-    image: tailscale/tailscale@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
+    container_name: ${COMPOSE_PROJECT_NAME}-tailscale-1.106.6-tailnet
+    image: tailscale/tailscale@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     restart: "no"
     network_mode: service:tailscale-namespace
     cap_drop: [ALL]
@@ -268,10 +268,10 @@ services:
       start_period: 15s
 
   pcpm-anubis:
-    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-anubis-${CPM_ANUBIS_TAG:-1.29.0-managed-r1}
+    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-anubis-${CPM_ANUBIS_TAG:-1.29.1-managed-r1}
     <<: *app
-    # Pinned Anubis v1.29.0 with a non-root runtime-settings supervisor.
-    image: ${CPM_ANUBIS_IMAGE:-localhost/tomori/anubis:${CPM_ANUBIS_TAG:-1.29.0-managed-r1}}
+    # Pinned Anubis v1.29.1 with a non-root runtime-settings supervisor.
+    image: ${CPM_ANUBIS_IMAGE:-localhost/tomori/anubis:${CPM_ANUBIS_TAG:-1.29.1-managed-r1}}
     user: "10001:10001"
     network_mode: service:pcpm-caddy-namespace
     read_only: true
@@ -347,9 +347,9 @@ services:
       start_period: 40s
 
   icpm-clickhouse:
-    container_name: ${COMPOSE_PROJECT_NAME}-icpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    container_name: ${COMPOSE_PROJECT_NAME}-icpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     <<: *app
-    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     profiles: [clickhouse]
     user: "101:101"
     network_mode: service:icpm-web-net
@@ -375,9 +375,9 @@ services:
       nofile: {soft: 262144, hard: 262144}
 
   pcpm-clickhouse:
-    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    container_name: ${COMPOSE_PROJECT_NAME}-pcpm-clickhouse-${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     <<: *app
-    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.54.4-alpine-hardened}
+    image: localhost/tomori/clickhouse:${CPM_CLICKHOUSE_TAG:-26.9.59.12-alpine-hardened}
     profiles: [clickhouse]
     user: "101:101"
     network_mode: service:pcpm-web-net

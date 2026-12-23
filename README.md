@@ -48,7 +48,7 @@ cp -n .env.example .env
 | --- | --- | --- |
 | 관리 웹 | `localhost/tomori/ingressi:2.13.0-oidc-r1` | `cpm-icpm-web-2.13.0-oidc-r1` |
 | Caddy | `localhost/tomori/caddy:2.11.9-coraza-r2` | `cpm-pcpm-caddy-2.11.9-coraza-r2` |
-| Keycloak | `localhost/tomori/keycloak:26.8.2-jdk25-uds` | `sso-keycloak-26.8.2-jdk25-uds` |
+| Keycloak | `localhost/tomori/keycloak:26.8.4-jdk25-uds` | `sso-keycloak-26.8.4-jdk25-uds` |
 
 `python3 scripts/images.py web`는 공개 Compose 기본값에서 웹 이미지 이름을 읽는다.
 빌드와 CI도 이 도구로 같은 태그를 사용한다. 원본 소스 식별자는 패치 명세와 이미지의 OCI revision 레이블에서 확인한다.
@@ -66,7 +66,7 @@ DNS에서 쓰는 이름은 표시 이름 옆에 괄호로 병기할 수 있다.
 
 `scripts/build.sh`는 보안 의존성 갱신이 포함된 앱 패치 시리즈를 검증한 뒤
 웹 이미지를 빌드한다. 별도 보안 패치를 다시 적용하지 않는다. Bun 1.4.5와 갱신된 잠금 파일을 사용한다.
-Caddy는 Go 1.27.5, Coraza 3.8.1 및 x/net 0.65.0으로 다시 빌드한다. Anubis는 공식 1.29.0 실행 파일과 Bun 1.4.5를 사용하고 Debian 패키지를 갱신한다. 의존성 변경은 원본 앱 패치 시리즈에 포함된다.
+Caddy는 Go 1.27.5, Coraza 3.8.1 및 x/net 0.65.0으로 다시 빌드한다. Anubis는 공식 1.29.1 실행 파일과 Bun 1.4.5를 사용하고 Debian 패키지를 갱신한다. 의존성 변경은 원본 앱 패치 시리즈에 포함된다.
 
 `deployment/brotli/build-brotli-images.sh`는 공식 Alpine APK의 SHA-256을 검사한 뒤,
 GeoIPUpdate와 Discord 브리지의 Brotli 1.2.1 이미지를 빌드하고 Alpine 패키지를 갱신한다. ClickHouse는 `deployment/brotli/clickhouse-secure.Dockerfile`로 기존 서버 버전을 유지하며 빌드한다.
@@ -142,13 +142,13 @@ Caddy가 보내는 기본 오류 응답은 필요한 스타일을 HTML에 포함
 
 ## 2026-12-04 운영 버전
 
-이 릴리스는 Caddy 2.11.9, ClickHouse 26.9.54.4, Synapse 1.167.0, PostgreSQL 17.12와 18.7, Tailscale 1.106.5를 기준으로 한다. 운영 호스트에서 실제로 실행 중인 이미지와 버전은 별도 배포 목록으로 확인한다.
+이 릴리스는 Caddy 2.11.9, ClickHouse 26.9.59.12, Synapse 1.167.1, PostgreSQL 17.12와 18.7, Tailscale 1.106.6를 기준으로 한다. 운영 호스트에서 실제로 실행 중인 이미지와 버전은 별도 배포 목록으로 확인한다.
 
 | VPS 서비스 | 배포 버전 |
 | --- | --- |
-| 관측 | Grafana 13.3.2, Loki 3.7.11, OpenTelemetry Collector 0.166.0, Caddy 2.11.9 |
+| 관측 | Grafana 13.4.1, Loki 3.7.11, OpenTelemetry Collector 0.166.0, Caddy 2.11.9 |
 | The Lounge | 4.5.2 |
-| MonitoRSS 7.5.1 저장소와 메시지 큐 | MongoDB 9.0.8, PostgreSQL 18.7, RabbitMQ 4.4.1, Redis 8.12.0 |
+| MonitoRSS 7.5.1 저장소와 메시지 큐 | MongoDB 9.0.8, PostgreSQL 18.7, RabbitMQ 4.4.2, Redis 8.12.0 |
 
 기존 설치에서 구성을 렌더링하기 전에 로컬 환경 파일에 모니터링 클라이언트의 Tailscale 주소를 `METRICS_SCRAPER_IP`로, CPM Tailscale 컨테이너 주소를 `METRICS_LISTEN_IP`로 지정한다.
 

@@ -8,50 +8,54 @@
   "patches": [
     {
       "file": "0001-infra-preserve-TOMORI-deployment-behavior-on-Ingressi-2.12.0.patch",
-      "sha256": "ccd6548f02d50b1b7641866c597e1a0f545b9958ce18f5fe234d90dfe3f0e7ad"
+      "sha256": "4cb8f1e28d1c82e34eecac31fde3074e50471bed02ab547c76ef2f91857873e4"
     },
     {
       "file": "0002-ui-adapt-the-management-workspace-to-its-available-space.patch",
-      "sha256": "df3f5b4970853c420baf9a2814ce0c3e5e853775c7fce9969a1c0e61a4dc8b02"
+      "sha256": "1ac9ee229cb4b17be7a66a4d6e7dfb01115525e7bd081ce3d87e08280a59a224"
     },
     {
       "file": "0003-ui-apply-Fluent-materials-to-navigation-and-floating-controls.patch",
-      "sha256": "29bf44e4882dd45c833768b1c86c8175c79ffd9bd4447d6f21f2a5f86e7cd51d"
+      "sha256": "bd1705ee06efc3172bb0950c76778814a22083585061b56b2303953087a4d555"
     },
     {
       "file": "0004-ui-apply-acrylic-to-error-and-maintenance-pages.patch",
-      "sha256": "8bbc861ddbba98945f618e349abaede2b05b6d0af4884a818388c45250eb0772"
+      "sha256": "a4f8e18bf92e1c42b5a212ce06f7ee625d6be9c0375b6da94a61655562a3d7ed"
     },
     {
       "file": "0005-ui-refine-mobile-error-acrylic.patch",
-      "sha256": "dd2bdd1882c0966d973be0651b9e286fb0649dcdec09ed5584b02bab576cca88"
+      "sha256": "5a32a201440c60fd80fb8009ca06c70cf748961e012b7af2de5ce6ddaec0ab49"
     },
     {
       "file": "0006-ui-remove-error-page-feedback.patch",
-      "sha256": "a54785ca81891a692480b0350d91f28b4329e2ff13c70ef04107d9ca12a265b8"
+      "sha256": "7ac05cb909c8996bd454ff67a1dd0f84ca2154771d9c3e61f7f326cd64b8f2f2"
     },
     {
       "file": "0007-ui-apply-acrylic-to-the-Anubis-protection-panel.patch",
-      "sha256": "924e34b3435ccb107d0af354b9a680cf2cae24600a7fd44ee7144480a889c7c6"
+      "sha256": "7b4b73db850384470dbd91a10ca8dc298f13fe815dcd95c57d5effe56f194722"
     },
     {
       "file": "0008-auth-verify-ES512-tokens-for-the-configured-OIDC-provider.patch",
-      "sha256": "6440ea5a558295e66e12f207e443c81eff1ff3c2536eb37ec2e52853c682d467"
+      "sha256": "2c87456b202c50540b6bad3dafaf744d4cd669562712988dc2ff82b434495b3f"
     },
     {
       "file": "0009-ui-prefer-the-configured-OIDC-provider-on-the-login-page.patch",
-      "sha256": "f3e081da4733d2cf81df093cb0a92f1a20d289bc13dbca13cdf03e7986c32aac"
+      "sha256": "230b9bc07638874f14c11a6fdfd6d5ddbd447c34e3c561d2be6290dc861a4c36"
     },
     {
       "file": "0010-build-refresh-application-packages-and-isolate-XML-parser-versions.patch",
-      "sha256": "3992c2e25d26561e4c8beaaebfb3cf9a6f4b32b5417812fa12aada79d1cd4941"
+      "sha256": "b1759d67139b08230aff0cfdb3ee74ea180aa884d2acc08eb0bfdafc16faa736"
     },
     {
       "file": "0011-build-pin-the-web-and-Anubis-images-to-Bun-1.4.5.patch",
-      "sha256": "a0cf31ba7abc176c08fc58aacaf843ce875a4a79bf275ab222cfec7887f1196b"
+      "sha256": "1f1556e277e2c6bb5e31cff50bc7294207ba7b1b91e17f0c14c32f0eef38569c"
+    },
+    {
+      "file": "0012-build-refresh-Anubis-and-Go-base-image-digests.patch",
+      "sha256": "752a60d3148273cb4d1fe6e03576ad6ed9b67543f655d8a12ff7c10da0b92a6e"
     }
   ],
   "cover_letter": "0000-cover-letter.patch",
-  "cover_letter_sha256": "121a2ed3be278b951947dedcd0715103cd39fb45022e2418e05d012aff39a357",
-  "patched_tree": "81ea6bd577084ef5e10d482baec3a8da5d8a714c"
+  "cover_letter_sha256": "a43ba0673e725f7cfa99e611aece6c3fae1e58c2860af200408ec2cd29e78c0d",
+  "patched_tree": "0af8090849aef972174222956b91c920d7d79cee"
 }

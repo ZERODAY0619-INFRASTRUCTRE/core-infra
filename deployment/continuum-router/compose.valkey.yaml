@@ -19,7 +19,7 @@ services:
       valkey:
         condition: service_healthy
   valkey:
-    image: valkey/valkey@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+    image: valkey/valkey@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
     container_name: continuum-router-valkey-8.1.13-tls
     entrypoint: ["/bin/sh", "-ec"]
     command:
