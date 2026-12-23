@@ -9,6 +9,8 @@ use tokio::time::{self, Duration};
 
 struct GateState {
     scheduler: Scheduler,
+    // Keep ownership here until the woken task takes its permit or drops its guard.
+    granted: HashMap<u64, usize>,
     waiters: HashMap<u64, (usize, oneshot::Sender<()>)>,
 }
 
@@ -64,9 +66,32 @@ impl PrefillGate {
             pressure,
             state: Mutex::new(GateState {
                 scheduler: Scheduler::new(base_budget, aging_seconds),
+                granted: HashMap::new(),
                 waiters: HashMap::new(),
             }),
         })
+    }
+
+    pub fn start_dispatcher(self: &Arc<Self>) {
+        let weak = Arc::downgrade(self);
+        let changed = self
+            .pressure
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .changed
+            .clone();
+        tokio::spawn(async move {
+            let mut tick = time::interval(Duration::from_secs(1));
+            tick.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
+            loop {
+                tokio::select! {_=tick.tick()=>{},_=changed.notified()=>{}}
+                let Some(gate) = weak.upgrade() else { break };
+                let mut state = gate.state.lock().unwrap_or_else(|e| e.into_inner());
+                if !state.waiters.is_empty() {
+                    gate.drain_ready(&mut state, Instant::now());
+                }
+            }
+        });
     }
 
     pub fn active_bytes(&self) -> usize {
@@ -102,11 +127,13 @@ impl PrefillGate {
             }
             let mut reclaimed = false;
             for id in ready {
-                if let Some((bytes, tx)) = state.waiters.remove(&id)
-                    && tx.send(()).is_err()
-                {
-                    state.scheduler.release(bytes);
-                    reclaimed = true;
+                if let Some((bytes, tx)) = state.waiters.remove(&id) {
+                    if tx.send(()).is_err() {
+                        state.scheduler.release(bytes);
+                        reclaimed = true;
+                    } else {
+                        state.granted.insert(id, bytes);
+                    }
                 }
             }
             if !reclaimed {
@@ -126,7 +153,11 @@ impl PrefillGate {
         let now = Instant::now();
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.waiters.remove(&id);
-        state.scheduler.cancel(id);
+        if let Some(bytes) = state.granted.remove(&id) {
+            state.scheduler.release(bytes);
+        } else {
+            state.scheduler.cancel(id);
+        }
         self.drain_ready(&mut state, now);
     }
 
@@ -149,9 +180,15 @@ impl PrefillGate {
                     released: false,
                 });
             }
-            let id = state.scheduler.enqueue(bytes, now);
+            let cost = self
+                .pressure
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .cost(now, bytes);
+            let id = state.scheduler.enqueue_cost(bytes, cost, now);
             let (tx, rx) = oneshot::channel();
             state.waiters.insert(id, (bytes, tx));
+            self.drain_ready(&mut state, now);
             (
                 rx,
                 CancelOnDrop {
@@ -170,6 +207,7 @@ impl PrefillGate {
             tokio::select! {
                 biased;
                 result = &mut rx => {
+                    self.state.lock().unwrap_or_else(|e|e.into_inner()).granted.remove(&guard.id);
                     guard.armed = false;
                     return match result {
                         Ok(()) => Ok(PrefillPermit {
@@ -181,11 +219,6 @@ impl PrefillGate {
                     };
                 }
                 _ = &mut check => {
-                    {
-                        let now = Instant::now();
-                        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-                        self.drain_ready(&mut state, now);
-                    }
                     peak = peak.max(deadline_fn());
                     let deadline = started + peak;
                     let now = tokio::time::Instant::now();
@@ -283,4 +316,59 @@ mod tests {
             .await;
         assert!(next.is_ok());
     }
+}
+#[tokio::test(start_paused = true)]
+async fn cancel_after_grant() {
+    let gate = PrefillGate::new(1024, 60, Shared::default());
+    let request = || {
+        gate.acquire(1024, time::Instant::now(), Duration::from_secs(10), || {
+            Duration::from_secs(60)
+        })
+    };
+    let first = request().await.unwrap();
+    let mut next = Box::pin(request());
+    assert!(
+        std::future::poll_fn(|cx| std::task::Poll::Ready(std::future::Future::poll(
+            next.as_mut(),
+            cx
+        )))
+        .await
+        .is_pending()
+    );
+    drop(first);
+    drop(next);
+    assert_eq!(gate.active_bytes(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn pressure_recovery_wakes_queue_without_release() {
+    let pressure = Shared::default();
+    pressure
+        .lock()
+        .unwrap()
+        .report_active_stall(1, Duration::from_secs(200));
+    let gate = PrefillGate::new(1 << 20, 60, pressure.clone());
+    gate.start_dispatcher();
+    let acquire = || {
+        gate.acquire(
+            131072,
+            time::Instant::now(),
+            Duration::from_secs(10),
+            || Duration::from_secs(60),
+        )
+    };
+    let _first = acquire().await.unwrap();
+    let mut next = Box::pin(acquire());
+    assert!(
+        time::timeout(Duration::from_millis(10), &mut next)
+            .await
+            .is_err()
+    );
+    pressure.lock().unwrap().clear_active_stall(1);
+    assert!(
+        time::timeout(Duration::from_millis(10), next)
+            .await
+            .unwrap()
+            .is_ok()
+    );
 }

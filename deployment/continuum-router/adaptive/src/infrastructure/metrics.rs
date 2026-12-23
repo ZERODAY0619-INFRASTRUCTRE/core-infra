@@ -12,7 +12,13 @@ use tokio::{net::TcpStream, time};
 
 pub type Shared = Arc<Mutex<Pressure>>;
 
-fn sample(text: &str, backend: &str) -> Option<Sample> {
+struct Observation {
+    sample: Sample,
+    seconds_per_byte: [Option<f64>; 3],
+}
+
+fn sample(text: &str, backend: &str) -> Option<Observation> {
+    let mut gauges = [[None; 3]; 3];
     let label = format!("backend=\"{backend}\"");
     let mut active = None;
     let mut sum = None;
@@ -25,6 +31,20 @@ fn sample(text: &str, backend: &str) -> Option<Sample> {
             continue;
         };
         if !labels.split(',').any(|s| s == label) {
+            continue;
+        }
+        let keys = [
+            "continuum_backend_prefill_tokens_per_second",
+            "continuum_backend_prompt_tokens_per_byte",
+            "continuum_backend_kv_cache_hit_ratio",
+        ];
+        if let Some(index) = keys.iter().position(|key| *key == metric) {
+            if let Some(bucket) = ["size=\"small\"", "size=\"medium\"", "size=\"large\""]
+                .iter()
+                .position(|key| labels.split(',').any(|s| s == *key))
+            {
+                gauges[bucket][index] = value.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+            }
             continue;
         }
         let token = labels
@@ -47,9 +67,22 @@ fn sample(text: &str, backend: &str) -> Option<Sample> {
             _ => {}
         }
     }
-    Some(Sample {
-        active: active?,
-        ttft: count.zip(sum),
+    let seconds_per_byte = gauges.map(|group| {
+        let [Some(rate), Some(density), Some(hit)] = group else {
+            return None;
+        };
+        if rate <= 0. || density <= 0. || !(0.0..=1.0).contains(&hit) {
+            return None;
+        }
+        let cost = density * (1. - hit) / rate;
+        cost.is_finite().then_some(cost)
+    });
+    Some(Observation {
+        seconds_per_byte,
+        sample: Sample {
+            active: active?,
+            ttft: count.zip(sum),
+        },
     })
 }
 
@@ -116,7 +149,10 @@ pub fn start(
                 let current = text.and_then(|payload| sample(payload, name));
                 if let Ok(mut state) = target.lock() {
                     if let Some(value) = current {
-                        state.update(Instant::now(), value)
+                        let now = Instant::now();
+                        state.rates = value.seconds_per_byte.map(|rate| rate.map(|r| (now, r)));
+                        state.update(now, value.sample);
+                        state.changed.notify_one();
                     } else {
                         state.misses += 1;
                     }
@@ -135,8 +171,32 @@ continuum_backend_ttft_seconds_count{backend="one",source="response_headers"} 77
 continuum_backend_ttft_seconds_count{backend="two",source="streamed_first_token"} 66
 continuum_backend_ttft_seconds_count{backend="one",source="streamed_first_token"} 3
 continuum_backend_ttft_seconds_sum{backend="one",source="streamed_first_token"} 69.2"#;
-    let current = sample(text, "one").unwrap();
+    let current = sample(text, "one").unwrap().sample;
     assert_eq!(current.active, 4);
     assert_eq!(current.ttft, Some((3, 69.2)));
     assert!(sample(text, "two").is_none());
+}
+
+#[test]
+fn prefill_estimates_use_matching_fresh_gauges() {
+    let text = r#"continuum_backend_http_in_flight{backend="one"} 1
+continuum_backend_prefill_tokens_per_second{backend="one",size="small"} 1000
+continuum_backend_prompt_tokens_per_byte{backend="one",size="small"} 0.5
+continuum_backend_kv_cache_hit_ratio{backend="two",size="small"} 0.1
+continuum_backend_kv_cache_hit_ratio{backend="one",size="small"} 0.8"#;
+    let mut p = Pressure::default();
+    let now = Instant::now();
+    p.rates = sample(text, "one")
+        .unwrap()
+        .seconds_per_byte
+        .map(|v| v.map(|r| (now, r)));
+    assert!((p.rates[0].unwrap().1 - 0.0001).abs() < 1e-10);
+    assert_ne!(p.cost(now, 10000), 10000);
+    assert_eq!(p.cost(now + Duration::from_secs(31), 10000), 10000);
+    assert_eq!(
+        sample(&text.replace("0.8", "NaN"), "one")
+            .unwrap()
+            .seconds_per_byte,
+        [None; 3]
+    );
 }

@@ -29,6 +29,7 @@ pub async fn serve(config: settings::Settings) -> io::Result<()> {
             config.server.aging_seconds,
             state.clone(),
         );
+        gate.start_dispatcher();
         exports.push(exporter::Backend {
             name: route.name,
             pressure: state.clone(),

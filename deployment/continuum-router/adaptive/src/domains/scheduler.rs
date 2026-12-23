@@ -5,6 +5,8 @@ use std::time::Instant;
 struct Waiter {
     id: u64,
     bytes: usize,
+    cost: usize,
+    bypasses: u8,
     enqueued: Instant,
 }
 
@@ -48,18 +50,10 @@ impl Scheduler {
     fn effective_cost(&self, waiter: Waiter, now: Instant) -> usize {
         let elapsed = now.saturating_duration_since(waiter.enqueued).as_secs_f64();
         let credit = (elapsed / self.aging_seconds as f64) * self.base_budget as f64;
-        waiter.bytes.saturating_sub(credit.max(0.0) as usize)
+        waiter.cost.saturating_sub(credit.max(0.0) as usize)
     }
 
-    fn best_waiter_index(&self, now: Instant) -> Option<usize> {
-        self.waiters
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, w)| (self.effective_cost(**w, now), w.enqueued, w.id))
-            .map(|(idx, _)| idx)
-    }
-
-    pub fn try_acquire(&mut self, bytes: usize, effective_budget: usize, now: Instant) -> bool {
+    pub fn try_acquire(&mut self, bytes: usize, effective_budget: usize, _now: Instant) -> bool {
         if effective_budget == 0 {
             self.active_count += 1;
             self.active_bytes = self.active_bytes.saturating_add(bytes);
@@ -68,23 +62,26 @@ impl Scheduler {
         if !self.can_admit(bytes, effective_budget) {
             return false;
         }
-        if let Some(best) = self.best_waiter_index(now) {
-            let head = self.waiters[best];
-            if self.effective_cost(head, now) <= bytes {
-                return false;
-            }
+        if !self.waiters.is_empty() {
+            return false;
         }
         self.active_count += 1;
         self.active_bytes = self.active_bytes.saturating_add(bytes);
         true
     }
 
+    #[cfg(test)]
     pub fn enqueue(&mut self, bytes: usize, now: Instant) -> u64 {
+        self.enqueue_cost(bytes, bytes, now)
+    }
+    pub fn enqueue_cost(&mut self, bytes: usize, cost: usize, now: Instant) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
         self.waiters.push(Waiter {
             id,
             bytes,
+            cost,
+            bypasses: 0,
             enqueued: now,
         });
         id
@@ -94,22 +91,56 @@ impl Scheduler {
         let Some(pos) = self.waiters.iter().position(|w| w.id == id) else {
             return false;
         };
-        self.waiters.remove(pos);
+        self.waiters.swap_remove(pos);
         true
     }
 
     pub fn pop_ready(&mut self, effective_budget: usize, now: Instant) -> Vec<u64> {
         let mut admitted = Vec::new();
-        while let Some(index) = self.best_waiter_index(now) {
-            let waiter = self.waiters[index];
-            if !self.can_admit(waiter.bytes, effective_budget) {
-                break;
+        let mut queue = std::mem::take(&mut self.waiters);
+        queue.sort_unstable_by_key(|w| {
+            let aged = now.saturating_duration_since(w.enqueued).as_secs() >= self.aging_seconds;
+            (
+                !aged,
+                if aged {
+                    0
+                } else {
+                    self.effective_cost(*w, now)
+                },
+                w.enqueued,
+                w.id,
+            )
+        });
+        let mut blocked: Option<usize> = None;
+        let mut kept = 0;
+        for index in 0..queue.len() {
+            let waiter = queue[index];
+            if let Some(head) = blocked
+                && (queue[head].bypasses >= 3
+                    || now
+                        .saturating_duration_since(queue[head].enqueued)
+                        .as_secs()
+                        >= self.aging_seconds)
+            {
+                queue[kept] = waiter;
+                kept += 1;
+                continue;
             }
-            self.waiters.remove(index);
+            if !self.can_admit(waiter.bytes, effective_budget) {
+                blocked.get_or_insert(kept);
+                queue[kept] = waiter;
+                kept += 1;
+                continue;
+            }
+            if let Some(head) = blocked {
+                queue[head].bypasses += 1;
+            }
             self.active_count += 1;
             self.active_bytes = self.active_bytes.saturating_add(waiter.bytes);
             admitted.push(waiter.id);
         }
+        queue.truncate(kept);
+        self.waiters = queue;
         admitted
     }
 
@@ -180,4 +211,29 @@ mod tests {
         s.release(600_000);
         assert_eq!(s.pop_ready(budget, now), vec![kept]);
     }
+}
+#[test]
+fn bounded_backfill() {
+    let now = Instant::now();
+    let mut s = Scheduler::new(1024, 60);
+    assert!(s.try_acquire(768, 1024, now));
+    s.enqueue(512, now);
+    let later = now + std::time::Duration::from_secs(31);
+    let small = s.enqueue(32, later);
+    assert_eq!(s.pop_ready(1024, later), vec![small]);
+    for _ in 0..4 {
+        s.enqueue(32, later);
+    }
+    assert_eq!(s.pop_ready(1024, later).len(), 2);
+    assert!(s.pop_ready(1024, later).is_empty());
+}
+
+#[test]
+fn cheaper_large_prompt_wins_but_reserves_actual_bytes() {
+    let now = Instant::now();
+    let mut s = Scheduler::new(1024, 60);
+    s.enqueue_cost(320, 320, now);
+    let cached = s.enqueue_cost(800, 50, now);
+    assert_eq!(s.pop_ready(1024, now), vec![cached]);
+    assert_eq!(s.active_bytes(), 800);
 }

@@ -196,7 +196,12 @@ async fn forward(
     {
         Ok(Ok(response)) => response,
         Ok(Err(_)) => return Err(ForwardError::Gateway),
-        Err(_) => return Err(ForwardError::Timeout),
+        Err(_) => {
+            if let Some(request) = &load {
+                request.timeout();
+            }
+            return Err(ForwardError::Timeout);
+        }
     };
     let (mut parts, body) = response.into_parts();
     if let Some(request) = &load {

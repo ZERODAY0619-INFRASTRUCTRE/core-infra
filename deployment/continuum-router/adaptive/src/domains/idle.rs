@@ -16,9 +16,13 @@ pub fn components(
     peer_prefill_bytes: usize,
     delay: u64,
 ) -> [u64; 4] {
-    let (minimum, maximum) = match phase {
-        Phase::FirstByte => (policy.first_byte_minimum, policy.first_byte_maximum),
-        Phase::ChunkInterval => (policy.minimum, policy.maximum),
+    let (minimum, maximum, delay_limit) = match phase {
+        Phase::FirstByte => (
+            policy.first_byte_minimum,
+            policy.first_byte_maximum,
+            policy.delay_limit,
+        ),
+        Phase::ChunkInterval => (policy.minimum, policy.maximum, policy.gap_delay_limit),
     };
     let steps = (bytes / policy.step_bytes).min(maximum as usize) as u64;
     let peer_prefill_steps = peer_prefill_bytes / policy.step_bytes;
@@ -29,7 +33,7 @@ pub fn components(
         minimum,
         steps * policy.step,
         policy.peer * effective_peers as u64,
-        delay.min(policy.delay_limit),
+        delay.min(delay_limit),
     ]
 }
 
