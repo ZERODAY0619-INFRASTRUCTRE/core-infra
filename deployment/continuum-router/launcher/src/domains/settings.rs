@@ -74,9 +74,11 @@ pub struct Policy {
     pub peer_limit: usize,
     pub grace: u64,
     pub delay_limit: u64,
+    pub gap_delay_limit: u64,
     pub weight: f64,
     pub stale: u64,
     pub expiry: u64,
+    pub gap_expiry: u64,
     pub interval: u64,
 }
 #[derive(Debug, Clone, Copy)]
@@ -445,6 +447,10 @@ pub fn parse(text: &str) -> io::Result<Settings> {
     let maximum = required(&mut values, "maximum_seconds", 299)?;
     let first_byte_minimum = optional(&mut values, "first_byte_minimum_seconds", 1, 539, minimum)?;
     let first_byte_maximum = optional(&mut values, "first_byte_maximum_seconds", 1, 539, maximum)?;
+    let delay_limit = required(&mut values, "ttft_limit_seconds", 300)?;
+    let gap_delay_limit = optional(&mut values, "gap_limit_seconds", 0, 300, delay_limit)?;
+    let expiry = required(&mut values, "ttft_expiry_seconds", 3600)?;
+    let gap_expiry = optional(&mut values, "gap_expiry_seconds", 1, 3600, expiry)?;
     let policy = Policy {
         minimum,
         maximum,
@@ -455,10 +461,12 @@ pub fn parse(text: &str) -> io::Result<Settings> {
         peer: required(&mut values, "peer_seconds", 300)?,
         peer_limit: required(&mut values, "peer_limit", 4096)? as usize,
         grace: required(&mut values, "ttft_grace_seconds", 300)?,
-        delay_limit: required(&mut values, "ttft_limit_seconds", 300)?,
+        delay_limit,
+        gap_delay_limit,
         weight: required(&mut values, "recent_percent", 100)? as f64 / 100.,
         stale: required(&mut values, "stale_seconds", 3600)?,
-        expiry: required(&mut values, "ttft_expiry_seconds", 3600)?,
+        expiry,
+        gap_expiry,
         interval: required(&mut values, "scrape_seconds", 300)?,
     };
     let guard = required(&mut values, "router_seconds", 300)?;
@@ -540,6 +548,7 @@ fn optional_first_byte_and_scheduler_settings_preserve_compatibility() {
                 && !l.starts_with("router_first_byte_")
                 && !l.starts_with("prefill_bytes_budget")
                 && !l.starts_with("aging_seconds")
+                && !l.starts_with("gap_")
                 && !l.starts_with("health.")
                 && !l.starts_with("replay.")
                 && !l.starts_with("retry_")
@@ -555,6 +564,8 @@ fn optional_first_byte_and_scheduler_settings_preserve_compatibility() {
     assert_eq!(legacy.server.first_byte_guard, 195);
     assert_eq!(legacy.server.prefill_bytes_budget, 1_048_576);
     assert_eq!(legacy.server.aging_seconds, 60);
+    assert_eq!(legacy.server.policy.gap_delay_limit, 45);
+    assert_eq!(legacy.server.policy.gap_expiry, 120);
     assert!(legacy.retry.is_none());
     assert!(legacy.model_aggregation.is_none());
     assert!(legacy.response_cache.is_none());
@@ -564,6 +575,8 @@ fn optional_first_byte_and_scheduler_settings_preserve_compatibility() {
     assert_eq!(disabled.server.prefill_bytes_budget, 0);
 
     let full = parse(text).unwrap();
+    assert_eq!(full.server.policy.gap_delay_limit, 120);
+    assert_eq!(full.server.policy.gap_expiry, 600);
     assert!(full.routes.iter().all(|r| r.health.is_some()));
     assert!(
         full.routes

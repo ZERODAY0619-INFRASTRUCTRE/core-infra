@@ -34,6 +34,8 @@ peer_seconds = 10
 peer_limit = 6
 ttft_grace_seconds = 5
 ttft_limit_seconds = 45
+gap_limit_seconds = 120
+gap_expiry_seconds = 600
 recent_percent = 40
 
 # Limit automatic retries on single-backend models to avoid retry storms.

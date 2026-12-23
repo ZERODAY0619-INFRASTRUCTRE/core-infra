@@ -10,9 +10,11 @@ use hyper::body::{Body, Bytes, Frame};
 use std::io;
 use std::sync::{
     Arc,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 use tokio::time::{self, Duration, Instant};
+
+static NEXT_STREAM_ID: AtomicU64 = AtomicU64::new(1);
 
 const IDLE_ERROR: &[u8] = concat!(
     "data: {\"error\":{\"message\":\"Backend stream idle budget exceeded\",",
@@ -23,12 +25,15 @@ const IDLE_ERROR: &[u8] = concat!(
 pub type Output = UnsyncBoxBody<Bytes, io::Error>;
 
 pub struct RequestLoad {
+    stream_id: u64,
     counters: Arc<Counters>,
     pub started: Instant,
     pressure: Shared,
     gate: Option<Arc<PrefillGate>>,
     permit: Option<PrefillPermit>,
     policy: routing_policy::settings::Policy,
+    admitted: Instant,
+    stall_reported: bool,
     pub bytes: Arc<AtomicUsize>,
 }
 
@@ -38,12 +43,15 @@ impl RequestLoad {
         counters.requests.fetch_add(1, Ordering::Relaxed);
         let policy = pressure.lock().unwrap_or_else(|e| e.into_inner()).policy;
         Self {
+            stream_id: NEXT_STREAM_ID.fetch_add(1, Ordering::Relaxed),
             counters,
             started: Instant::now(),
             policy,
             pressure,
             gate: None,
             permit: None,
+            admitted: Instant::now(),
+            stall_reported: false,
             bytes: Arc::default(),
         }
     }
@@ -54,9 +62,15 @@ impl RequestLoad {
     }
 
     pub fn set_permit(&mut self, permit: PrefillPermit) {
+        self.admitted = Instant::now();
         self.permit = Some(permit);
     }
 
+    pub fn timeout(&self) {
+        if let Ok(mut state) = self.pressure.lock() {
+            state.timeout(std::time::Instant::now());
+        }
+    }
     pub fn release_prefill(&mut self) {
         if let Some(permit) = self.permit.as_mut() {
             permit.release();
@@ -75,7 +89,13 @@ impl RequestLoad {
         let (peers, delay) = self
             .pressure
             .lock()
-            .map(|state| state.delay_for(std::time::Instant::now(), phase))
+            .map(|state| match phase {
+                Phase::FirstByte => state.first_delay(
+                    std::time::Instant::now(),
+                    self.bytes.load(Ordering::Relaxed),
+                ),
+                Phase::ChunkInterval => state.delay_for(std::time::Instant::now(), phase),
+            })
             .unwrap_or_default();
         idle::components(
             self.policy,
@@ -100,6 +120,28 @@ impl RequestLoad {
     pub fn observe_gap(&self, gap: Duration) {
         if let Ok(mut state) = self.pressure.lock() {
             state.observe_gap(std::time::Instant::now(), gap);
+        }
+    }
+
+    pub fn observe_gap_peak(&self, gap: Duration) {
+        if let Ok(mut state) = self.pressure.lock() {
+            state.observe_gap_peak(std::time::Instant::now(), gap);
+        }
+    }
+
+    pub fn report_active_stall(&mut self, elapsed: Duration) {
+        if let Ok(mut state) = self.pressure.lock() {
+            state.report_active_stall(self.stream_id, elapsed);
+            self.stall_reported = true;
+        }
+    }
+
+    pub fn clear_active_stall(&mut self) {
+        if self.stall_reported {
+            if let Ok(mut state) = self.pressure.lock() {
+                state.clear_active_stall(self.stream_id);
+            }
+            self.stall_reported = false;
         }
     }
 
@@ -162,6 +204,7 @@ impl Drop for Observation {
 // The response owns the lease until completion or downstream cancellation.
 impl Drop for RequestLoad {
     fn drop(&mut self) {
+        self.clear_active_stall();
         self.release_prefill();
         self.counters.active.fetch_sub(1, Ordering::Relaxed);
     }
@@ -177,6 +220,8 @@ where
         let mut first = true;
         let mut events = Events::default();
         let mut preamble = Preamble::default();
+        let mut max_chunk_gap = Duration::ZERO;
+        let mut saw_chunk_gap = false;
         // Measure the first-byte budget from request dispatch so queue and header wait count.
         let mut last = load.as_ref().map_or_else(Instant::now, |request| request.started);
         let mut peak = load
@@ -197,7 +242,7 @@ where
         let check = time::sleep_until((last + peak).min(Instant::now() + interval));
         tokio::pin!(check);
         loop {
-            let frame = if sse && let Some(request) = load.as_ref() {
+            let frame = if sse && let Some(request) = load.as_mut() {
                 tokio::select! {
                     biased;
                     _ = &mut check => {
@@ -206,6 +251,12 @@ where
                         } else {
                             Phase::ChunkInterval
                         };
+                        let idle = last.elapsed();
+                        // Report live mid-stream stalls to tighten prefill admission without
+                        // extending this stream's own idle deadline.
+                        if !first && idle > Duration::from_secs(request.policy.grace) {
+                            request.report_active_stall(idle);
+                        }
                         // Keep a monotonic high-water mark per silent gap so a finishing peer
                         // cannot abruptly shrink the deadline right as the backend frees up.
                         peak = peak.max(request.allowance(phase));
@@ -217,9 +268,10 @@ where
                         }
                         if let Some(obs) = &mut observation {
                             obs.outcome = if first { 2 } else { 3 };
-                            obs.counters.idle_on_timeout.elapsed(last.elapsed());
-                            obs.longest = obs.longest.max(last.elapsed());
+                            obs.counters.idle_on_timeout.elapsed(idle);
+                            obs.longest = obs.longest.max(idle);
                         }
+                        request.timeout();request.clear_active_stall();
                         if events.boundary() {
                             yield Ok(Frame::data(Bytes::from_static(IDLE_ERROR)));
                         } else {
@@ -266,9 +318,19 @@ where
                         if progress {
                             if let Some(request) = load.as_mut() {
                                 if first {
+                                    if sse && let Ok(mut state)=request.pressure.lock(){
+                                        state.observe_first(std::time::Instant::now(),request.bytes.load(Ordering::Relaxed),request.admitted.elapsed().as_secs_f64());
+                                    }
                                     request.release_prefill();
                                 } else {
-                                    request.observe_gap(gap);
+                                    saw_chunk_gap = true;
+                                    max_chunk_gap = max_chunk_gap.max(gap);
+                                    request.clear_active_stall();
+                                    // Surface completed multi-second pauses immediately without
+                                    // diluting the per-stream gap EWMA with fast token frames.
+                                    if gap > Duration::from_secs(request.policy.grace) {
+                                        request.observe_gap_peak(gap);
+                                    }
                                 }
                                 peak = request.allowance(Phase::ChunkInterval);
                                 if first && let Some(obs) = &mut observation {
@@ -294,6 +356,9 @@ where
                     break;
                 }
                 None => {
+                    if saw_chunk_gap && let Some(request) = load.as_ref() {
+                        request.observe_gap(max_chunk_gap);
+                    }
                     if let Some(obs) = &mut observation && !obs.done.seen {
                         obs.outcome = 1;
                     }
@@ -480,6 +545,80 @@ mod timing_tests {
             .unwrap()
             .to_bytes();
         assert_eq!(out2, "data: first\n\ndata: [DONE]\n\n");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn trailing_fast_tokens_do_not_dilute_observed_tail_gap() {
+        let counters = Arc::new(super::Counters::default());
+        let pressure = Shared::default();
+
+        // Stream 1 hits a 45s mid-stream stall (e.g. buffered tool call) then emits 25 fast tokens.
+        let load1 = RequestLoad::begin(counters.clone(), pressure.clone());
+        let body1 = StreamBody::new(async_stream::stream! {
+            yield Ok::<_, std::io::Error>(Frame::data(Bytes::from_static(b"data: first\n\n")));
+            time::sleep(Duration::from_secs(45)).await;
+            for _ in 0..25 {
+                time::sleep(Duration::from_millis(50)).await;
+                yield Ok(Frame::data(Bytes::from_static(b"data: tok\n\n")));
+            }
+            yield Ok(Frame::data(Bytes::from_static(b"data: [DONE]\n\n")));
+        });
+        let _ = super::relay(Box::pin(body1), Some(load1), true)
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes();
+
+        // Stream 2 must still see the 45s tail pause (+40s headroom => 100s budget) and survive 90s.
+        let load2 = RequestLoad::begin(counters.clone(), pressure);
+        let body2 = StreamBody::new(async_stream::stream! {
+            yield Ok::<_, std::io::Error>(Frame::data(Bytes::from_static(b"data: first\n\n")));
+            time::sleep(Duration::from_secs(90)).await;
+            yield Ok(Frame::data(Bytes::from_static(b"data: [DONE]\n\n")));
+        });
+        let out2 = super::relay(Box::pin(body2), Some(load2), true)
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes();
+        assert_eq!(out2, "data: first\n\ndata: [DONE]\n\n");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn active_decode_stall_tightens_prefill_without_extending_own_deadline() {
+        let counters = Arc::new(super::Counters::default());
+        let pressure = Shared::default();
+        let gate = super::PrefillGate::new(1_048_576, 60, pressure.clone());
+        let load = RequestLoad::begin(counters.clone(), pressure.clone()).with_gate(gate.clone());
+
+        let body = StreamBody::new(async_stream::stream! {
+            yield Ok::<_, std::io::Error>(Frame::data(Bytes::from_static(b"data: first\n\n")));
+            time::sleep(Duration::from_secs(90)).await;
+            yield Ok(Frame::data(Bytes::from_static(b"data: late\n\n")));
+        });
+        let mut stream = super::relay(Box::pin(body), Some(load), true);
+        let first_frame = stream.frame().await.unwrap().unwrap().into_data().unwrap();
+        assert_eq!(first_frame, "data: first\n\n");
+
+        // Advance past multiple 10s check ticks so the live decode stall is reported.
+        let rest_task = tokio::spawn(async move { stream.collect().await.unwrap().to_bytes() });
+        time::advance(Duration::from_secs(35)).await;
+        tokio::task::yield_now().await;
+        let mid_budget = gate.snapshot(std::time::Instant::now())[2] as usize;
+        assert!(
+            mid_budget < 1_048_576,
+            "expected active decode stall to tighten prefill budget, got {mid_budget}"
+        );
+
+        // Stream must still time out at its own 60s budget without self-extending, then clear stall.
+        time::advance(Duration::from_secs(30)).await;
+        let rest = rest_task.await.unwrap();
+        assert!(String::from_utf8_lossy(&rest).contains("timeout_error"));
+        assert_eq!(counters.outcomes[3].load(Ordering::Relaxed), 1);
+        assert_eq!(
+            gate.snapshot(std::time::Instant::now())[2] as usize,
+            131_072
+        );
     }
 }
 

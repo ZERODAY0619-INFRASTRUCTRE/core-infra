@@ -274,9 +274,37 @@ fn render(routes: &[Backend]) -> String {
         ),
         (
             "gap_ewma_seconds",
-            "Recent observed inter-chunk gap mean after smoothing.",
+            "Recent per-stream max inter-chunk gap mean after smoothing.",
         ),
         ("gap_penalty_seconds", "Current inter-chunk gap adjustment."),
+        (
+            "ttft_mad_seconds",
+            "Recent streamed first-token mean absolute deviation.",
+        ),
+        (
+            "gap_mad_seconds",
+            "Recent per-stream max inter-chunk gap mean absolute deviation.",
+        ),
+        (
+            "gap_peak_seconds",
+            "Decaying recent peak inter-chunk gap across streams.",
+        ),
+        (
+            "active_stall_seconds",
+            "Longest current mid-stream silent wait among active SSE streams.",
+        ),
+        (
+            "local_ttft_p50_seconds",
+            "Median admission to first SSE data time.",
+        ),
+        (
+            "local_ttft_p90_seconds",
+            "90th percentile admission to first SSE data time.",
+        ),
+        (
+            "local_ttft_p95_seconds",
+            "95th percentile admission to first SSE data time.",
+        ),
     ]
     .iter()
     .enumerate()
