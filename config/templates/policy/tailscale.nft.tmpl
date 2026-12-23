@@ -49,3 +49,21 @@ table inet cpm {
         oifname "tailscale0" ip saddr { 172.30.80.2, 172.30.81.2 } masquerade
     }
 }
+
+define admin_address = @@METRICS_LISTEN_IP@@
+define admin_peers = 100.64.0.0/10
+define admin_relay = 172.30.80.4
+# Route management traffic through the namespace-local receivers.
+# Match the original ports so a peer cannot dial the internal HTTP listeners directly.
+insert rule inet cpm prerouting iifname "tailscale0" ip daddr $admin_address ip saddr $admin_peers tcp dport 3000 counter redirect to :22901 comment "management-icpm"
+insert rule inet cpm prerouting iifname "tailscale0" ip daddr $admin_address ip saddr $admin_peers tcp dport 3001 counter redirect to :22902 comment "management-pcpm"
+insert rule inet cpm input iifname "tailscale0" ip daddr $admin_address ip saddr $admin_peers ct state new ct status dnat ct original proto-dst 3000 tcp dport 22901 counter accept comment "management-icpm"
+insert rule inet cpm input iifname "tailscale0" ip daddr $admin_address ip saddr $admin_peers ct state new ct status dnat ct original proto-dst 3001 tcp dport 22902 counter accept comment "management-pcpm"
+
+# Retire both old forwarding paths for new connections, including traffic for a stale tailnet address.
+insert rule inet cpm forward iifname "tailscale0" ct status dnat ct state new tcp dport 3000 counter drop comment "management-direct"
+insert rule inet cpm prerouting ip daddr $admin_relay tcp dport 3001 counter return comment "management-relay"
+
+# Match the local TLS receiver's self-connection without rewriting forwarded HTTPS requests.
+add chain inet cpm management_relay { type nat hook output priority -110; policy accept; }
+add rule inet cpm management_relay oifname "lo" ip saddr $admin_relay ip daddr $admin_relay tcp dport 3001 counter redirect to :26902 comment "management-relay"

@@ -40,6 +40,30 @@ class SiteConfigTests(unittest.TestCase):
             self.assertEqual(settings(path, environ={})['SSO_HOST'], 'other.proxy.example.com')
             self.assertEqual(settings(path, environ={'SSO_HOST': 'override.proxy.example.com'})['SSO_HOST'], 'override.proxy.example.com')
 
+    def test_tailscale_management_routes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            render({**self.values, 'METRICS_LISTEN_IP': '100.64.0.42'}, temp)
+            rules = (Path(temp) / 'policy/tailscale.nft').read_text().splitlines()
+        self.assertIn('define admin_address = 100.64.0.42', rules)
+        self.assertIn('define admin_peers = 100.64.0.0/10', rules)
+        self.assertIn('define admin_relay = 172.30.80.4', rules)
+        for port, listener in ((3000, 22901), (3001, 22902)):
+            scope = 'iifname "tailscale0" ip daddr $admin_address ip saddr $admin_peers'
+            self.assertTrue(any(line.startswith(
+                f'insert rule inet cpm prerouting {scope} tcp dport {port} counter redirect to :{listener} ')
+                for line in rules))
+            self.assertTrue(any(line.startswith(
+                f'insert rule inet cpm input {scope} ct state new ct status dnat '
+                f'ct original proto-dst {port} tcp dport {listener} counter accept ')
+                for line in rules))
+        self.assertIn('insert rule inet cpm forward iifname "tailscale0" ct status dnat ct state new '
+                      'tcp dport 3000 counter drop comment "management-direct"', rules)
+        self.assertIn('insert rule inet cpm prerouting ip daddr $admin_relay tcp dport 3001 '
+                      'counter return comment "management-relay"', rules)
+        self.assertIn('add chain inet cpm management_relay { type nat hook output priority -110; policy accept; }', rules)
+        self.assertIn('add rule inet cpm management_relay oifname "lo" ip saddr $admin_relay '
+                      'ip daddr $admin_relay tcp dport 3001 counter redirect to :26902 comment "management-relay"', rules)
+
     def test_render_preserves_scope_and_unchanged_mount_inode(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp)
