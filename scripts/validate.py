@@ -118,11 +118,6 @@ def main():
     c = compose()
     check_names(c)
     assert contract(c) == json.loads((ROOT / "config/common/deployment-contract.json").read_text()), "Deployment network/volume contract changed"
-    keycloak = compose("compose.keycloak.yaml")
-    dependencies = keycloak["services"]["pcpm-web"]["depends_on"]
-    assert "pcpm-authentik-relay" not in dependencies
-    dependencies["pcpm-authentik-relay"] = c["services"]["pcpm-web"]["depends_on"]["pcpm-authentik-relay"]
-    assert keycloak == c, "Keycloak startup changed another service or dependency"
     app = ROOT / "apps/caddy-proxy-manager"
     subprocess.run(["python3", str(ROOT / "scripts/app-source.py"), "check"], check=True)
     assert not git("ls-files", "apps/caddy-proxy-manager"), "Generated app source must not be tracked"

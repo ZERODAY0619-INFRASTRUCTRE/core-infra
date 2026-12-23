@@ -18,7 +18,6 @@
 | Grafana, PostgreSQL, Loki, Tempo, Prometheus, OpenTelemetry | [데이터 소스와 메트릭](../deployment/vps/grafana/README.md), `deployment/caddy/observability/` | 데이터 볼륨, 대시보드 ID, 수집기 주소 |
 | Matrix, Synapse, Discord 브리지, PostgreSQL | `deployment/matrix/` | 브리지 등록 파일, 홈서버 설정과 자체 빌드 브리지 이미지 |
 | CV, The Lounge | `deployment/cv/`, `deployment/vps/thelounge/` | 사이트 콘텐츠, CV 이미지와 사용자 데이터 |
-| 이전 인증 시스템 | `deployment/vps/authentik/` | 복구용 설정과 백업 |
 
 `compose.images.*`는 이미지와 이름을 지정하는 오버레이다. 기존 서비스를 복원하려면
 해당 사이트의 네트워크, 볼륨과 실행 설정도 필요하다. `localhost/tomori/`로 시작하는 이미지는

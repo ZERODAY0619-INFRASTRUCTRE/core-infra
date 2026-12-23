@@ -16,8 +16,8 @@ sudo python3 scripts/render-config.py
 sudo docker compose -p cpm --env-file .env -f compose.yaml -f compose.release.yaml config --quiet
 ```
 
-`ICPM_SESSION_SECRET`, `ICPM_ADMIN_PASSWORD`, `ICPM_OAUTH_CLIENT_*`는 내부 앱,
-`PCPM_SESSION_SECRET`, `PCPM_ADMIN_PASSWORD`, `PCPM_OAUTH_CLIENT_*`는 외부 앱에만 전달된다.
+`ICPM_SESSION_SECRET`, `ICPM_ADMIN_PASSWORD`와 `ICPM_VERIFIED_OIDC_*`는 내부 앱,
+`PCPM_SESSION_SECRET`, `PCPM_ADMIN_PASSWORD`와 `PCPM_VERIFIED_OIDC_*`는 외부 앱에만 전달된다.
 두 SESSION_SECRET은 서로 다른 32자 이상 값을 사용한다. 기존 배포 이전 시 기존 값을 보존한다.
 Tailscale은 `TS_AUTHKEY`, Anubis는 `ANUBIS_PRIVATE_KEY_HEX`에 입력한다.
 GeoIP는 `ICPM_GEOIPUPDATE_*`, `PCPM_GEOIPUPDATE_*`를 사용한다.
@@ -29,14 +29,12 @@ GeoIP는 `ICPM_GEOIPUPDATE_*`, `PCPM_GEOIPUPDATE_*`를 사용한다.
 | `HOST_TAILNET_IP` | 호스트 자체로의 프록시 우회를 차단할 Tailnet IPv4 |
 | `SSO_HOST` | OAuth issuer, 이름 해석, Anubis의 정확한 SSO 프로토콜 호스트 예외 |
 | `ANUBIS_PROTECTED_DOMAIN` | 외부 보호 도메인과 리다이렉트 범위 |
-| `AUTHENTIK_UPSTREAM_IP`, `AUTHENTIK_UPSTREAM_PORT` | Authentik outpost의 HTTPS backend |
-| `AUTHENTIK_TLS_INSECURE` | 기본값 `false`; 기존 자체 서명 backend를 유지할 때만 명시적으로 `true` |
 | `ICPM_BASE_URL`, `PCPM_BASE_URL` | 두 관리 UI의 URL |
 | `CLICKHOUSE_PASSWORD` | 웹과 ClickHouse가 공유하는 비밀번호 |
 
 주소·호스트·포트 설정은 리터럴만 허용한다. 소문자 DNS 호스트와 IPv4를 쓰며,
 주석을 같은 줄에 붙이거나 `${VAR}` 확장을 쓰지 않는다. 셸 환경변수는 `.env`보다 우선한다.
-SSO 호스트는 보호 도메인 아래에 두고 Authentik의 provider slug는 `icpm`, `pcpm`으로 맞춘다.
+SSO 호스트는 보호 도메인 아래에 두고 Keycloak 발급자 주소와 각 앱의 `VERIFIED_OIDC_` 항목을 맞춘다.
 `.env.example`의 문서용 주소는 운영에서 사용할 수 없으므로 반드시 바꾼다.
 Docker 내부의 두 고정 네트워크와 포트는 배포 구조의 일부이며 서버 비밀값이 아니다.
 
@@ -51,30 +49,20 @@ Compose는 마운트 파일의 내용을 치환하지 않는다. `scripts/render
 
 ## Keycloak 단독 구성
 
-기존 SSO 로그인, 복구와 보호 경로가 모두 이전됐고 두 앱에서 Keycloak 로그인이
-확인된 경우에만 별도 배포 디렉터리에서 준비한다. 운영 중인 프로젝트에 겹쳐서 기동하지 않는다.
-이전 디렉터리와 생성 파일, 복구용 설정은 별도로 보관한다.
-
-1. 각 앱의 DB에 등록한 Keycloak 공급자를 활성화한다. 다른 공급자는 앱에서 비활성화한다.
-   각 앱의 `VERIFIED_OIDC_` 항목 네 개를 모두 입력한다. 발급자 호스트는 `SSO_HOST`와 일치해야 한다.
-2. 새 환경 파일에는 `AUTHENTIK_UPSTREAM_IP`, `AUTHENTIK_UPSTREAM_PORT`,
-   `AUTHENTIK_TLS_INSECURE`와 기존 앱별 `OAUTH_CLIENT_*` 값을 넣지 않는다.
-   이전 릴레이 설정이 남아 있거나 생성 경로에 릴레이 Caddyfile이 있으면 렌더링을 중단한다.
-3. 아래 검사를 실행한다. NetGuard 정책과 두 관리 앱의 인증 설정을 점검한다.
+기본 구성은 Keycloak만 사용한다. 각 앱의 DB에 등록한 Keycloak 공급자를 활성화하고
+다른 공급자는 앱에서 비활성화한다. 각 앱의 `VERIFIED_OIDC_` 항목 네 개를 모두 입력한다.
+발급자 호스트는 `SSO_HOST`와 일치해야 한다.
 
 ```sh
-sudo python3 scripts/init-netguard-policies.py --keycloak-only
-sudo python3 scripts/render-config.py --keycloak-only
-sudo python3 deployment/validate.py --keycloak-only
-sudo docker compose -p cpm --env-file .env -f compose.yaml -f compose.release.yaml \
-    -f compose.keycloak-only.yaml config --quiet
+sudo python3 scripts/init-netguard-policies.py
+sudo python3 scripts/render-config.py
+sudo python3 deployment/validate.py
+sudo docker compose -p cpm --env-file .env -f compose.yaml -f compose.release.yaml config --quiet
 ```
 
-미리보기는 `scripts/compose.sh --keycloak-only config --services`로 확인한다.
-운영 기동에는 `deployment/systemd/60-cpm-keycloak-only.conf.example`을 인스턴스의
-단일 `60-cpm.conf`로 설치한다. 두 파일을 함께 설치하면 안 된다. 기동과 정지 모두
-`compose.keycloak-only.yaml`을 사용한다. 배포 후 프로젝트 이름을 맞춘 환경에서
-`sudo python3 deployment/validate.py --keycloak-only --live`를 실행하고
+미리보기는 `scripts/compose.sh config --services`로 확인한다.
+운영 기동에는 `deployment/systemd/netguard-compose@cpm.service.d/60-cpm.conf`를 설치한다.
+배포 후 프로젝트 이름을 맞춘 환경에서 `sudo python3 deployment/validate.py --live`를 실행하고
 각 앱의 실제 로그인과 복구 계정을 확인한다. 검증기는 DB에 저장된 공급자나
 외부 서비스의 이전 여부를 판단하지 않는다.
 
