@@ -2,7 +2,7 @@
 
 PCPM의 **Proxy Hosts**에서 공개 도메인, 인증서, 업스트림과 사용 여부를 관리한다.
 PCPM은 Unix 소켓으로 요청을 보낸다. 소켓 수신기는 `GET /v1/models`와
-`POST /v1/chat/completions`만 허용한다. 두 경로 모두 쿼리 문자열을 받지 않는다.
+`POST /v1/chat/completions`, `POST /v1/responses`만 허용한다. 모든 경로에서 쿼리 문자열을 받지 않는다.
 기존 추론 키와 공급자는 AI:GO 관리 CLI로 관리한다. [키별 모델 권한](ACCESS.ko.md)을
 사용하면 별도 발급한 키를 특정 백엔드와 모델로 제한할 수 있다.
 
@@ -153,7 +153,7 @@ route.baze-example = 39096 39086
 
 ### OpenAI Chat Completions와 Pi
 
-`GET /v1/models`와 `POST /v1/chat/completions`만 전달한다. Responses API는 지원하지 않는다.
+Responses API는 `POST /v1/responses`로 요청한다. 응답 ID로 조회하거나 취소하는 경로는 공개하지 않는다.
 첫 SSE 데이터 전의 주석과 빈 줄을 제거해 라우터가 연결 유지 신호를 첫 토큰으로 집계하지 않게 한다.
 이후 추론 필드, 분할된 tool_calls, finish_reason 뒤의 usage와 [DONE]은 그대로 전달한다.
 백엔드의 429와 Retry-After를 유지한다. 자체 HTTP 오류는 JSON error 객체로 보낸다.

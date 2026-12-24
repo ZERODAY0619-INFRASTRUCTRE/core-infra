@@ -119,6 +119,26 @@ enum ForwardError {
     Gateway,
 }
 
+fn is_inference(method: &Method, uri: &hyper::Uri) -> bool {
+    method == Method::POST && (uri == "/v1/chat/completions" || uri == "/v1/responses")
+}
+
+#[test]
+fn only_exact_inference_posts_are_admitted() {
+    for path in ["/v1/chat/completions", "/v1/responses"] {
+        let uri = path.parse().unwrap();
+        assert!(is_inference(&Method::POST, &uri));
+        assert!(!is_inference(&Method::GET, &uri));
+    }
+    for path in [
+        "/v1/responses/",
+        "/v1/responses?id=x",
+        "/v1/responses/x/cancel",
+    ] {
+        assert!(!is_inference(&Method::POST, &path.parse().unwrap()));
+    }
+}
+
 async fn forward(
     req: Request<Incoming>,
     session: Arc<Session>,
@@ -129,11 +149,11 @@ async fn forward(
     server: routing_policy::settings::Server,
 ) -> Result<Response<Output>, ForwardError> {
     let (mut parts, body) = req.into_parts();
-    let chat = parts.method == Method::POST && parts.uri == "/v1/chat/completions";
-    if !(chat || parts.method == Method::GET && parts.uri == "/v1/models") {
+    let inference = is_inference(&parts.method, &parts.uri);
+    if !(inference || parts.method == Method::GET && parts.uri == "/v1/models") {
         return Ok(reject(StatusCode::NOT_FOUND));
     }
-    let mut load = chat
+    let mut load = inference
         .then(|| RequestLoad::begin(Arc::clone(&active), pressure).with_gate(Arc::clone(&gate)));
     if let Some(request) = load.as_mut() {
         let estimated = parts
@@ -208,7 +228,7 @@ async fn forward(
         request.headers(parts.status.as_u16());
     }
     strip(&mut parts.headers);
-    let sse = chat
+    let sse = inference
         && parts.status == StatusCode::OK
         && !parts.headers.contains_key(header::CONTENT_ENCODING)
         && parts

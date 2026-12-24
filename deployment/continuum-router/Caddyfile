@@ -40,7 +40,7 @@
 }
 
 (allowed_requests) {
-	@api expression `({method} == "GET" && {http.request.orig_uri} == "/v1/models") || ({method} == "POST" && {http.request.orig_uri} == "/v1/chat/completions")`
+	@api expression `({method} == "GET" && {http.request.orig_uri} == "/v1/models") || ({method} == "POST" && ({http.request.orig_uri} == "/v1/chat/completions" || {http.request.orig_uri} == "/v1/responses"))`
 }
 
 # PCPM owns the public host and TLS. Only its socket directory is shared.
