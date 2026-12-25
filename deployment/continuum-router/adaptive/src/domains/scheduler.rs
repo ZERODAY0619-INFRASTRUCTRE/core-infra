@@ -1,9 +1,11 @@
-//! Prefill admission scheduler using shortest-job-first ordering with anti-starvation aging.
+//! Prefill admission scheduler using client-isolated DRR + SJF ordering with anti-starvation aging.
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy)]
 struct Waiter {
     id: u64,
+    client_key: u64,
     bytes: usize,
     cost: usize,
     bypasses: u8,
@@ -17,6 +19,7 @@ pub struct Scheduler {
     active_bytes: usize,
     next_id: u64,
     waiters: Vec<Waiter>,
+    deficits: HashMap<u64, usize>,
 }
 
 impl Scheduler {
@@ -28,6 +31,7 @@ impl Scheduler {
             active_bytes: 0,
             next_id: 0,
             waiters: Vec::new(),
+            deficits: HashMap::new(),
         }
     }
 
@@ -37,6 +41,11 @@ impl Scheduler {
 
     pub fn queued(&self) -> usize {
         self.waiters.len()
+    }
+
+    pub fn drr_clients(&self) -> usize {
+        let clients: HashSet<u64> = self.waiters.iter().map(|w| w.client_key).collect();
+        clients.len()
     }
 
     pub fn can_admit(&self, bytes: usize, effective_budget: usize) -> bool {
@@ -74,16 +83,29 @@ impl Scheduler {
     pub fn enqueue(&mut self, bytes: usize, now: Instant) -> u64 {
         self.enqueue_cost(bytes, bytes, now)
     }
+    #[cfg(test)]
     pub fn enqueue_cost(&mut self, bytes: usize, cost: usize, now: Instant) -> u64 {
+        self.enqueue_for_client(0, bytes, cost, now)
+    }
+
+    pub fn enqueue_for_client(
+        &mut self,
+        client_key: u64,
+        bytes: usize,
+        cost: usize,
+        now: Instant,
+    ) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
         self.waiters.push(Waiter {
             id,
+            client_key,
             bytes,
             cost,
             bypasses: 0,
             enqueued: now,
         });
+        self.deficits.entry(client_key).or_insert(0);
         id
     }
 
@@ -98,18 +120,29 @@ impl Scheduler {
     pub fn pop_ready(&mut self, effective_budget: usize, now: Instant) -> Vec<u64> {
         let mut admitted = Vec::new();
         let mut queue = std::mem::take(&mut self.waiters);
+        let quantum = self.base_budget.clamp(1, 131_072);
+        let active_clients: HashSet<u64> = queue.iter().map(|w| w.client_key).collect();
+        let multi_client = active_clients.len() > 1;
+        if multi_client {
+            for &client in &active_clients {
+                let entry = self.deficits.entry(client).or_insert(0);
+                *entry = entry.saturating_add(quantum);
+            }
+        }
         queue.sort_unstable_by_key(|w| {
             let aged = now.saturating_duration_since(w.enqueued).as_secs() >= self.aging_seconds;
-            (
-                !aged,
-                if aged {
-                    0
-                } else {
-                    self.effective_cost(*w, now)
-                },
-                w.enqueued,
-                w.id,
-            )
+            let eff_cost = if aged {
+                0
+            } else {
+                self.effective_cost(*w, now)
+            };
+            let deficit_rank = if multi_client {
+                let credit = self.deficits.get(&w.client_key).copied().unwrap_or(0);
+                eff_cost.saturating_sub(credit)
+            } else {
+                eff_cost
+            };
+            (!aged, deficit_rank, eff_cost, w.enqueued, w.id)
         });
         let mut blocked: Option<usize> = None;
         let mut kept = 0;
@@ -135,12 +168,17 @@ impl Scheduler {
             if let Some(head) = blocked {
                 queue[head].bypasses += 1;
             }
+            if multi_client && let Some(credit) = self.deficits.get_mut(&waiter.client_key) {
+                *credit = credit.saturating_sub(waiter.cost);
+            }
             self.active_count += 1;
             self.active_bytes = self.active_bytes.saturating_add(waiter.bytes);
             admitted.push(waiter.id);
         }
         queue.truncate(kept);
         self.waiters = queue;
+        let remaining: HashSet<u64> = self.waiters.iter().map(|w| w.client_key).collect();
+        self.deficits.retain(|k, _| remaining.contains(k));
         admitted
     }
 

@@ -1,9 +1,13 @@
-use crate::application::schedule::PrefillGate;
+use crate::application::schedule::{AcquireError, PrefillGate};
 use crate::application::stream::{self, Output, RequestLoad};
-use crate::domains::{idle::Phase, telemetry::Counters};
+use crate::domains::{
+    idle::Phase,
+    prefix::{PrefixCache, hash64},
+    telemetry::Counters,
+};
 use crate::infrastructure::metrics::Shared;
-use http_body_util::{BodyExt, Full};
-use hyper::body::{Bytes, Incoming};
+use http_body_util::{BodyExt, Full, StreamBody};
+use hyper::body::{Bytes, Frame, Incoming};
 use hyper::client::conn::http1 as client;
 use hyper::server::conn::http1 as server;
 use hyper::{Method, Request, Response, StatusCode, header, service};
@@ -117,6 +121,7 @@ impl Session {
 enum ForwardError {
     Timeout,
     Gateway,
+    Overloaded(u64),
 }
 
 fn is_inference(method: &Method, uri: &hyper::Uri) -> bool {
@@ -139,6 +144,15 @@ fn only_exact_inference_posts_are_admitted() {
     }
 }
 
+fn client_key(headers: &header::HeaderMap) -> u64 {
+    headers
+        .get(header::AUTHORIZATION)
+        .or_else(|| headers.get("x-forwarded-for"))
+        .map(|v| hash64(v.as_bytes()))
+        .unwrap_or(0)
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn forward(
     req: Request<Incoming>,
     session: Arc<Session>,
@@ -146,13 +160,15 @@ async fn forward(
     active: Arc<Counters>,
     pressure: Shared,
     gate: Arc<PrefillGate>,
+    prefixes: Arc<Mutex<PrefixCache>>,
     server: routing_policy::settings::Server,
 ) -> Result<Response<Output>, ForwardError> {
-    let (mut parts, body) = req.into_parts();
+    let (mut parts, mut body) = req.into_parts();
     let inference = is_inference(&parts.method, &parts.uri);
     if !(inference || parts.method == Method::GET && parts.uri == "/v1/models") {
         return Ok(reject(StatusCode::NOT_FOUND));
     }
+    let mut peeked: Option<Frame<Bytes>> = None;
     let mut load = inference
         .then(|| RequestLoad::begin(Arc::clone(&active), pressure).with_gate(Arc::clone(&gate)));
     if let Some(request) = load.as_mut() {
@@ -162,21 +178,59 @@ async fn forward(
             .and_then(|v| v.to_str().ok())
             .and_then(|s| s.trim().parse::<usize>().ok())
             .unwrap_or(server.policy.step_bytes);
-        request.bytes.store(estimated, Ordering::Relaxed);
+        let client = client_key(&parts.headers);
+        let first_frame = body
+            .frame()
+            .await
+            .transpose()
+            .map_err(|_| ForwardError::Gateway)?;
+        let prefill_bytes = if let Some(frame) = first_frame {
+            let cost = if let Some(data) = frame.data_ref() {
+                let (delta, hit) = prefixes
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .estimate_prefill(
+                        client,
+                        data,
+                        estimated,
+                        (server.policy.step_bytes / 4).max(1),
+                    );
+                if hit {
+                    active.prefix_hits.fetch_add(1, Ordering::Relaxed);
+                }
+                delta
+            } else {
+                estimated
+            };
+            peeked = Some(frame);
+            cost
+        } else {
+            estimated
+        };
+        request.bytes.store(prefill_bytes, Ordering::Relaxed);
         let interval =
             Duration::from_secs(server.policy.interval.min(server.policy.first_byte_minimum));
         let permit = match gate
-            .acquire(estimated, request.started, interval, || {
-                request.allowance(Phase::FirstByte)
-            })
+            .acquire_for(
+                client,
+                prefill_bytes,
+                estimated,
+                request.started,
+                interval,
+                || request.allowance(Phase::FirstByte),
+            )
             .await
         {
             Ok(permit) => permit,
-            Err(()) => {
+            Err(AcquireError::Timeout) => {
                 active
                     .prefill_queue_timeouts
                     .fetch_add(1, Ordering::Relaxed);
                 return Err(ForwardError::Timeout);
+            }
+            Err(AcquireError::Overloaded { retry_after }) => {
+                active.prefill_shed.fetch_add(1, Ordering::Relaxed);
+                return Err(ForwardError::Overloaded(retry_after));
             }
         };
         active.prefill_queue.elapsed(request.started.elapsed());
@@ -185,11 +239,21 @@ async fn forward(
         request.bytes.store(0, Ordering::Relaxed);
     }
     let bytes = load.as_ref().map(|r| r.bytes.clone());
-    let body = body.map_frame(move |frame| {
-        if let (Some(count), Some(data)) = (&bytes, frame.data_ref()) {
-            count.fetch_add(data.len(), Ordering::Relaxed);
+    let body = StreamBody::new(async_stream::stream! {
+        if let Some(frame) = peeked {
+            if let (Some(count), Some(data)) = (&bytes, frame.data_ref()) {
+                count.fetch_add(data.len(), Ordering::Relaxed);
+            }
+            yield Ok::<_, hyper::Error>(frame);
         }
-        frame
+        while let Some(next) = body.frame().await {
+            if let Ok(ref frame) = next
+                && let (Some(count), Some(data)) = (&bytes, frame.data_ref())
+            {
+                count.fetch_add(data.len(), Ordering::Relaxed);
+            }
+            yield next;
+        }
     });
     strip(&mut parts.headers);
     parts.headers.insert(
@@ -260,6 +324,7 @@ pub async fn listen(
     let listener = socket.listen(server.connections as u32)?;
 
     let slots = Arc::new(Semaphore::new(server.connections));
+    let prefixes = Arc::new(Mutex::new(PrefixCache::new(256)));
     loop {
         let permit = slots
             .clone()
@@ -273,6 +338,7 @@ pub async fn listen(
         let count = active.clone();
         let snapshot = pressure.clone();
         let route_gate = gate.clone();
+        let route_prefixes = prefixes.clone();
         tokio::spawn(async move {
             let _permit = permit;
             let connection = Arc::<Session>::default();
@@ -281,21 +347,37 @@ pub async fn listen(
                 let session = connection.clone();
                 let pressure = snapshot.clone();
                 let gate = route_gate.clone();
+                let prefixes = route_prefixes.clone();
                 async move {
-                    let response =
-                        match forward(req, session, target, active.clone(), pressure, gate, server)
-                            .await
-                        {
-                            Ok(response) => response,
-                            Err(ForwardError::Gateway) => {
-                                active.gateway_errors.fetch_add(1, Ordering::Relaxed);
-                                reject(StatusCode::BAD_GATEWAY)
+                    let response = match forward(
+                        req,
+                        session,
+                        target,
+                        active.clone(),
+                        pressure,
+                        gate,
+                        prefixes,
+                        server,
+                    )
+                    .await
+                    {
+                        Ok(response) => response,
+                        Err(ForwardError::Gateway) => {
+                            active.gateway_errors.fetch_add(1, Ordering::Relaxed);
+                            reject(StatusCode::BAD_GATEWAY)
+                        }
+                        Err(ForwardError::Timeout) => {
+                            active.response_timeouts.fetch_add(1, Ordering::Relaxed);
+                            reject(StatusCode::GATEWAY_TIMEOUT)
+                        }
+                        Err(ForwardError::Overloaded(retry_after)) => {
+                            let mut response = reject(StatusCode::SERVICE_UNAVAILABLE);
+                            if let Ok(value) = retry_after.to_string().parse() {
+                                response.headers_mut().insert(header::RETRY_AFTER, value);
                             }
-                            Err(ForwardError::Timeout) => {
-                                active.response_timeouts.fetch_add(1, Ordering::Relaxed);
-                                reject(StatusCode::GATEWAY_TIMEOUT)
-                            }
-                        };
+                            response
+                        }
+                    };
                     Ok::<_, Infallible>(response)
                 }
             });

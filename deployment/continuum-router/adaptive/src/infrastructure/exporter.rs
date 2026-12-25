@@ -109,6 +109,16 @@ fn render(routes: &[Backend]) -> String {
         "Chat requests timed out while waiting in the prefill admission queue."
     );
     counter!(
+        "prefill_shed_total",
+        prefill_shed,
+        "Chat requests shed before queueing because predicted wait exceeded deadline."
+    );
+    counter!(
+        "prefix_hit_total",
+        prefix_hits,
+        "Chat requests whose prompt prefix matched a recent turn for incremental prefill estimation."
+    );
+    counter!(
         "gateway_errors_total",
         gateway_errors,
         "Upstream connection or protocol failures before headers."
@@ -305,6 +315,14 @@ fn render(routes: &[Backend]) -> String {
             "local_ttft_p95_seconds",
             "95th percentile admission to first SSE data time.",
         ),
+        (
+            "gap_gradient",
+            "Short-term to long-term inter-chunk gap gradient for proactive congestion control.",
+        ),
+        (
+            "tbt_pressure",
+            "Two-phase inter-token latency pressure combining active streams and short-term gap.",
+        ),
     ]
     .iter()
     .enumerate()
@@ -332,7 +350,7 @@ fn render(routes: &[Backend]) -> String {
         .map(|b| {
             b.gate
                 .as_ref()
-                .map_or([0.0, 0.0, 0.0], |gate| gate.snapshot(now))
+                .map_or([0.0, 0.0, 0.0, 0.0, 0.0], |gate| gate.snapshot(now))
         })
         .collect();
     for (i, (name, help)) in [
@@ -347,6 +365,14 @@ fn render(routes: &[Backend]) -> String {
         (
             "prefill_effective_budget_bytes",
             "Current dynamic prefill admission byte budget.",
+        ),
+        (
+            "active_kv_bytes",
+            "Estimated active KV cache bytes across all in-flight inference requests.",
+        ),
+        (
+            "drr_clients",
+            "Number of distinct clients currently queued in the DRR scheduler.",
         ),
     ]
     .iter()

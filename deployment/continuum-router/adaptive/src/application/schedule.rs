@@ -2,10 +2,21 @@
 use crate::domains::scheduler::Scheduler;
 use crate::infrastructure::metrics::Shared;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 use std::time::Instant;
 use tokio::sync::oneshot;
 use tokio::time::{self, Duration};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AcquireError {
+    Timeout,
+    Overloaded { retry_after: u64 },
+}
+
+const SHED_DEADLINE_RATIO: f64 = 0.8;
 
 struct GateState {
     scheduler: Scheduler,
@@ -16,6 +27,8 @@ struct GateState {
 
 pub struct PrefillGate {
     base_budget: usize,
+    kv_budget: usize,
+    active_kv_bytes: AtomicUsize,
     pressure: Shared,
     state: Mutex<GateState>,
 }
@@ -23,6 +36,7 @@ pub struct PrefillGate {
 pub struct PrefillPermit {
     gate: Arc<PrefillGate>,
     bytes: usize,
+    kv_bytes: usize,
     released: bool,
 }
 
@@ -42,6 +56,7 @@ impl PrefillPermit {
 impl Drop for PrefillPermit {
     fn drop(&mut self) {
         self.release();
+        self.gate.release_kv(self.kv_bytes);
     }
 }
 
@@ -63,6 +78,8 @@ impl PrefillGate {
     pub fn new(base_budget: usize, aging_seconds: u64, pressure: Shared) -> Arc<Self> {
         Arc::new(Self {
             base_budget,
+            kv_budget: base_budget.saturating_mul(8),
+            active_kv_bytes: AtomicUsize::new(0),
             pressure,
             state: Mutex::new(GateState {
                 scheduler: Scheduler::new(base_budget, aging_seconds),
@@ -102,20 +119,47 @@ impl PrefillGate {
             .active_bytes()
     }
 
-    pub fn snapshot(&self, now: Instant) -> [f64; 3] {
-        let (active_bytes, queued) = {
+    pub fn snapshot(&self, now: Instant) -> [f64; 5] {
+        let (active_bytes, queued, clients) = {
             let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            (state.scheduler.active_bytes(), state.scheduler.queued())
+            (
+                state.scheduler.active_bytes(),
+                state.scheduler.queued(),
+                state.scheduler.drr_clients(),
+            )
         };
         let effective = self.effective_budget(now);
-        [active_bytes as f64, queued as f64, effective as f64]
+        let active_kv = self.active_kv_bytes.load(Ordering::Relaxed);
+        [
+            active_bytes as f64,
+            queued as f64,
+            effective as f64,
+            active_kv as f64,
+            clients as f64,
+        ]
     }
 
     fn effective_budget(&self, now: Instant) -> usize {
-        self.pressure
+        let base = self
+            .pressure
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .effective_prefill_budget(now, self.base_budget)
+            .effective_prefill_budget(now, self.base_budget);
+        if self.kv_budget == 0 || base == 0 {
+            return base;
+        }
+        let kv_used = self.active_kv_bytes.load(Ordering::Relaxed);
+        let threshold = (self.kv_budget as f64 * 0.7) as usize;
+        if kv_used <= threshold {
+            return base;
+        }
+        let excess = (kv_used - threshold) as f64 / (self.kv_budget - threshold).max(1) as f64;
+        let factor = (1.0 - excess.clamp(0.0, 1.0)).max(0.125);
+        ((base as f64 * factor).round() as usize).max(1)
+    }
+
+    fn release_kv(&self, kv_bytes: usize) {
+        self.active_kv_bytes.fetch_sub(kv_bytes, Ordering::Relaxed);
     }
 
     fn drain_ready(&self, state: &mut GateState, now: Instant) {
@@ -161,31 +205,69 @@ impl PrefillGate {
         self.drain_ready(&mut state, now);
     }
 
+    #[cfg(test)]
     pub async fn acquire(
         self: &Arc<Self>,
         bytes: usize,
         started: tokio::time::Instant,
         interval: Duration,
+        deadline_fn: impl FnMut() -> Duration,
+    ) -> Result<PrefillPermit, AcquireError> {
+        self.acquire_for(0, bytes, bytes, started, interval, deadline_fn)
+            .await
+    }
+
+    pub async fn acquire_for(
+        self: &Arc<Self>,
+        client_key: u64,
+        prefill_bytes: usize,
+        kv_bytes: usize,
+        started: tokio::time::Instant,
+        interval: Duration,
         mut deadline_fn: impl FnMut() -> Duration,
-    ) -> Result<PrefillPermit, ()> {
-        let bytes = bytes.max(1);
+    ) -> Result<PrefillPermit, AcquireError> {
+        let bytes = prefill_bytes.max(1);
+        let kv_bytes = kv_bytes.max(1);
         let now = Instant::now();
         let budget = self.effective_budget(now);
+        let mut peak = deadline_fn();
         let (rx, mut guard) = {
             let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
             if state.scheduler.try_acquire(bytes, budget, now) {
+                self.active_kv_bytes.fetch_add(kv_bytes, Ordering::Relaxed);
                 return Ok(PrefillPermit {
                     gate: Arc::clone(self),
                     bytes,
+                    kv_bytes,
                     released: false,
                 });
             }
-            let cost = self
-                .pressure
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .cost(now, bytes);
-            let id = state.scheduler.enqueue_cost(bytes, cost, now);
+            let (cost, overload_retry) = {
+                let pressure = self.pressure.lock().unwrap_or_else(|e| e.into_inner());
+                let cost = pressure.cost(now, bytes);
+                let overload = pressure.estimate_seconds(now, bytes).and_then(|own_secs| {
+                    let ahead_bytes = state
+                        .waiters
+                        .values()
+                        .fold(state.scheduler.active_bytes(), |acc, (b, _)| {
+                            acc.saturating_add(*b)
+                        });
+                    let ahead_secs = pressure.estimate_seconds(now, ahead_bytes).unwrap_or(0.0);
+                    let limit = peak.as_secs_f64() * SHED_DEADLINE_RATIO;
+                    if limit > 0.0 && ahead_secs + own_secs > limit {
+                        Some((ahead_secs.ceil() as u64).clamp(1, 60))
+                    } else {
+                        None
+                    }
+                });
+                (cost, overload)
+            };
+            if let Some(retry_after) = overload_retry {
+                return Err(AcquireError::Overloaded { retry_after });
+            }
+            let id = state
+                .scheduler
+                .enqueue_for_client(client_key, bytes, cost, now);
             let (tx, rx) = oneshot::channel();
             state.waiters.insert(id, (bytes, tx));
             self.drain_ready(&mut state, now);
@@ -200,7 +282,6 @@ impl PrefillGate {
         };
 
         tokio::pin!(rx);
-        let mut peak = deadline_fn();
         let check = time::sleep_until(started + peak.min(interval));
         tokio::pin!(check);
         loop {
@@ -210,12 +291,16 @@ impl PrefillGate {
                     self.state.lock().unwrap_or_else(|e|e.into_inner()).granted.remove(&guard.id);
                     guard.armed = false;
                     return match result {
-                        Ok(()) => Ok(PrefillPermit {
-                            gate: Arc::clone(self),
-                            bytes,
-                            released: false,
-                        }),
-                        Err(_) => Err(()),
+                        Ok(()) => {
+                            self.active_kv_bytes.fetch_add(kv_bytes, Ordering::Relaxed);
+                            Ok(PrefillPermit {
+                                gate: Arc::clone(self),
+                                bytes,
+                                kv_bytes,
+                                released: false,
+                            })
+                        }
+                        Err(_) => Err(AcquireError::Timeout),
                     };
                 }
                 _ = &mut check => {
@@ -223,7 +308,7 @@ impl PrefillGate {
                     let deadline = started + peak;
                     let now = tokio::time::Instant::now();
                     if now >= deadline {
-                        return Err(());
+                        return Err(AcquireError::Timeout);
                     }
                     check.as_mut().reset(deadline.min(now + interval));
                 }
@@ -282,6 +367,35 @@ mod tests {
         small_permit.release();
         let (giant_at, _giant_permit) = giant.await.unwrap();
         assert!(small_at < giant_at);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn sheds_request_when_predicted_wait_exceeds_deadline() {
+        let pressure = Shared::default();
+        {
+            let mut state = pressure.lock().unwrap();
+            // 1 MiB takes ~60s at this observed prefill rate.
+            state.rates[2] = Some((std::time::Instant::now(), 60.0 / 1_048_576.0));
+        }
+        let gate = PrefillGate::new(1_048_576, 60, pressure);
+        let now = Instant::now();
+        let _first = gate
+            .acquire(1_048_576, now, Duration::from_secs(10), || {
+                Duration::from_secs(180)
+            })
+            .await
+            .unwrap();
+        let err = gate
+            .acquire(1_048_576, now, Duration::from_secs(10), || {
+                Duration::from_secs(100)
+            })
+            .await
+            .err()
+            .unwrap();
+        assert!(matches!(
+            err,
+            super::AcquireError::Overloaded { retry_after } if retry_after >= 1
+        ));
     }
 
     #[tokio::test(start_paused = true)]
