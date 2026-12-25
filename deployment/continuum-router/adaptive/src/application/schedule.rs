@@ -17,18 +17,22 @@ pub enum AcquireError {
 }
 
 const SHED_DEADLINE_RATIO: f64 = 0.8;
+const CODEL_TARGET: Duration = Duration::from_secs(5);
+const CODEL_INTERVAL: Duration = Duration::from_secs(15);
 
 struct GateState {
     scheduler: Scheduler,
     // Keep ownership here until the woken task takes its permit or drops its guard.
     granted: HashMap<u64, usize>,
     waiters: HashMap<u64, (usize, oneshot::Sender<()>)>,
+    codel_above_since: Option<Instant>,
 }
 
 pub struct PrefillGate {
     base_budget: usize,
     kv_budget: usize,
     active_kv_bytes: AtomicUsize,
+    queued: AtomicUsize,
     pressure: Shared,
     state: Mutex<GateState>,
 }
@@ -80,11 +84,13 @@ impl PrefillGate {
             base_budget,
             kv_budget: base_budget.saturating_mul(8),
             active_kv_bytes: AtomicUsize::new(0),
+            queued: AtomicUsize::new(0),
             pressure,
             state: Mutex::new(GateState {
                 scheduler: Scheduler::new(base_budget, aging_seconds),
                 granted: HashMap::new(),
                 waiters: HashMap::new(),
+                codel_above_since: None,
             }),
         })
     }
@@ -103,6 +109,10 @@ impl PrefillGate {
             loop {
                 tokio::select! {_=tick.tick()=>{},_=changed.notified()=>{}}
                 let Some(gate) = weak.upgrade() else { break };
+                // Lock-free fast path: skip mutex acquisition when the queue is empty.
+                if gate.queued.load(Ordering::Relaxed) == 0 {
+                    continue;
+                }
                 let mut state = gate.state.lock().unwrap_or_else(|e| e.into_inner());
                 if !state.waiters.is_empty() {
                     gate.drain_ready(&mut state, Instant::now());
@@ -184,6 +194,7 @@ impl PrefillGate {
                 break;
             }
         }
+        self.queued.store(state.waiters.len(), Ordering::Relaxed);
     }
 
     fn release(&self, bytes: usize) {
@@ -265,11 +276,17 @@ impl PrefillGate {
             if let Some(retry_after) = overload_retry {
                 return Err(AcquireError::Overloaded { retry_after });
             }
+            if let Some(since) = state.codel_above_since
+                && now.saturating_duration_since(since) >= CODEL_INTERVAL
+            {
+                return Err(AcquireError::Overloaded { retry_after: 5 });
+            }
             let id = state
                 .scheduler
                 .enqueue_for_client(client_key, bytes, cost, now);
             let (tx, rx) = oneshot::channel();
             state.waiters.insert(id, (bytes, tx));
+            self.queued.store(state.waiters.len(), Ordering::Relaxed);
             self.drain_ready(&mut state, now);
             (
                 rx,
@@ -292,6 +309,14 @@ impl PrefillGate {
                     guard.armed = false;
                     return match result {
                         Ok(()) => {
+                            let sojourn = started.elapsed();
+                            let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                            if sojourn >= CODEL_TARGET {
+                                state.codel_above_since.get_or_insert(Instant::now());
+                            } else {
+                                state.codel_above_since = None;
+                            }
+                            drop(state);
                             self.active_kv_bytes.fetch_add(kv_bytes, Ordering::Relaxed);
                             Ok(PrefillPermit {
                                 gate: Arc::clone(self),

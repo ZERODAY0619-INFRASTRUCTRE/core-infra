@@ -2,23 +2,65 @@ use crate::application::schedule::{AcquireError, PrefillGate};
 use crate::application::stream::{self, Output, RequestLoad};
 use crate::domains::{
     idle::Phase,
-    prefix::{PrefixCache, hash64},
+    prefix::{PrefixCache, compute_hash},
     telemetry::Counters,
 };
 use crate::infrastructure::metrics::Shared;
-use http_body_util::{BodyExt, Full, StreamBody};
-use hyper::body::{Bytes, Frame, Incoming};
+use http_body_util::{BodyExt, Full};
+use hyper::body::{Body, Bytes, Frame, Incoming};
 use hyper::client::conn::http1 as client;
 use hyper::server::conn::http1 as server;
 use hyper::{Method, Request, Response, StatusCode, header, service};
 use hyper_util::rt::{TokioIo, TokioTimer};
+use std::collections::hash_map::RandomState;
 use std::convert::Infallible;
+use std::hash::BuildHasher;
 use std::io;
 use std::net::Ipv4Addr;
-use std::sync::{Arc, Mutex, atomic::Ordering};
+use std::pin::Pin;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
+use std::task::{Context, Poll};
 use tokio::net::{TcpSocket, TcpStream};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, watch};
 use tokio::time::{self, Duration};
+
+// Zero-overhead Body adapter replacing async_stream::stream! on the upload hot path.
+struct PeekBody<B> {
+    first: Option<Frame<Bytes>>,
+    rest: B,
+    bytes: Option<Arc<AtomicUsize>>,
+}
+
+impl<B> Body for PeekBody<B>
+where
+    B: Body<Data = Bytes> + Unpin,
+{
+    type Data = Bytes;
+    type Error = B::Error;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
+        let this = self.get_mut();
+        if let Some(frame) = this.first.take() {
+            if let (Some(count), Some(data)) = (&this.bytes, frame.data_ref()) {
+                count.fetch_add(data.len(), Ordering::Relaxed);
+            }
+            return Poll::Ready(Some(Ok(frame)));
+        }
+        let next = Pin::new(&mut this.rest).poll_frame(cx);
+        if let Poll::Ready(Some(Ok(ref frame))) = next
+            && let (Some(count), Some(data)) = (&this.bytes, frame.data_ref())
+        {
+            count.fetch_add(data.len(), Ordering::Relaxed);
+        }
+        next
+    }
+}
 
 fn reject(status: StatusCode) -> Response<Output> {
     let mut result = Response::new(
@@ -39,6 +81,14 @@ fn reject(status: StatusCode) -> Response<Output> {
     result.headers_mut().insert(
         header::CONTENT_TYPE,
         header::HeaderValue::from_static("application/json"),
+    );
+    result.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        header::HeaderValue::from_static("nosniff"),
+    );
+    result.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("private, no-store, no-transform"),
     );
     result
 }
@@ -119,9 +169,27 @@ impl Session {
 }
 
 enum ForwardError {
+    BadRequest,
     Timeout,
     Gateway,
     Overloaded(u64),
+}
+
+// Reject duplicate/invalid Content-Length headers and CL+TE combinations to prevent request smuggling.
+fn validate_framing(headers: &header::HeaderMap) -> bool {
+    let has_te = headers.contains_key(header::TRANSFER_ENCODING);
+    let mut lengths = headers.get_all(header::CONTENT_LENGTH).iter();
+    let Some(first) = lengths.next() else {
+        return true;
+    };
+    if has_te || lengths.next().is_some() {
+        return false;
+    }
+    first
+        .to_str()
+        .ok()
+        .and_then(|s| s.trim().parse::<usize>().ok())
+        .is_some()
 }
 
 fn is_inference(method: &Method, uri: &hyper::Uri) -> bool {
@@ -144,11 +212,39 @@ fn only_exact_inference_posts_are_admitted() {
     }
 }
 
-fn client_key(headers: &header::HeaderMap) -> u64 {
+#[test]
+fn validates_framing_and_sets_error_security_headers() {
+    let mut h = header::HeaderMap::new();
+    assert!(validate_framing(&h));
+    h.insert(header::CONTENT_LENGTH, "128".parse().unwrap());
+    assert!(validate_framing(&h));
+    h.append(header::CONTENT_LENGTH, "256".parse().unwrap());
+    assert!(!validate_framing(&h));
+
+    let mut cl_te = header::HeaderMap::new();
+    cl_te.insert(header::CONTENT_LENGTH, "10".parse().unwrap());
+    cl_te.insert(header::TRANSFER_ENCODING, "chunked".parse().unwrap());
+    assert!(!validate_framing(&cl_te));
+
+    let mut bad_cl = header::HeaderMap::new();
+    bad_cl.insert(header::CONTENT_LENGTH, "abc".parse().unwrap());
+    assert!(!validate_framing(&bad_cl));
+
+    let err = reject(StatusCode::BAD_REQUEST);
+    assert_eq!(
+        err.headers().get(header::X_CONTENT_TYPE_OPTIONS).unwrap(),
+        "nosniff"
+    );
+    assert_eq!(
+        err.headers().get(header::CACHE_CONTROL).unwrap(),
+        "private, no-store, no-transform"
+    );
+}
+
+fn client_key(headers: &header::HeaderMap, hasher: &RandomState) -> u64 {
     headers
         .get(header::AUTHORIZATION)
-        .or_else(|| headers.get("x-forwarded-for"))
-        .map(|v| hash64(v.as_bytes()))
+        .map(|v| hasher.hash_one(v.as_bytes()))
         .unwrap_or(0)
 }
 
@@ -161,9 +257,13 @@ async fn forward(
     pressure: Shared,
     gate: Arc<PrefillGate>,
     prefixes: Arc<Mutex<PrefixCache>>,
+    key_hasher: Arc<RandomState>,
     server: routing_policy::settings::Server,
 ) -> Result<Response<Output>, ForwardError> {
     let (mut parts, mut body) = req.into_parts();
+    if !validate_framing(&parts.headers) {
+        return Err(ForwardError::BadRequest);
+    }
     let inference = is_inference(&parts.method, &parts.uri);
     if !(inference || parts.method == Method::GET && parts.uri == "/v1/models") {
         return Ok(reject(StatusCode::NOT_FOUND));
@@ -178,20 +278,24 @@ async fn forward(
             .and_then(|v| v.to_str().ok())
             .and_then(|s| s.trim().parse::<usize>().ok())
             .unwrap_or(server.policy.step_bytes);
-        let client = client_key(&parts.headers);
+        let client = client_key(&parts.headers, &key_hasher);
         let first_frame = body
             .frame()
             .await
             .transpose()
             .map_err(|_| ForwardError::Gateway)?;
         let prefill_bytes = if let Some(frame) = first_frame {
-            let cost = if let Some(data) = frame.data_ref() {
+            // Compute multi-block hash outside the mutex to minimize lock hold time.
+            let cost = if let Some(hash) = frame
+                .data_ref()
+                .and_then(|data| compute_hash(&key_hasher, data))
+            {
                 let (delta, hit) = prefixes
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
-                    .estimate_prefill(
+                    .estimate_prefill_hashed(
                         client,
-                        data,
+                        hash,
                         estimated,
                         (server.policy.step_bytes / 4).max(1),
                     );
@@ -239,22 +343,13 @@ async fn forward(
         request.bytes.store(0, Ordering::Relaxed);
     }
     let bytes = load.as_ref().map(|r| r.bytes.clone());
-    let body = StreamBody::new(async_stream::stream! {
-        if let Some(frame) = peeked {
-            if let (Some(count), Some(data)) = (&bytes, frame.data_ref()) {
-                count.fetch_add(data.len(), Ordering::Relaxed);
-            }
-            yield Ok::<_, hyper::Error>(frame);
-        }
-        while let Some(next) = body.frame().await {
-            if let Ok(ref frame) = next
-                && let (Some(count), Some(data)) = (&bytes, frame.data_ref())
-            {
-                count.fetch_add(data.len(), Ordering::Relaxed);
-            }
-            yield next;
-        }
-    });
+    // Retries for 502/503 are owned solely by AI:GO Continuum Router (adaptive.conf)
+    // to prevent nested retry amplification across proxy layers.
+    let stream_body = PeekBody {
+        first: peeked,
+        rest: body,
+        bytes,
+    };
     strip(&mut parts.headers);
     parts.headers.insert(
         header::HOST,
@@ -274,7 +369,7 @@ async fn forward(
     };
     let response = match time::timeout(
         header_budget,
-        session.send(port, Request::from_parts(parts, body.boxed_unsync())),
+        session.send(port, Request::from_parts(parts, stream_body.boxed_unsync())),
     )
     .await
     {
@@ -303,6 +398,14 @@ async fn forward(
             .is_some_and(|s| s.trim().eq_ignore_ascii_case("text/event-stream"));
     if sse {
         parts.headers.remove(header::CONTENT_LENGTH);
+        parts.headers.insert(
+            header::CACHE_CONTROL,
+            header::HeaderValue::from_static("private, no-store, no-transform"),
+        );
+        parts.headers.insert(
+            header::HeaderName::from_static("x-accel-buffering"),
+            header::HeaderValue::from_static("no"),
+        );
     } else if let Some(request) = load.as_mut() {
         request.release_prefill();
     }
@@ -316,6 +419,7 @@ pub async fn listen(
     gate: Arc<PrefillGate>,
     server: routing_policy::settings::Server,
     active: Arc<Counters>,
+    mut shutdown: watch::Receiver<bool>,
 ) -> io::Result<()> {
     // Size the listen queue for a burst of router connections on this route.
     let socket = TcpSocket::new_v4()?;
@@ -325,13 +429,23 @@ pub async fn listen(
 
     let slots = Arc::new(Semaphore::new(server.connections));
     let prefixes = Arc::new(Mutex::new(PrefixCache::new(256)));
+    let key_hasher = Arc::new(RandomState::new());
     loop {
-        let permit = slots
-            .clone()
-            .acquire_owned()
-            .await
-            .map_err(io::Error::other)?;
-        let (socket, _) = listener.accept().await?;
+        let accepted = tokio::select! {
+            biased;
+            _ = shutdown.changed() => {
+                if *shutdown.borrow() {
+                    break Ok(());
+                }
+                continue;
+            }
+            permit = slots.clone().acquire_owned() => {
+                let permit = permit.map_err(io::Error::other)?;
+                let (socket, _) = listener.accept().await?;
+                (permit, socket)
+            }
+        };
+        let (permit, socket) = accepted;
         if socket.set_nodelay(true).is_err() {
             continue;
         }
@@ -339,6 +453,7 @@ pub async fn listen(
         let snapshot = pressure.clone();
         let route_gate = gate.clone();
         let route_prefixes = prefixes.clone();
+        let route_hasher = key_hasher.clone();
         tokio::spawn(async move {
             let _permit = permit;
             let connection = Arc::<Session>::default();
@@ -348,6 +463,7 @@ pub async fn listen(
                 let pressure = snapshot.clone();
                 let gate = route_gate.clone();
                 let prefixes = route_prefixes.clone();
+                let key_hasher = route_hasher.clone();
                 async move {
                     let response = match forward(
                         req,
@@ -357,11 +473,13 @@ pub async fn listen(
                         pressure,
                         gate,
                         prefixes,
+                        key_hasher,
                         server,
                     )
                     .await
                     {
                         Ok(response) => response,
+                        Err(ForwardError::BadRequest) => reject(StatusCode::BAD_REQUEST),
                         Err(ForwardError::Gateway) => {
                             active.gateway_errors.fetch_add(1, Ordering::Relaxed);
                             reject(StatusCode::BAD_GATEWAY)
