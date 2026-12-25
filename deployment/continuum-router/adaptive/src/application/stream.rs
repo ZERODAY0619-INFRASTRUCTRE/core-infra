@@ -21,6 +21,8 @@ const IDLE_ERROR: &[u8] = concat!(
     "\"type\":\"timeout_error\",\"code\":\"stream_idle_timeout\",\"param\":null}}\n\n"
 )
 .as_bytes();
+const KEEP_ALIVE: &[u8] = b": keep-alive\n\n";
+const KEEP_ALIVE_INTERVAL: Duration = Duration::from_secs(15);
 
 pub type Output = UnsyncBoxBody<Bytes, io::Error>;
 
@@ -156,6 +158,7 @@ impl RequestLoad {
 
 struct Observation {
     counters: Arc<Counters>,
+    pressure: Shared,
     started: Instant,
     outcome: usize,
     longest: Duration,
@@ -166,6 +169,9 @@ impl Observation {
     fn begin(request: &RequestLoad) -> Self {
         let counters = &request.counters;
         counters.streaming.fetch_add(1, Ordering::Relaxed);
+        if let Ok(mut p) = request.pressure.lock() {
+            p.stream_started();
+        }
         let parts = request.components(Phase::FirstByte);
         for (total, value) in counters.components.iter().zip(parts) {
             total.fetch_add(value, Ordering::Relaxed);
@@ -184,6 +190,7 @@ impl Observation {
         }
         Self {
             counters: Arc::clone(counters),
+            pressure: request.pressure.clone(),
             started: request.started,
             outcome: 5,
             longest: Duration::ZERO,
@@ -194,6 +201,9 @@ impl Observation {
 
 impl Drop for Observation {
     fn drop(&mut self) {
+        if let Ok(mut p) = self.pressure.lock() {
+            p.stream_ended();
+        }
         self.counters.streaming.fetch_sub(1, Ordering::Relaxed);
         self.counters.outcomes[self.outcome].fetch_add(1, Ordering::Relaxed);
         self.counters.duration.elapsed(self.started.elapsed());
@@ -224,6 +234,7 @@ where
         let mut saw_chunk_gap = false;
         // Measure the first-byte budget from request dispatch so queue and header wait count.
         let mut last = load.as_ref().map_or_else(Instant::now, |request| request.started);
+        let mut last_keep_alive = Instant::now();
         let mut peak = load
             .as_ref()
             .filter(|_| sse)
@@ -263,6 +274,16 @@ where
                         let deadline = last + peak;
                         let now = Instant::now();
                         if now < deadline {
+                            // Emit SSE keep-alive only after the first data frame so upstream TTFT
+                            // and preamble stripping semantics remain intact.
+                            if !first
+                                && events.boundary()
+                                && now.saturating_duration_since(last_keep_alive)
+                                    >= KEEP_ALIVE_INTERVAL
+                            {
+                                last_keep_alive = now;
+                                yield Ok(Frame::data(Bytes::from_static(KEEP_ALIVE)));
+                            }
                             check.as_mut().reset(deadline.min(now + interval));
                             continue;
                         }
@@ -340,6 +361,7 @@ where
                                 peak = Duration::ZERO;
                             }
                             last = Instant::now();
+                            last_keep_alive = last;
                             first = false;
                             if sse {
                                 check.as_mut().reset((last + peak).min(last + interval));
@@ -453,7 +475,12 @@ mod timing_tests {
             .await
             .unwrap()
             .to_bytes();
-        assert_eq!(bytes, "data: first\n\ndata: [DONE]\n\n");
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains(": keep-alive\n\n"));
+        assert_eq!(
+            text.replace(": keep-alive\n\n", ""),
+            "data: first\n\ndata: [DONE]\n\n"
+        );
         assert_eq!(counters.active.load(Ordering::Relaxed), 0);
     }
 
@@ -530,7 +557,10 @@ mod timing_tests {
             .await
             .unwrap()
             .to_bytes();
-        assert_eq!(out1, "data: first\n\ndata: [DONE]\n\n");
+        assert_eq!(
+            String::from_utf8_lossy(&out1).replace(": keep-alive\n\n", ""),
+            "data: first\n\ndata: [DONE]\n\n"
+        );
 
         // Short prompt now receives +15s chunk_interval headroom from the observed 20s gap.
         let load2 = RequestLoad::begin(counters.clone(), pressure);
@@ -544,7 +574,10 @@ mod timing_tests {
             .await
             .unwrap()
             .to_bytes();
-        assert_eq!(out2, "data: first\n\ndata: [DONE]\n\n");
+        assert_eq!(
+            String::from_utf8_lossy(&out2).replace(": keep-alive\n\n", ""),
+            "data: first\n\ndata: [DONE]\n\n"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -581,7 +614,10 @@ mod timing_tests {
             .await
             .unwrap()
             .to_bytes();
-        assert_eq!(out2, "data: first\n\ndata: [DONE]\n\n");
+        assert_eq!(
+            String::from_utf8_lossy(&out2).replace(": keep-alive\n\n", ""),
+            "data: first\n\ndata: [DONE]\n\n"
+        );
     }
 
     #[tokio::test(start_paused = true)]

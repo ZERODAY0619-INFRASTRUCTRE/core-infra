@@ -4,6 +4,60 @@ use std::time::{Duration, Instant};
 
 // Multiplier on mean absolute deviation for dynamic local-model latency spread.
 const VARIANCE_MULTIPLIER: f64 = 2.0;
+const GRADIENT_SHORT_ALPHA: f64 = 0.25;
+const GRADIENT_LONG_ALPHA: f64 = 0.05;
+const GRADIENT_WARMUP_SAMPLES: u64 = 4;
+const GRADIENT_NOISE_FLOOR_SECONDS: f64 = 0.5;
+const GRADIENT_TRIGGER: f64 = 0.85;
+const GRADIENT_MIN: f64 = 0.5;
+const GAP_TARGET_SECONDS: f64 = 2.0;
+
+// Tracks short-term vs long-term inter-chunk gap ratio (Gradient2) for proactive congestion control.
+#[derive(Clone, Copy)]
+struct GapGradient {
+    updated: Instant,
+    short_ema: f64,
+    long_ema: f64,
+    samples: u64,
+}
+
+impl GapGradient {
+    fn new(now: Instant, sample: f64) -> Self {
+        Self {
+            updated: now,
+            short_ema: sample,
+            long_ema: sample,
+            samples: 1,
+        }
+    }
+
+    fn fresh(&self, now: Instant, expiry_seconds: u64) -> bool {
+        now.saturating_duration_since(self.updated) <= Duration::from_secs(expiry_seconds)
+    }
+
+    fn record(&mut self, now: Instant, sample: f64, expiry_seconds: u64) -> f64 {
+        if !self.fresh(now, expiry_seconds) {
+            *self = Self::new(now, sample);
+            return 1.0;
+        }
+        self.short_ema =
+            GRADIENT_SHORT_ALPHA * sample + (1.0 - GRADIENT_SHORT_ALPHA) * self.short_ema;
+        self.long_ema = GRADIENT_LONG_ALPHA * sample + (1.0 - GRADIENT_LONG_ALPHA) * self.long_ema;
+        self.samples = self.samples.saturating_add(1);
+        self.updated = now;
+        self.ratio()
+    }
+
+    fn ratio(self) -> f64 {
+        if self.samples < GRADIENT_WARMUP_SAMPLES
+            || self.short_ema <= GRADIENT_NOISE_FLOOR_SECONDS
+            || self.long_ema <= 0.0
+        {
+            return 1.0;
+        }
+        (self.long_ema / self.short_ema).clamp(GRADIENT_MIN, 1.0)
+    }
+}
 
 #[derive(Clone, Copy, Default)]
 pub struct Sample {
@@ -92,6 +146,8 @@ pub struct Pressure {
     last: Option<(Instant, Sample)>,
     ttft: Option<LatencyTracker>,
     gap: Option<LatencyTracker>,
+    gap_gradient: Option<GapGradient>,
+    active_streams: usize,
     // Live silent durations of active decoding streams, used only to tighten prefill admission.
     active_stalls: BTreeMap<u64, Duration>,
 }
@@ -109,6 +165,8 @@ impl Pressure {
             last: None,
             ttft: None,
             gap: None,
+            gap_gradient: None,
+            active_streams: 0,
             active_stalls: BTreeMap::new(),
         }
     }
@@ -117,13 +175,16 @@ impl Pressure {
         let step = self.policy.step_bytes;
         usize::from(bytes > step) + usize::from(bytes > step.saturating_mul(4))
     }
-    pub fn cost(&self, now: Instant, bytes: usize) -> usize {
+    pub fn estimate_seconds(&self, now: Instant, bytes: usize) -> Option<f64> {
         let bucket = self.bucket(bytes);
-        let seconds = self.rates[bucket]
+        self.rates[bucket]
             .filter(|(at, _)| now.saturating_duration_since(*at).as_secs() < self.policy.stale)
             .map(|(_, seconds_per_byte)| seconds_per_byte * bytes as f64)
-            .or_else(|| self.quantiles(now, Some(bucket)).map(|q| q[0]));
-        seconds.map_or(bytes, |secs| {
+            .or_else(|| self.quantiles(now, Some(bucket)).map(|q| q[0]))
+    }
+
+    pub fn cost(&self, now: Instant, bytes: usize) -> usize {
+        self.estimate_seconds(now, bytes).map_or(bytes, |secs| {
             ((secs * self.policy.step_bytes as f64 / self.policy.grace.max(1) as f64) as usize)
                 .max(1)
         })
@@ -230,6 +291,18 @@ impl Pressure {
         if !seconds.is_finite() || seconds < 0.0 {
             return;
         }
+        let gradient = match &mut self.gap_gradient {
+            Some(tracker) => tracker.record(now, seconds, self.policy.gap_expiry),
+            None => {
+                self.gap_gradient = Some(GapGradient::new(now, seconds));
+                1.0
+            }
+        };
+        if gradient < GRADIENT_TRIGGER {
+            let next = (self.recovered(now) * gradient).clamp(0.0, 1.0);
+            self.reduction = Some((now, next));
+            self.changed.notify_one();
+        }
         match &mut self.gap {
             Some(tracker) => {
                 tracker.record(now, seconds, self.policy.weight, self.policy.gap_expiry);
@@ -238,6 +311,38 @@ impl Pressure {
                 self.gap = Some(LatencyTracker::new(now, seconds));
             }
         }
+    }
+
+    pub fn gap_gradient(&self, now: Instant) -> f64 {
+        self.gap_gradient
+            .filter(|g| g.fresh(now, self.policy.gap_expiry))
+            .map_or(1.0, GapGradient::ratio)
+    }
+
+    pub fn stream_started(&mut self) {
+        self.active_streams = self.active_streams.saturating_add(1);
+    }
+
+    pub fn stream_ended(&mut self) {
+        self.active_streams = self.active_streams.saturating_sub(1);
+        self.changed.notify_one();
+    }
+
+    pub fn tbt_pressure(&self, now: Instant) -> f64 {
+        if self.active_streams == 0 {
+            return 0.0;
+        }
+        let Some(short_gap) = self
+            .gap_gradient
+            .filter(|g| g.fresh(now, self.policy.gap_expiry))
+            .map(|g| g.short_ema)
+        else {
+            return 0.0;
+        };
+        let stream_factor =
+            (self.active_streams as f64 / self.policy.peer_limit.max(1) as f64).min(1.0);
+        let gap_factor = (short_gap / GAP_TARGET_SECONDS).clamp(0.0, 1.0);
+        stream_factor * gap_factor
     }
 
     // Raises the decaying tail envelope when a long inter-chunk pause completes mid-stream.
@@ -306,7 +411,7 @@ impl Pressure {
         })
     }
 
-    pub fn snapshot(&self, now: Instant) -> [f64; 16] {
+    pub fn snapshot(&self, now: Instant) -> [f64; 18] {
         let [p50, p90, p95] = self.quantiles(now, None).unwrap_or([f64::NAN; 3]);
         let fresh = self.fresh(now);
         let age = self
@@ -326,6 +431,8 @@ impl Pressure {
             gap_tracker.map_or(f64::NAN, |t| t.decayed_peak(now, self.policy.gap_expiry));
         let gap_penalty = self.penalty(self.effective_gap(now), self.policy.gap_delay_limit) as f64;
         let active_stall = self.max_active_stall().as_secs_f64();
+        let gap_gradient = self.gap_gradient(now);
+        let tbt_pressure = self.tbt_pressure(now);
         [
             u8::from(fresh) as f64,
             age,
@@ -343,6 +450,8 @@ impl Pressure {
             p50,
             p90,
             p95,
+            gap_gradient,
+            tbt_pressure,
         ]
     }
 
@@ -386,7 +495,10 @@ impl Pressure {
         } else {
             0.0
         };
-        let ratio = (1. - self.recovered(now)).max(decode_ratio).clamp(0.0, 1.0);
+        let ratio = (1. - self.recovered(now))
+            .max(decode_ratio)
+            .max(self.tbt_pressure(now))
+            .clamp(0.0, 1.0);
         if ratio <= 0.0 {
             return base_budget;
         }
@@ -412,6 +524,34 @@ fn cumulative_samples_expire_and_reset() {
     assert_eq!(p.estimate(start + Duration::from_secs(31)), (0, 0));
     p.update(start + Duration::from_secs(32), sample(1, 5.));
     assert_eq!(p.estimate(start + Duration::from_secs(32)), (3, 0));
+}
+
+#[test]
+fn gap_gradient_tightens_prefill_proactively_before_stall() {
+    let start = Instant::now();
+    let mut p = Pressure::default();
+    // Establish a healthy baseline around 0.2s inter-chunk gaps.
+    for i in 0..6 {
+        p.observe_gap(start + Duration::from_secs(i), Duration::from_millis(200));
+    }
+    assert_eq!(
+        p.effective_prefill_budget(start + Duration::from_secs(6), 2_097_152),
+        2_097_152
+    );
+    // Rising gaps (1.5s, still well below grace=5s) trigger proactive Gradient2 tightening.
+    for i in 6..10 {
+        p.observe_gap(start + Duration::from_secs(i), Duration::from_millis(1500));
+    }
+    let now = start + Duration::from_secs(10);
+    assert!(p.gap_gradient(now) < GRADIENT_TRIGGER);
+    let tightened = p.effective_prefill_budget(now, 2_097_152);
+    assert!(
+        tightened < 2_097_152,
+        "expected proactive tightening, got {tightened}"
+    );
+    // Budget recovers over time once gaps stabilize.
+    let later = now + Duration::from_secs(200);
+    assert!(p.effective_prefill_budget(later, 2_097_152) > tightened);
 }
 
 #[test]
