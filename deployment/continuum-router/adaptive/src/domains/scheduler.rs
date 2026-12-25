@@ -1,5 +1,5 @@
 //! Prefill admission scheduler using client-isolated DRR + SJF ordering with anti-starvation aging.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy)]
@@ -44,8 +44,7 @@ impl Scheduler {
     }
 
     pub fn drr_clients(&self) -> usize {
-        let clients: HashSet<u64> = self.waiters.iter().map(|w| w.client_key).collect();
-        clients.len()
+        self.deficits.len()
     }
 
     pub fn can_admit(&self, bytes: usize, effective_budget: usize) -> bool {
@@ -121,12 +120,14 @@ impl Scheduler {
         let mut admitted = Vec::new();
         let mut queue = std::mem::take(&mut self.waiters);
         let quantum = self.base_budget.clamp(1, 131_072);
-        let active_clients: HashSet<u64> = queue.iter().map(|w| w.client_key).collect();
-        let multi_client = active_clients.len() > 1;
-        if multi_client {
-            for &client in &active_clients {
-                let entry = self.deficits.entry(client).or_insert(0);
-                *entry = entry.saturating_add(quantum);
+        let max_deficit = quantum.saturating_mul(4);
+        let multi_client = self.deficits.len() > 1;
+        let can_admit_any = queue
+            .iter()
+            .any(|w| self.can_admit(w.bytes, effective_budget));
+        if multi_client && can_admit_any {
+            for entry in self.deficits.values_mut() {
+                *entry = entry.saturating_add(quantum).min(max_deficit);
             }
         }
         queue.sort_unstable_by_key(|w| {
@@ -177,8 +178,12 @@ impl Scheduler {
         }
         queue.truncate(kept);
         self.waiters = queue;
-        let remaining: HashSet<u64> = self.waiters.iter().map(|w| w.client_key).collect();
-        self.deficits.retain(|k, _| remaining.contains(k));
+        if self.waiters.is_empty() {
+            self.deficits.clear();
+        } else if multi_client && !admitted.is_empty() {
+            self.deficits
+                .retain(|k, _| self.waiters.iter().any(|w| w.client_key == *k));
+        }
         admitted
     }
 
@@ -248,6 +253,20 @@ mod tests {
         assert!(!s.cancel(dropped));
         s.release(600_000);
         assert_eq!(s.pop_ready(budget, now), vec![kept]);
+    }
+
+    #[test]
+    fn drr_deficit_does_not_accumulate_while_stalled() {
+        let now = Instant::now();
+        let budget = 1024;
+        let mut s = Scheduler::new(budget, 60);
+        assert!(s.try_acquire(1024, budget, now));
+        s.enqueue_for_client(1, 512, 512, now);
+        s.enqueue_for_client(2, 512, 512, now);
+        for _ in 0..20 {
+            assert!(s.pop_ready(budget, now).is_empty());
+        }
+        assert!(s.deficits.values().all(|&d| d == 0));
     }
 }
 #[test]

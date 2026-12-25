@@ -86,21 +86,35 @@ fn sample(text: &str, backend: &str) -> Option<Observation> {
     })
 }
 
-async fn scrape(token: &HeaderValue, server: routing_policy::settings::Server) -> Option<Bytes> {
-    let socket = TcpStream::connect((Ipv4Addr::LOCALHOST, server.metrics))
-        .await
-        .ok()?;
-    let (mut sender, connection) = http1::handshake(TokioIo::new(socket)).await.ok()?;
-    tokio::spawn(async move {
-        let _ = connection.await;
-    });
+async fn scrape(
+    conn: &mut Option<http1::SendRequest<Empty<Bytes>>>,
+    token: &HeaderValue,
+    server: routing_policy::settings::Server,
+) -> Option<Bytes> {
+    if conn.as_ref().is_none_or(|c| !c.is_ready()) {
+        let socket = TcpStream::connect((Ipv4Addr::LOCALHOST, server.metrics))
+            .await
+            .ok()?;
+        let (sender, connection) = http1::handshake(TokioIo::new(socket)).await.ok()?;
+        tokio::spawn(async move {
+            let _ = connection.await;
+        });
+        *conn = Some(sender);
+    }
     let req = Request::get("/metrics")
         .header("Host", format!("127.0.0.1:{}", server.metrics))
         .header("Authorization", token)
         .body(Empty::<Bytes>::new())
         .ok()?;
-    let res = sender.send_request(req).await.ok()?;
+    let res = match conn.as_mut()?.send_request(req).await {
+        Ok(res) => res,
+        Err(_) => {
+            *conn = None;
+            return None;
+        }
+    };
     if res.status() != StatusCode::OK {
+        *conn = None;
         return None;
     }
     Some(
@@ -134,10 +148,11 @@ pub fn start(
     let targets = snapshots.clone();
     let exporter_token = token.clone();
     tokio::spawn(async move {
+        let mut conn = None;
         loop {
             let response = time::timeout(
                 Duration::from_secs(server.scrape_timeout),
-                scrape(&token, server),
+                scrape(&mut conn, &token, server),
             )
             .await
             .ok()

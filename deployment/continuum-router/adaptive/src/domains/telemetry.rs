@@ -46,6 +46,7 @@ pub const OUTCOMES: [&str; 6] = [
     "dropped",
 ];
 pub const CLASSES: [&str; 6] = ["2xx", "3xx", "4xx", "429", "5xx", "other"];
+pub const ERRORS_5XX: [&str; 5] = ["500", "502", "503", "504", "other"];
 pub const COMPONENTS: [&str; 4] = ["base", "input", "peers", "ttft"];
 
 pub struct Counters {
@@ -59,6 +60,7 @@ pub struct Counters {
     pub prefix_hits: AtomicU64,
     pub gateway_errors: AtomicU64,
     pub statuses: [AtomicU64; CLASSES.len()],
+    pub errors_5xx: [AtomicU64; ERRORS_5XX.len()],
     pub components: [AtomicU64; COMPONENTS.len()],
     pub capped: AtomicU64,
     pub fallback: AtomicU64,
@@ -90,6 +92,7 @@ impl Default for Counters {
             prefix_hits: AtomicU64::new(0),
             gateway_errors: AtomicU64::new(0),
             statuses: Default::default(),
+            errors_5xx: Default::default(),
             components: Default::default(),
             capped: AtomicU64::new(0),
             fallback: AtomicU64::new(0),
@@ -120,5 +123,36 @@ impl Counters {
             _ => 5,
         };
         self.statuses[index].fetch_add(1, Ordering::Relaxed);
+        if (500..=599).contains(&code) {
+            let err_idx = match code {
+                500 => 0,
+                502 => 1,
+                503 => 2,
+                504 => 3,
+                _ => 4,
+            };
+            self.errors_5xx[err_idx].fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Counters;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn status_breaks_down_upstream_5xx_codes() {
+        let c = Counters::default();
+        for code in [500, 502, 503, 504, 524, 200] {
+            c.status(code);
+        }
+        assert_eq!(c.statuses[0].load(Ordering::Relaxed), 1);
+        assert_eq!(c.statuses[4].load(Ordering::Relaxed), 5);
+        assert_eq!(c.errors_5xx[0].load(Ordering::Relaxed), 1);
+        assert_eq!(c.errors_5xx[1].load(Ordering::Relaxed), 1);
+        assert_eq!(c.errors_5xx[2].load(Ordering::Relaxed), 1);
+        assert_eq!(c.errors_5xx[3].load(Ordering::Relaxed), 1);
+        assert_eq!(c.errors_5xx[4].load(Ordering::Relaxed), 1);
     }
 }

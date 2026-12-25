@@ -274,10 +274,9 @@ where
                         let deadline = last + peak;
                         let now = Instant::now();
                         if now < deadline {
-                            // Emit SSE keep-alive only after the first data frame so upstream TTFT
-                            // and preamble stripping semantics remain intact.
-                            if !first
-                                && events.boundary()
+                            // Emit SSE keep-alive including during first-byte wait so front proxies
+                            // (e.g., Cloudflare 100s limit) keep the stream alive without affecting TTFT metrics.
+                            if events.boundary()
                                 && now.saturating_duration_since(last_keep_alive)
                                     >= KEEP_ALIVE_INTERVAL
                             {
@@ -504,7 +503,12 @@ mod timing_tests {
             .await
             .unwrap()
             .to_bytes();
-        assert_eq!(bytes, "data: first\n\ndata: [DONE]\n\n");
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains(": keep-alive\n\n"));
+        assert_eq!(
+            text.replace(": keep-alive\n\n", ""),
+            "data: first\n\ndata: [DONE]\n\n"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -530,7 +534,16 @@ mod timing_tests {
             yield Ok(Frame::data(Bytes::from_static(b"data: late\n\n")));
         });
         let mut stream = super::relay(Box::pin(body), Some(load), true);
-        let first_frame = stream.frame().await.unwrap().unwrap().into_data().unwrap();
+        let mut saw_keep_alive = false;
+        let first_frame = loop {
+            let chunk = stream.frame().await.unwrap().unwrap().into_data().unwrap();
+            if chunk == ": keep-alive\n\n" {
+                saw_keep_alive = true;
+                continue;
+            }
+            break chunk;
+        };
+        assert!(saw_keep_alive);
         assert_eq!(first_frame, "data: first\n\n");
         // Prefill capacity is released as soon as the first data frame arrives.
         assert_eq!(gate.active_bytes(), 0);

@@ -1,7 +1,7 @@
 //! Prometheus text exposition on a private, authenticated listener.
 use super::metrics::Shared;
 use crate::application::schedule::PrefillGate;
-use crate::domains::telemetry::{CLASSES, COMPONENTS, Counters, Histogram, OUTCOMES};
+use crate::domains::telemetry::{CLASSES, COMPONENTS, Counters, ERRORS_5XX, Histogram, OUTCOMES};
 use http_body_util::Full;
 use hyper::{
     Method, Request, Response, StatusCode,
@@ -58,7 +58,8 @@ fn histogram(out: &mut String, name: &str, backend: &Backend, h: &Histogram, sca
 }
 
 fn render(routes: &[Backend]) -> String {
-    let mut output = String::new();
+    // Live exposition payload is ~62.5 KB; pre-allocate to avoid repeated reallocations.
+    let mut output = String::with_capacity(64 * 1024);
     let now = Instant::now();
     macro_rules! scalar {
         ($name:literal,$kind:literal,$help:literal,$route:ident,$value:expr) => {
@@ -183,6 +184,13 @@ fn render(routes: &[Backend]) -> String {
         CLASSES,
         statuses,
         "Chat response headers by status class. 4xx excludes 429."
+    );
+    group!(
+        "upstream_5xx_total",
+        "code",
+        ERRORS_5XX,
+        errors_5xx,
+        "Upstream 5xx response headers broken down by HTTP status code."
     );
     group!(
         "budget_component_seconds_total",

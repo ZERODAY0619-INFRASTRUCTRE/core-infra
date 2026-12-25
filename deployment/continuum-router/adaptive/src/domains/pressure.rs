@@ -555,6 +555,25 @@ fn gap_gradient_tightens_prefill_proactively_before_stall() {
 }
 
 #[test]
+fn tbt_pressure_scales_with_active_streams_and_short_gap() {
+    let start = Instant::now();
+    let mut p = Pressure::default();
+    assert_eq!(p.tbt_pressure(start), 0.0);
+    p.stream_started();
+    p.stream_started();
+    p.stream_started();
+    for i in 0..5 {
+        p.observe_gap(start + Duration::from_secs(i), Duration::from_secs(2));
+    }
+    let pressure = p.tbt_pressure(start + Duration::from_secs(5));
+    assert!(pressure > 0.0 && pressure <= 1.0);
+    p.stream_ended();
+    p.stream_ended();
+    p.stream_ended();
+    assert_eq!(p.tbt_pressure(start + Duration::from_secs(5)), 0.0);
+}
+
+#[test]
 fn gap_ewma_and_dynamic_prefill_budget_respond_to_pressure() {
     let start = Instant::now();
     let mut p = Pressure::default();

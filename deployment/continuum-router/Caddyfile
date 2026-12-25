@@ -8,12 +8,14 @@
 }
 
 (inference) {
-	header Cache-Control "private, no-store"
+	header Cache-Control "private, no-store, no-transform"
+	header X-Content-Type-Options "nosniff"
 	handle @bearer {
 		request_body {
 			max_size 100MB
 		}
 		reverse_proxy 127.0.0.1:39080 {
+			flush_interval -1
 			health_uri /v1/models
 			health_status 401
 			health_interval 3s
@@ -63,6 +65,7 @@ http://:39081 {
 	import allowed_requests
 	route {
 		reverse_proxy @api {$UPSTREAM_BASE_URL} {
+			flush_interval -1
 			header_up Host {upstream_hostport}
 			header_up -Authorization
 			header_up -Proxy-Authorization
